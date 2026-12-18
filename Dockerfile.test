@@ -31,6 +31,8 @@ COPY --chown=node:node packages/core/tsconfig.json packages/core/
 COPY --chown=node:node packages/core/src packages/core/src
 COPY --chown=node:node packages/db/tsconfig.json packages/db/
 COPY --chown=node:node packages/db/src packages/db/src
+# O doc dos tokens: o teste de contraste confere o globals.css contra ele (ATL-80).
+COPY --chown=node:node docs/05-atelie.md docs/
 # As migrations: o teste do migrate.ts aplica a 0000 num banco temporário (ATL-71).
 COPY --chown=node:node packages/db/drizzle packages/db/drizzle
 

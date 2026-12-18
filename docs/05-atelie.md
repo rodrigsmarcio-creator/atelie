@@ -101,7 +101,10 @@ Regras:
 #### Contraste medido
 
 Gerado por `node scripts/contraste.ts`, que lê a tabela de tokens deste doc e
-falha se algum par ficar abaixo de 4,5:1. Os sete primeiros pares são os
+falha se algum par ficar abaixo de 4,5:1. No CI, o teste
+`apps/web/lib/contraste.test.ts` (D-072) faz a mesma conta com os tokens do
+`apps/web/app/globals.css` e também falha se o CSS divergir da tabela acima:
+mudou um lado, mude o outro. Os sete primeiros pares são os
 exigidos; os quatro últimos são tokens que aparecem como texto em telas. Medido
 em 2026-11-20 (ATL-53).
 
