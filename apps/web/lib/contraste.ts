@@ -66,7 +66,10 @@ export function readCssTokens(css: string): Record<Palette, Tokens> {
   for (const block of css.matchAll(/(:root|\[data-theme='([a-z]+)'\])\s*\{([^}]*)\}/g)) {
     const targets =
       block[1] === ':root' ? PALETTES : PALETTES.filter((p) => THEME_IDS[p] === block[2]);
-    for (const decl of (block[3] ?? '').matchAll(/--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)) {
+    // Uma declaração por vez, com a regex presa ao começo: sem backtracking (SonarCloud S8786).
+    for (const declaration of (block[3] ?? '').split(';')) {
+      const decl = /^\s*--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{6})\s*$/.exec(declaration);
+      if (!decl) continue; // não é cor em hexadecimal (rgba, fonte, raio...)
       for (const p of targets) result[p][decl[1] as string] = (decl[2] as string).toUpperCase();
     }
   }
