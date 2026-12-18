@@ -84,7 +84,15 @@ export function SeletorPaleta({ temaInicial }: { temaInicial: TemaId }) {
                     }}
                     className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
                   />
-                  <span className="flex items-center gap-3.5 rounded-item border-2 border-line bg-bg px-4 py-3.5 font-text text-text peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text">
+                  {/* Nome acessível do rádio: texto direto no label. A parte visual abaixo é
+                      aria-hidden para o leitor de tela não ler o mesmo nome duas vezes. */}
+                  <span className="sr-only">
+                    Paleta {t.paleta}, {t.nome}. {t.ideia}.
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="flex items-center gap-3.5 rounded-item border-2 border-line bg-bg px-4 py-3.5 font-text text-text peer-checked:border-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-text"
+                  >
                     <span className="block min-w-0">
                       <b className="block text-[15px]">
                         {t.paleta} · {t.nome}
