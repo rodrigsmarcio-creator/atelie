@@ -15,7 +15,7 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       reportsDirectory: './coverage',
       // Lista os arquivos mesmo sem teste, para a cobertura não "sumir" com código novo.
-      include: ['packages/*/src/**/*.{ts,tsx}', 'apps/web/app/**/*.{ts,tsx}'],
+      include: ['packages/*/src/**/*.{ts,tsx}', 'apps/web/{app,lib,components}/**/*.{ts,tsx}'],
       exclude: ['**/*.test.{ts,tsx}'],
       // Limites por pasta (D-031): hipótese inicial, ajustar com o código real.
       // apps/web fica sem mínimo por enquanto.

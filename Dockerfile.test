@@ -25,6 +25,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY --chown=node:node tsconfig.base.json vitest.config.ts ./
 COPY --chown=node:node apps/web/tsconfig.json apps/web/
 COPY --chown=node:node apps/web/app apps/web/app
+COPY --chown=node:node apps/web/lib apps/web/lib
+COPY --chown=node:node apps/web/components apps/web/components
 COPY --chown=node:node packages/core/tsconfig.json packages/core/
 COPY --chown=node:node packages/core/src packages/core/src
 COPY --chown=node:node packages/db/tsconfig.json packages/db/

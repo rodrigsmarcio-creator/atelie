@@ -93,7 +93,7 @@ atelie/
         │   └── api/           # route handlers: sessão, prova, import, agenda
         ├── components/        # rail, menu, cartões, árvore (SVG), prova, ui
         ├── lib/               # cliente de API tipado, formatação, temas
-        └── globals.css        # tokens das 3 paletas (data-theme)
+        └── app/globals.css    # tokens das 3 paletas (data-theme) e mapa do Tailwind (D-071)
 ```
 
 ## Fronteiras e contratos

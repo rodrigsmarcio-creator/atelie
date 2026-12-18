@@ -1,0 +1,163 @@
+@import 'tailwindcss';
+
+/*
+  Tokens das três paletas escuras (docs/05-atelie.md, D-025, D-039, D-040).
+  A tabela do doc é a fonte da verdade e o teste de contraste (ATL-80) confere
+  este arquivo contra ela: mudou um lado, mude o outro.
+
+  Os componentes só usam os nomes semânticos (bg-surface, text-muted...). Cor
+  hexadecimal fora deste arquivo é erro.
+*/
+
+/* Apaga as cores prontas do Tailwind (red-500, etc.): só existem os tokens. */
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-hot: var(--hot);
+  --color-hot-2: var(--hot-2);
+  --color-xp: var(--xp);
+  --color-halo: var(--halo);
+  --color-glow: var(--glow);
+  --color-hairline: var(--hairline);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-scrim: var(--scrim);
+  --font-title: var(--f-title);
+  --font-text: var(--f-text);
+  --radius-card: var(--r-card);
+  --radius-item: var(--r-item);
+  --radius-pill: var(--r-pill);
+}
+
+:root {
+  color-scheme: dark;
+  --ok: #6fd9a0;
+  --bad: #ff7b6b;
+  --scrim: rgba(0, 0, 0, 0.65);
+  /* Formas aprovadas na D-041. */
+  --r-card: 20px;
+  --r-item: 14px;
+  --r-pill: 999px;
+}
+
+/* E · Tokyo Night com âmbar */
+[data-theme='tokyo'] {
+  --bg: #140e2b;
+  --surface: #060606;
+  --surface-2: #15111f;
+  --line: #2e2559;
+  --text: #f3ecff;
+  --muted: #a99bc9;
+  --accent: #ff7ee3;
+  --on-accent: #16081a;
+  --hot: #ea6113;
+  --hot-2: #fbb931;
+  --xp: #fbb931;
+  --halo: rgba(91, 42, 134, 0.6);
+  --glow: rgba(248, 143, 34, 0.7);
+  --hairline: rgba(251, 185, 49, 0.55);
+  --f-title: var(--font-montserrat), system-ui, sans-serif;
+  --f-text: var(--font-montserrat), system-ui, sans-serif;
+  --orn-e: block;
+  --orn-g: none;
+  --orn-h: none;
+}
+
+/* G · Borgonha e ouro (padrão). Libre Baskerville só em títulos e números grandes. */
+[data-theme='borgonha'] {
+  --bg: #0d0d0d;
+  --surface: #17110f;
+  --surface-2: #241a17;
+  --line: #3a2c26;
+  --text: #efe5d2;
+  --muted: #b8ac98;
+  --accent: #c28d39;
+  --on-accent: #0d0d0d;
+  --hot: #710912;
+  --hot-2: #c28d39;
+  --xp: #c28d39;
+  --halo: rgba(113, 9, 18, 0.55);
+  --glow: rgba(194, 141, 57, 0.6);
+  --hairline: rgba(194, 141, 57, 0.55);
+  --f-title: var(--font-baskerville), Georgia, serif;
+  --f-text: var(--font-montserrat), system-ui, sans-serif;
+  --orn-e: none;
+  --orn-g: block;
+  --orn-h: none;
+}
+
+/* H · Verde e ouro */
+[data-theme='verde'] {
+  --bg: #0d1b15;
+  --surface: #060606;
+  --surface-2: #141414;
+  --line: #27302b;
+  --text: #f7f4ea;
+  --muted: #a9b8b0;
+  --accent: #1ed760;
+  --on-accent: #06130c;
+  --hot: #a37e2c;
+  --hot-2: #e8cf8a;
+  --xp: #d9b45f;
+  --halo: rgba(0, 112, 74, 0.5);
+  --glow: rgba(217, 180, 95, 0.6);
+  --hairline: rgba(217, 180, 95, 0.55);
+  --f-title: var(--font-montserrat), system-ui, sans-serif;
+  --f-text: var(--font-montserrat), system-ui, sans-serif;
+  --orn-e: none;
+  --orn-g: none;
+  --orn-h: block;
+}
+
+/* prefers-reduced-motion desliga os brilhos (halo, glow) e as animações. */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] {
+    --halo: transparent;
+    --glow: transparent;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer base {
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--f-text);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+}
+
+/* Ornamento do nível: só o da paleta ativa aparece (docs/05-atelie.md, "Ornamentos"). */
+.orn-e {
+  display: var(--orn-e);
+}
+.orn-g {
+  display: var(--orn-g);
+}
+.orn-h {
+  display: var(--orn-h);
+}
