@@ -42,12 +42,12 @@ avise e pare.
 - Ao começar um ticket: pôr o Márcio como responsável e mover o ticket, a
   história e o épico acima dele para Em andamento (detalhes em
   `docs/11-esteira.md`).
-- Nunca commitar na `main`. Nunca fazer push, merge nem marcar um ticket como
-  Concluído sem o Márcio mandar. O Claude move os status pelo conector da
-  Atlassian: A fazer → Em andamento → Em análise; Concluído só depois do merge
-  confirmado.
-- PR só com CI, Testes e SonarCloud verdes. Explique o PR em português simples
-  para o Márcio aprovar.
+- Nunca commitar na `main`. Nunca fazer push sem o Márcio mandar. O Claude move
+  os status pelo conector da Atlassian: A fazer → Em andamento → Em análise →
+  Concluído.
+- Com o PR aberto e CI, Testes e SonarCloud verdes, o Claude faz o merge e, com
+  o merge confirmado, marca o ticket como Concluído, sem perguntar (D-075).
+  Depois explica em português simples o que entrou.
 
 ## Como trabalhar
 

@@ -39,7 +39,8 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
 - **PR** com título `ATL-<n> Título`. Nunca commitar direto na `main`.
 - **Uma sessão por ticket.** A sessão abre com o ticket, os critérios de aceite
   e os docs a ler.
-- O Claude **nunca** faz push, merge nem marca Concluído sem o Márcio mandar.
+- O Claude **nunca** faz push sem o Márcio mandar. O merge e o Concluído são do
+  Claude, nas condições abaixo (D-075).
 
 ## Pull request e checks
 
@@ -47,7 +48,13 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
   PR, mas ainda não é check obrigatório. O autor não aprova o próprio PR no
   GitHub, então a regra é "checks obrigatórios", não "aprovação obrigatória".
 - O Claude explica o PR em português simples (o que mudou, por que, como
-  testar). O Márcio aprova e faz o merge.
+  testar).
+- **O Claude faz o merge** (squash), sem perguntar, quando `CI`, `Testes` e
+  SonarCloud estão verdes no último commit do PR (D-075). Check vermelho,
+  pendente ou ausente, ou conflito: não faz. Se o Márcio pedir para ver o PR
+  antes, espera.
+- Com o merge confirmado, o Claude marca o ticket como **Concluído** e atualiza o
+  checklist. História e épico, só quando todos os filhos estiverem Concluídos.
 
 ## Proteção da `main`
 
