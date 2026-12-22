@@ -1,3 +1,9 @@
 packages:
   - packages/*
   - apps/*
+
+overrides:
+  # Alerta de segurança do esbuild (GHSA-67mh-4wv8-2f99). O pacote intermediário
+  # do drizzle-kit fixa a 0.18 e não tem versão nova. Remover quando o drizzle-kit
+  # deixar de usar o @esbuild-kit (D-073).
+  '@esbuild-kit/core-utils>esbuild': '~0.25.12'
