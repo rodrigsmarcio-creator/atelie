@@ -35,12 +35,38 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
 - Repositório **público** no GitHub (D-034). Por ser público, ficam fora do Git:
   banco, PDFs, segredos e conteúdo real (`.gitignore`).
 - **Uma branch por subtarefa:** `ATL-<n>-descricao-curta`.
-- **Commit** em português, começando por `ATL-<n>`.
+- **Commit** em português, começando por `ATL-<n>`, **com corpo** que explica o
+  porquê (o que mudou está no diff). No merge (squash), o corpo vai junto para a
+  `main`: passe o título e o texto ao comando de merge.
+- Dentro de um **plano aprovado** (arquivo em `planos/`, ou o plano curto no chat
+  para a subtarefa), o Claude faz o commit sem perguntar (D-078).
 - **PR** com título `ATL-<n> Título`. Nunca commitar direto na `main`.
 - **Uma sessão por ticket.** A sessão abre com o ticket, os critérios de aceite
   e os docs a ler.
 - O Claude **nunca** faz push sem o Márcio mandar. O merge e o Concluído são do
   Claude, nas condições abaixo (D-075).
+
+## Método: demo, plano, revisão e prompts
+
+Para história com **várias subtarefas** (D-078). Ajuste pequeno segue direto; uma
+subtarefa só tem plano curto no chat.
+
+| Passo | Skill | Sai |
+|---|---|---|
+| 1. Demo, só em tela nova ou mudança visual (D-077) | `atelie-demo` | `prototipo/<tema>/` |
+| 2. Plano | `atelie-plano` | `planos/ATL-<história>-nome-curto.md` |
+| 3. Revisão do plano | `atelie-revisao` | seção "Revisão" no próprio plano |
+| 4. Aprovação do Márcio | | plano marcado como aprovado |
+| 5. Prompts | `atelie-prompts` | uma subtarefa do Jira por prompt |
+
+- **`planos/`** fica no Git, sem dado pessoal (o repositório é público). O plano
+  aprovado sobe no PR da primeira subtarefa.
+- **Revisores:** 4 em banco ou Gregor, 1 ou 2 em plano médio, nenhum em pequeno
+  (a tabela está na skill). Mudança grande de escopo só com o sim do Márcio.
+- **Cada prompt** é uma subtarefa, com sessão, branch, commit e PR próprios. O
+  texto fica na descrição da subtarefa.
+- **Plano grande** (4 subtarefas ou mais, ou banco ou Gregor) termina com uma
+  validação independente, antes de concluir a história.
 
 ## Pull request e checks
 

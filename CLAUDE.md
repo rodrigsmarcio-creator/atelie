@@ -43,6 +43,8 @@ avise e pare.
 - Ao começar um ticket: pôr o Márcio como responsável e mover o ticket, a
   história e o épico acima dele para Em andamento (detalhes em
   `docs/11-esteira.md`).
+- História com várias subtarefas passa por demo (se for visual), plano, revisão
+  e prompts antes do código (`docs/11-esteira.md`, "Método").
 - Nunca commitar na `main`. Nunca fazer push sem o Márcio mandar. O Claude move
   os status pelo conector da Atlassian: A fazer → Em andamento → Em análise →
   Concluído.
