@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo de tela · Ateliê</title>
+    <style>
+      /* Estilo só da moldura do demo. A tela dentro dos quadros usa o CSS do app. */
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 16px 332px 16px 16px;
+        background: #2a2a2e;
+        color: #f2f2f2;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      body.recolhido {
+        padding: 16px 16px 72px;
+      }
+      #palco {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        margin-bottom: 6px;
+        font-weight: 700;
+      }
+      .quadro {
+        overflow: hidden;
+        border: 1px solid #77777f;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        transform-origin: 0 0;
+      }
+      aside {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        width: 304px;
+        max-height: calc(100vh - 24px);
+        display: flex;
+        flex-direction: column;
+        background: #111114;
+        border: 1px solid #77777f;
+        border-radius: 12px;
+      }
+      .recolhido aside {
+        width: auto;
+      }
+      .recolhido #controles {
+        display: none;
+      }
+      #controles {
+        overflow: auto;
+        padding: 4px 12px;
+      }
+      fieldset {
+        margin: 8px 0;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        padding: 0;
+        font-weight: 700;
+      }
+      label {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        min-height: 28px;
+        padding: 4px 0;
+        cursor: pointer;
+      }
+      small {
+        display: block;
+        color: #b9b9c0;
+      }
+      .barra {
+        display: flex;
+        gap: 8px;
+        padding: 8px;
+        border-top: 1px solid #44444c;
+      }
+      button {
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid #99999f;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      textarea {
+        width: 100%;
+        min-height: 64px;
+        margin-bottom: 8px;
+        font:
+          13px/1.4 ui-monospace,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="palco"></main>
+    <aside aria-label="Painel do demo">
+      <div id="controles"></div>
+      <div class="barra">
+        <button type="button" id="recolher">Recolher</button>
+        <button type="button" id="copiar">Copiar escolha</button>
+      </div>
+    </aside>
+
+    <script>
+      const CSS_DO_APP = /*__CSS__*/;
+    </script>
+    <script>
+      /*__TELA__*/
+    </script>
+    <script>
+      const DEMO = window.DEMO;
+      const JANELAS = { pc: [1366, 630], celular: [390, 664] };
+      const FONTES =
+        'https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Montserrat:wght@400;500;600;700;800&display=swap';
+
+      // Todo o estado fica no endereço (#paleta=verde&d1=B), para recarregar e capturar igual.
+      const GRUPOS = [
+        ...DEMO.decisoes.map((d, i) => ({
+          chave: 'd' + (i + 1),
+          titulo: i + 1 + ' · ' + d.titulo,
+          decisao: true,
+          opcoes: d.opcoes.map((o, j) => [String.fromCharCode(65 + j), o.nome, o.descricao]),
+        })),
+        ...(DEMO.cenarios
+          ? [
+              {
+                chave: 'cenario',
+                titulo: 'Cenário',
+                opcoes: DEMO.cenarios.map((c) => [c.id, c.nome]),
+              },
+            ]
+          : []),
+        {
+          chave: 'paleta',
+          titulo: 'Paleta',
+          opcoes: [
+            ['borgonha', 'G · Borgonha e ouro'],
+            ['tokyo', 'E · Tokyo e âmbar'],
+            ['verde', 'H · Verde e ouro'],
+          ],
+        },
+        {
+          chave: 'janela',
+          titulo: 'Janela',
+          opcoes: [
+            ['pc', 'PC 1366×630'],
+            ['celular', 'Celular 390×664'],
+          ],
+        },
+        {
+          chave: 'ver',
+          titulo: 'Ver',
+          opcoes: [
+            ['lado', 'Hoje e opções'],
+            ['hoje', 'Só hoje'],
+            ['proposta', 'Só a escolha'],
+          ],
+        },
+      ];
+
+      function lerEstado() {
+        const hash = new URLSearchParams(location.hash.slice(1));
+        const estado = {};
+        for (const g of GRUPOS) {
+          const pedido = hash.get(g.chave);
+          estado[g.chave] = g.opcoes.some(([v]) => v === pedido) ? pedido : g.opcoes[0][0];
+        }
+        // Decisão mexida por último: é dela que as opções aparecem lado a lado.
+        const foco = Number(hash.get('foco'));
+        estado.foco = DEMO.decisoes[foco - 1] ? foco : 1;
+        estado.painel = hash.get('painel') === 'fechado' ? 'fechado' : 'aberto';
+        return estado;
+      }
+
+      function mudar(chave, valor) {
+        const estado = lerEstado();
+        estado[chave] = valor;
+        if (/^d\d+$/.test(chave)) estado.foco = Number(chave.slice(1));
+        location.hash = new URLSearchParams(estado).toString();
+      }
+
+      function documento(estado, escolhas) {
+        const tela = DEMO.desenhar(escolhas, estado.cenario);
+        return (
+          '<!doctype html><html lang="pt-BR" data-theme="' +
+          estado.paleta +
+          '"><head><meta charset="utf-8"><link rel="stylesheet" href="' +
+          FONTES +
+          '"><style>' +
+          CSS_DO_APP +
+          ":root{--font-montserrat:'Montserrat';--font-baskerville:'Libre Baskerville'}" +
+          '</style></head><body>' +
+          tela +
+          '</body></html>'
+        );
+      }
+
+      // "Hoje" e, ao lado, uma tela por opção da decisão em foco (as outras ficam como escolhidas).
+      function listarQuadros(estado) {
+        const escolhas = DEMO.decisoes.map((_, i) => estado['d' + (i + 1)]);
+        const hoje = { rotulo: 'Hoje', escolhas: null };
+        const escolha = {
+          rotulo: 'Escolha ' + escolhas.map((l, i) => i + 1 + l).join(', '),
+          escolhas,
+        };
+        if (estado.ver === 'hoje') return [hoje];
+        if (estado.ver === 'proposta') return [escolha];
+        const posicao = estado.foco - 1;
+        const opcoes = DEMO.decisoes[posicao].opcoes.map((opcao, j) => {
+          const letra = String.fromCharCode(65 + j);
+          const marca = escolhas[posicao] === letra ? ' (escolhida)' : '';
+          return {
+            rotulo: estado.foco + letra + ' · ' + opcao.nome + marca,
+            escolhas: escolhas.map((l, i) => (i === posicao ? letra : l)),
+          };
+        });
+        return [hoje, ...opcoes];
+      }
+
+      function desenharPalco(estado) {
+        const quadros = listarQuadros(estado);
+        const palco = document.getElementById('palco');
+        const [largura, altura] = JANELAS[estado.janela];
+        // No PC vão dois por linha; no celular cabem todos na mesma.
+        const colunas = Math.min(quadros.length, estado.janela === 'pc' ? 2 : 4);
+        const livre = palco.clientWidth - 16 * (colunas - 1) - 2 * colunas;
+        const escala = Math.min(1, livre / colunas / largura);
+
+        palco.replaceChildren(
+          ...quadros.map(({ rotulo, escolhas }) => {
+            const figura = document.createElement('figure');
+            const legenda = document.createElement('figcaption');
+            legenda.textContent = rotulo;
+            const quadro = document.createElement('div');
+            quadro.className = 'quadro';
+            quadro.style.width = largura * escala + 2 + 'px';
+            quadro.style.height = altura * escala + 2 + 'px';
+            const iframe = document.createElement('iframe');
+            iframe.title = rotulo;
+            iframe.width = largura;
+            iframe.height = altura;
+            iframe.style.transform = 'scale(' + escala + ')';
+            iframe.srcdoc = documento(estado, escolhas);
+            quadro.append(iframe);
+            figura.append(legenda, quadro);
+            return figura;
+          }),
+        );
+      }
+
+      function desenharControles(estado) {
+        const controles = document.getElementById('controles');
+        const focado = document.activeElement?.id;
+        controles.replaceChildren(
+          ...GRUPOS.map((g) => {
+            const grupo = document.createElement('fieldset');
+            const titulo = document.createElement('legend');
+            titulo.textContent = g.titulo;
+            grupo.append(titulo);
+            for (const [valor, nome, descricao] of g.opcoes) {
+              const rotulo = document.createElement('label');
+              const radio = document.createElement('input');
+              radio.type = 'radio';
+              radio.name = g.chave;
+              radio.id = g.chave + '-' + valor;
+              radio.checked = estado[g.chave] === valor;
+              radio.addEventListener('change', () => mudar(g.chave, valor));
+              const texto = document.createElement('span');
+              texto.textContent = g.decisao ? valor + ' · ' + nome : nome;
+              if (descricao) {
+                const detalhe = document.createElement('small');
+                detalhe.textContent = descricao;
+                texto.append(detalhe);
+              }
+              rotulo.append(radio, texto);
+              grupo.append(rotulo);
+            }
+            return grupo;
+          }),
+        );
+        if (focado) document.getElementById(focado)?.focus();
+      }
+
+      function textoDaEscolha(estado) {
+        return DEMO.decisoes
+          .map((d, i) => {
+            const letra = estado['d' + (i + 1)];
+            const opcao = d.opcoes[letra.charCodeAt(0) - 65];
+            return i + 1 + letra + ' · ' + d.titulo + ': ' + opcao.nome;
+          })
+          .join('\n');
+      }
+
+      function desenhar() {
+        const estado = lerEstado();
+        document.body.classList.toggle('recolhido', estado.painel === 'fechado');
+        document.getElementById('recolher').textContent =
+          estado.painel === 'fechado' ? 'Abrir painel' : 'Recolher';
+        document.querySelector('textarea')?.remove();
+        desenharControles(estado);
+        desenharPalco(estado);
+      }
+
+      document.getElementById('recolher').addEventListener('click', () => {
+        mudar('painel', lerEstado().painel === 'fechado' ? 'aberto' : 'fechado');
+      });
+
+      document.getElementById('copiar').addEventListener('click', async (evento) => {
+        const botao = evento.currentTarget;
+        const texto = textoDaEscolha(lerEstado());
+        try {
+          await navigator.clipboard.writeText(texto);
+          botao.textContent = 'Copiado';
+        } catch {
+          // Sem acesso à área de transferência: mostra o texto selecionado para copiar à mão.
+          document.querySelector('textarea')?.remove();
+          const caixa = document.createElement('textarea');
+          caixa.value = texto;
+          document.querySelector('.barra').before(caixa);
+          caixa.select();
+          botao.textContent = 'Copie o texto acima';
+        }
+        setTimeout(() => (botao.textContent = 'Copiar escolha'), 2500);
+      });
+
+      document.title = 'Demo · ' + DEMO.titulo;
+      addEventListener('hashchange', desenhar);
+      addEventListener('resize', () => desenharPalco(lerEstado()));
+      desenhar();
+    </script>
+  </body>
+</html>
