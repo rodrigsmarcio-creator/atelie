@@ -26,6 +26,7 @@ Use os nomes do glossário no código, nos comentários e no chat.
 | Schema, migration, consulta | `docs/04-dados.md` |
 | Gerar matéria, questões, cartões | `docs/09-schema-importacao.md` |
 | Tela nova ou mudança de UI | `docs/05-atelie.md` e `docs/01-arquitetura.md` |
+| Escrever código, teste ou tela | `docs/12-boas-praticas.md` |
 | Decisão de produto ou técnica | `docs/06-decisoes.md` |
 | Ticket, branch, commit, PR, CI | `docs/11-esteira.md` |
 

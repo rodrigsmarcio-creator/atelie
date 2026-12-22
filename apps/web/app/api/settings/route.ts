@@ -9,7 +9,7 @@ import { TEMAS, temaOuPadrao } from '../../../lib/temas';
 // Mesma origem apenas: não há cabeçalho CORS. O login (ATL-85) protege esta rota depois.
 export const dynamic = 'force-dynamic';
 
-const entrada = z.object({
+const entrada = z.strictObject({
   tema: z.enum(TEMAS.map((t) => t.id) as [string, ...string[]]),
 });
 
@@ -36,6 +36,9 @@ export async function PUT(request: Request): Promise<Response> {
   }
   const lido = entrada.safeParse(corpo);
   if (!lido.success) {
+    if (lido.error.issues.some((problema) => problema.code === 'unrecognized_keys')) {
+      return respostaErro(400, 'campo_desconhecido', 'O pedido aceita só o campo "tema".');
+    }
     const validas = TEMAS.map((t) => t.id).join(', ');
     return respostaErro(400, 'tema_invalido', `Escolha uma paleta válida: ${validas}.`);
   }

@@ -48,6 +48,14 @@ test('PUT recusa paleta que não existe, no formato único de erro', async () =>
   expect(error.message).toContain('tokyo, borgonha, verde');
 });
 
+test('PUT recusa campo desconhecido e não grava nada', async () => {
+  const resposta = await PUT(pedido(JSON.stringify({ tema: 'verde', fuso: 'UTC' })));
+  expect(resposta.status).toBe(400);
+  const { error } = (await resposta.json()) as { error: { code: string } };
+  expect(error.code).toBe('campo_desconhecido');
+  expect(await (await GET()).json()).toEqual({ tema: 'borgonha' });
+});
+
 test('PUT recusa corpo que não é JSON', async () => {
   const resposta = await PUT(pedido('isto não é json'));
   expect(resposta.status).toBe(400);

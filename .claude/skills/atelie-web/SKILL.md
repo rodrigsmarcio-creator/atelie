@@ -22,7 +22,8 @@ aprovado no épico de identidade visual. Arquitetura e contratos:
    não entra "já que estou aqui".
 3. Se a tela precisa de dado que a API não entrega, defina a rota em
    `apps/web/app/api` primeiro, com Zod na entrada e tipo compartilhado de
-   `packages/db`. A tela nunca importa `core` ou `db` direto.
+   `packages/db`. Componente de cliente nunca importa `db`; componente de
+   servidor só lê o banco por `apps/web/lib/` (D-076). Tela nunca chama o `core`.
 
 ## Navegação: sidebar dupla e 3 cliques
 
