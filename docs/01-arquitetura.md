@@ -135,6 +135,16 @@ Nenhum INSERT de conteúdo fora disso. O schema está em
 `memory_states` e o domínio do Ofício na mesma transação. Toda prova, cartão
 ou tentativa passa por aqui. Sem isso, domínio, XP e ofensiva não mudam.
 
+A rota é à prova de repetição, porque `review_logs` não permite apagar: o app
+cria um ULID para cada resposta, que vira o `review_logs.id`. O mesmo envio de
+novo não grava outra tentativa e recebe o resultado já gravado; o mesmo ID com
+conteúdo diferente é recusado.
+
+### Regras de toda rota
+
+Mudança que depende do estado leva a condição na própria gravação, e não numa
+leitura feita antes. Rota recusa campo desconhecido na entrada.
+
 ### Google Agenda
 
 Rota em `apps/web/app/api/agenda`, só no servidor. "Conectar Google Agenda" é
