@@ -78,6 +78,7 @@ atelie/
 │   │   │   └── index.ts
 │   │   └── test/
 │   └── db/
+│       ├── seed/              # conteúdo fictício do seed, um JSON por matéria (no Git, D-079)
 │       ├── src/
 │       │   ├── schema/        # um arquivo por tabela
 │       │   ├── migrations/    # gerado pelo drizzle-kit, revisado à mão
