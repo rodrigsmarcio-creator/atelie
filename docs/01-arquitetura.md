@@ -84,7 +84,7 @@ atelie/
 │       │   ├── migrations/    # gerado pelo drizzle-kit, revisado à mão
 │       │   ├── queries/       # consultas nomeadas, parametrizadas
 │       │   ├── import/        # validação Zod + importação idempotente
-│       │   ├── seed.ts
+│       │   ├── seed.ts        # cenário de desenvolvimento (seed-history.ts, seed-cli.ts)
 │       │   └── rebuild-memory.ts
 │       └── test/
 └── apps/
@@ -140,6 +140,11 @@ A rota é à prova de repetição, porque `review_logs` não permite apagar: o a
 cria um ULID para cada resposta, que vira o `review_logs.id`. O mesmo envio de
 novo não grava outra tentativa e recebe o resultado já gravado; o mesmo ID com
 conteúdo diferente é recusado.
+
+**Exceção: o seed de desenvolvimento** (D-080). Só em banco local, o `pnpm
+db:seed` grava direto em `review_logs`, `proofs`, `memory_states`,
+`explanation_grades` e na linha de `imports` das notas. O conteúdo dele entra
+pela importação, como o resto.
 
 ### Regras de toda rota
 

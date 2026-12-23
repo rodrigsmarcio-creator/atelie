@@ -98,6 +98,12 @@ seed que produza um cenário útil para teste: duas disciplinas, grafo com
 pré-requisito, alguns itens já revisados e alguns vencidos, e uma ofensiva em
 andamento. Sem isso, testar a Bancada exige estudar de verdade primeiro.
 
+O `pnpm db:seed` só acrescenta, só aceita banco local e recusa banco com dado que
+não é dele (`docs/04-dados.md`, "Seed"). O conteúdo entra pela importação; o
+histórico, em `packages/db/src/seed-history.ts`, é gravado direto, e essa é a
+única exceção às portas únicas (D-080). Mudou o histórico, os testes de
+`seed.test.ts` conferem a situação de cada Ofício.
+
 O mesmo cenário é exportado como `packages/core/test/fixtures/seed.json`, para
 `core` e `db` testarem sobre o mesmo estado.
 
