@@ -35,6 +35,8 @@ COPY --chown=node:node packages/db/src packages/db/src
 COPY --chown=node:node docs/05-atelie.md docs/
 # As migrations: o teste do migrate.ts aplica a 0000 num banco temporário (ATL-71).
 COPY --chown=node:node packages/db/drizzle packages/db/drizzle
+# O conteúdo fictício do seed: o seed-content.test.ts confere os dois arquivos (ATL-179).
+COPY --chown=node:node packages/db/seed packages/db/seed
 
 # A cobertura já é sempre ligada pelo vitest.config.ts (D-031), por isso não há --coverage aqui.
 CMD ["pnpm", "test"]

@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-23T12:00:00Z",
+  "generated_by": "claude-code/atelie-conteudo",
+  "subject": {
+    "id": "SEEDRED0000000000000000000",
+    "name": "Redes",
+    "short_name": "Redes",
+    "color": "#4fa88b",
+    "icon": "network",
+    "weight": 40
+  },
+  "skills": [
+    {
+      "id": "SEEDRED0100000000000000000",
+      "name": "Endereço IPv4 e máscara",
+      "label": "IPv4 e máscara",
+      "description": "Como ler um endereço IPv4 e usar a máscara para separar a parte da rede da parte do host.",
+      "icon": "address",
+      "depth": 1,
+      "lane": -0.5,
+      "estimated_minutes": 25,
+      "prereqs": [],
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000000",
+      "name": "Modelo em camadas TCP/IP",
+      "label": "Camadas TCP/IP",
+      "description": "O papel de cada camada, do aplicativo ao cabo, e o que acontece com os dados no caminho.",
+      "icon": "layers",
+      "depth": 1,
+      "lane": 0.5,
+      "estimated_minutes": 25,
+      "prereqs": [],
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000000",
+      "name": "Divisão em sub-redes",
+      "label": "Sub-redes",
+      "description": "Repartir uma rede em partes menores, escolher o prefixo certo e achar rede e broadcast de cada parte.",
+      "icon": "split",
+      "depth": 2,
+      "lane": 0,
+      "estimated_minutes": 30,
+      "prereqs": ["SEEDRED0100000000000000000"],
+      "origin": "ia",
+      "reviewed_by_user": false
+    }
+  ],
+  "items": [
+    {
+      "id": "SEEDRED0100000000000000I01",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "prompt": "Converta o octeto 11000000 para decimal.",
+      "answer": "192",
+      "explanation": "Os pesos dos 8 bits são 128, 64, 32, 16, 8, 4, 2 e 1. Os dois primeiros estão ligados: 128 + 64 = 192. É como pagar com notas de valores fixos: você soma só as que estão na mesa.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I02",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Quantos hosts podem receber endereço numa rede /24?",
+      "options": ["256", "254", "255", "128"],
+      "answer": 1,
+      "explanation": "Sobram 32 − 24 = 8 bits para o host, o que dá 2⁸ = 256 endereços. O primeiro identifica a rede e o último é o de broadcast, então ficam 254. Num prédio com 256 portas, uma é a portaria e outra é o alto-falante geral: nenhuma das duas vira apartamento.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I03",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "prompt": "Qual é o endereço de rede do host 192.168.10.77/24?",
+      "answer": "192.168.10.0",
+      "explanation": "Com /24, os três primeiros octetos são da rede e o último é do host. Zerando a parte do host, fica 192.168.10.0. É como tirar o número da casa e ficar só com o nome da rua.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I04",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Qual máscara, em decimal, corresponde a /16?",
+      "options": ["255.0.0.0", "255.255.255.0", "255.255.16.0", "255.255.0.0"],
+      "answer": 3,
+      "explanation": "O /16 diz que os 16 primeiros bits são da rede: dois octetos cheios, 255.255, e o resto zero. Já 255.255.16.0 copia o número 16 para dentro da máscara, mas ele conta bits, não é um valor. Assim, em 172.16.5.9/16 a rede é 172.16.0.0.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I05",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Qual destes endereços é privado, reservado para redes internas?",
+      "options": ["172.20.5.1", "172.40.5.1", "192.169.5.1", "11.20.5.1"],
+      "answer": 0,
+      "explanation": "As faixas privadas são 10.0.0.0/8, 172.16.0.0/12 (de 172.16 a 172.31) e 192.168.0.0/16. 172.20 está dentro; 172.40, 192.169 e 11.20 ficam logo ao lado das faixas, mas fora. São como ramais de empresa: funcionam lá dentro e podem se repetir em outra empresa.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I06",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "prompt": "Qual é o endereço de broadcast da rede 10.1.0.0/16?",
+      "answer": "10.1.255.255",
+      "explanation": "O broadcast tem todos os bits de host ligados. Com /16, os dois últimos octetos são do host, então viram 255.255. Responder 10.1.0.255 trata a rede como se fosse /24. É o aviso no alto-falante: todos os hosts daquela rede recebem.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I07",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "prompt": "Os hosts 192.168.1.20/24 e 192.168.2.20/24 estão na mesma rede? Como um manda dados para o outro?",
+      "answer": "Não: as redes são 192.168.1.0 e 192.168.2.0. Os dados passam por um roteador, o gateway de cada rede.",
+      "explanation": "Com /24, o terceiro octeto faz parte da rede, e ele é diferente. O número 20 igual no fim não aproxima os dois, como duas casas de número 20 em ruas diferentes. Para sair da própria rua, o pacote vai primeiro ao gateway.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I08",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "prompt": "Quantos bits tem um endereço IPv4?",
+      "options": ["64", "128", "32", "48"],
+      "answer": 2,
+      "explanation": "São 4 octetos de 8 bits: 4 · 8 = 32. É por isso que cada número de 192.168.0.1 vai só de 0 a 255. Já 128 é o tamanho do IPv6, e 48 é o do endereço MAC.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I09",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "prompt": "Para que serve a máscara de rede?",
+      "answer": "Para dizer que parte do endereço identifica a rede e que parte identifica o host.",
+      "explanation": "Sem a máscara, 10.1.2.3 é ambíguo: a rede pode ser 10.0.0.0 ou 10.1.2.0. É como o DDD do telefone: é preciso saber onde ele termina para separar a região do número.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0100000000000000I10",
+      "skill_id": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "prompt": "Por que se descontam 2 endereços ao contar os hosts de uma rede?",
+      "answer": "Porque o primeiro identifica a própria rede e o último é o de broadcast.",
+      "explanation": "Em 192.168.1.0/24, o .0 é o nome da rede e o .255 fala com todos, então os hosts vão de .1 a .254. A exceção conhecida é o /31, usado em ligações diretas entre dois roteadores.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I01",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Em que camada do modelo TCP/IP o protocolo TCP atua?",
+      "options": ["Aplicação", "Internet", "Transporte", "Enlace"],
+      "answer": 2,
+      "explanation": "O TCP cuida da conversa entre dois programas: divide, numera e confere a entrega. A camada Internet, onde está o IP, só leva os pacotes de uma máquina a outra. O IP é o caminhão que chega ao prédio; o TCP garante que as caixas cheguem todas, e em ordem, ao apartamento.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I02",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Qual equipamento encaminha pacotes entre redes diferentes, olhando o endereço IP?",
+      "options": ["Roteador", "Switch comum", "Hub", "Repetidor"],
+      "answer": 0,
+      "explanation": "O roteador lê o IP de destino e escolhe por onde o pacote segue. Um switch comum entrega quadros dentro da mesma rede pelo endereço MAC, e hub e repetidor só repassam o sinal, sem ler endereço. Em casa, é o roteador que liga a sua rede à internet.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I03",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "prompt": "Coloque na ordem em que surgem ao enviar uma mensagem por TCP: quadro, segmento, dados da aplicação, pacote.",
+      "answer": "Dados da aplicação, segmento, pacote, quadro.",
+      "explanation": "Cada camada embrulha o que recebe da de cima: o transporte cria o segmento, a Internet cria o pacote com o IP, e o enlace cria o quadro com o MAC. É uma carta dentro do envelope, dentro da caixa, dentro do malote. Quem recebe abre na ordem contrária.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I04",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Numa chamada de vídeo ao vivo, é melhor perder um pedaço da imagem do que esperar por ele. Que protocolo combina com isso?",
+      "options": [
+        "TCP, porque garante a entrega de tudo e na ordem certa",
+        "ARP, porque descobre o endereço físico de quem recebe",
+        "ICMP, porque avisa quando um destino não responde",
+        "UDP, porque segue adiante sem reenviar o que se perdeu"
+      ],
+      "answer": 3,
+      "explanation": "O UDP não espera nem reenvia, o que mantém a chamada fluida. O TCP garante tudo, mas a espera pelo reenvio congelaria a imagem: ótimo para baixar um arquivo, ruim para o ao vivo. Numa conversa por rádio, ninguém para tudo por causa de uma sílaba perdida.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I05",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "prompt": "Você digita o nome de um site no navegador. Que protocolo descobre o endereço IP dele, e em que camada do TCP/IP ele atua?",
+      "answer": "O DNS, na camada de aplicação.",
+      "explanation": "As máquinas se encontram por IP, e o DNS traduz o nome para esse número, como a agenda do celular traduz \"Mãe\" para um telefone. Ele cuida de endereços, mas é um serviço usado por programas, então fica na aplicação, e não na camada Internet.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I06",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "prompt": "Num computador, o ping para um endereço IP da internet responde, mas nenhum site abre pelo nome. Qual é a suspeita principal, e por quê?",
+      "answer": "O DNS. Se o ping por IP responde, a ligação e o caminho até a internet funcionam; falta traduzir os nomes.",
+      "explanation": "O teste elimina as camadas de baixo: cabo, IP e rota estão bem. É como conseguir ligar para quem você sabe o número de cor, mas estar sem a agenda: o telefone funciona, o que falhou foi a consulta do nome.",
+      "difficulty": 3,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I07",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Um pacote atravessa vários roteadores, sem NAT no caminho. O que acontece com os endereços de origem e destino a cada salto?",
+      "options": [
+        "Os IP mudam e os MAC permanecem",
+        "Os MAC mudam e os IP permanecem",
+        "Os MAC mudam e os IP também mudam",
+        "Os MAC permanecem e os IP também"
+      ],
+      "answer": 1,
+      "explanation": "O IP diz quem são as pontas da viagem, e o MAC diz só quem entrega o próximo trecho, por isso é refeito a cada salto. Numa encomenda, o endereço do destinatário não muda, mas o motorista troca a cada centro de distribuição.",
+      "difficulty": 3,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I08",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "prompt": "Por que a rede é dividida em camadas?",
+      "answer": "Para cada parte cuidar de um problema só e poder mudar sem mexer nas outras.",
+      "explanation": "Trocar o cabo pelo Wi-Fi muda o enlace, e o navegador nem percebe. É como numa casa: dá para trocar a lâmpada sem refazer a fiação, porque o encaixe é combinado.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I09",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "prompt": "Qual é a porta padrão do HTTPS?",
+      "options": ["80", "443", "22", "53"],
+      "answer": 1,
+      "explanation": "O HTTPS usa a 443, e a 80 é do HTTP sem criptografia. A 22 é do SSH e a 53, do DNS. A porta é como o número da sala: o IP leva ao prédio, e a porta leva ao serviço certo.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0200000000000000I10",
+      "skill_id": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "prompt": "Qual é a diferença entre um switch comum e um roteador?",
+      "answer": "O switch liga aparelhos da mesma rede, pelo endereço MAC. O roteador liga redes diferentes, pelo endereço IP.",
+      "explanation": "O aparelho que o provedor instala em casa costuma juntar os dois. O switch é o corredor do andar; o roteador é a portaria, por onde se sai para outros prédios.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I01",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Quantos hosts podem receber endereço numa sub-rede /26?",
+      "options": ["64", "30", "126", "62"],
+      "answer": 3,
+      "explanation": "Sobram 32 − 26 = 6 bits de host: 2⁶ = 64 endereços, menos o da rede e o de broadcast, 62. O 64 esquece esse desconto, 30 é de um /27 e 126, de um /25. É um estacionamento de 64 vagas com 2 reservadas.",
+      "difficulty": 1,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I02",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "prompt": "Divida a rede 192.168.1.0/24 em 4 sub-redes iguais. Quais são os endereços de rede e o prefixo?",
+      "answer": "192.168.1.0, 192.168.1.64, 192.168.1.128 e 192.168.1.192, todas /26.",
+      "explanation": "Para 4 partes são precisos 2 bits a mais, porque 2² = 4: de /24 para /26. Cada parte tem 256 / 4 = 64 endereços, então as redes começam de 64 em 64. É cortar uma pizza de 256 fatias em 4 pedaços iguais.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I03",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "prompt": "Qual é o endereço de rede do host 10.0.0.77/27?",
+      "answer": "10.0.0.64",
+      "explanation": "Um /27 deixa 5 bits de host, blocos de 32: 0, 32, 64, 96... O 77 cai no bloco que vai de 64 a 95, que começa em 64. É como achar o andar pelo número do quarto: basta ver em que faixa ele cai. Responder 10.0.0.0 trataria a rede como /24.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I04",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Qual prefixo dá a menor sub-rede em que ainda cabem 50 computadores?",
+      "options": ["/26", "/25", "/27", "/28"],
+      "answer": 0,
+      "explanation": "Um /26 comporta 62 hosts. O /27 só comporta 30, e o /25 comporta 126, mais que o necessário. Quanto maior o número do prefixo, menor a rede. É escolher a mesa para 50 convidados: a de 30 não serve e a de 126 desperdiça lugar.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I05",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "prompt": "Qual é o endereço de broadcast da sub-rede 172.16.5.128/25?",
+      "answer": "172.16.5.255",
+      "explanation": "Um /25 tem blocos de 128 endereços: este vai de 128 a 255, e o último é o broadcast. A outra metade, 172.16.5.0/25, termina em 127. É como um livro em dois volumes: o segundo começa na página 128 e acaba na 255.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I06",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "prompt": "Qual máscara, em decimal, corresponde a /28?",
+      "options": ["255.255.255.224", "255.255.255.248", "255.255.255.240", "255.255.255.192"],
+      "answer": 2,
+      "explanation": "Além dos 24 bits dos três primeiros octetos, há 4 ligados no último: 128 + 64 + 32 + 16 = 240. Com 3 bits seria 224 (/27), com 5 seria 248 (/29) e com 2 seria 192 (/26). Para conferir: 256 − 240 = 16, o tamanho do bloco de um /28.",
+      "difficulty": 2,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I07",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "prompt": "Os hosts 192.168.1.60/26 e 192.168.1.70/26 estão na mesma sub-rede? Justifique.",
+      "answer": "Não. O .60 está na 192.168.1.0/26 (de 0 a 63) e o .70 está na 192.168.1.64/26 (de 64 a 127).",
+      "explanation": "Os blocos de um /26 têm 64 endereços, e a divisa entre 63 e 64 passa no meio dos dois. Números próximos não garantem a mesma rede, como duas casas vizinhas separadas pela divisa entre cidades. Com /24, eles estariam juntos.",
+      "difficulty": 3,
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I08",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "prompt": "Passar de /24 para /25 usa 1 bit a mais para a rede. O que acontece?",
+      "options": [
+        "Dobram as redes, cada uma com o dobro dos endereços",
+        "As redes caem à metade, com o dobro dos endereços",
+        "Dobram as redes, cada uma com metade dos endereços",
+        "As redes não mudam, mas ficam com menos endereços"
+      ],
+      "answer": 2,
+      "explanation": "O bit que vai para a rede sai do host: uma rede de 256 endereços vira duas de 128. É dobrar uma folha ao meio: há mais partes, cada uma menor, e o papel é o mesmo.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I09",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "prompt": "Como achar o tamanho do bloco de uma sub-rede a partir da máscara?",
+      "answer": "Subtraia de 256 o octeto da máscara que não é 255 nem 0. Com 224, o bloco é 256 − 224 = 32.",
+      "explanation": "As sub-redes começam nos múltiplos desse número: 0, 32, 64, 96... É como a escala de uma régua: sabendo o passo, você acha qualquer divisa.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "SEEDRED0300000000000000I10",
+      "skill_id": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "prompt": "Cite um motivo para dividir uma rede em sub-redes.",
+      "answer": "Separar grupos, para limitar o broadcast e controlar o que passa de um para o outro.",
+      "explanation": "Numa escola, por exemplo, os computadores da secretaria ficam numa sub-rede e o Wi-Fi dos alunos em outra, com regras entre elas. É como ter portas entre as salas em vez de um galpão único.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    }
+  ]
+}
