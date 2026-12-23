@@ -396,13 +396,35 @@ Cenário de desenvolvimento, nunca dado real:
 
 - 2 matérias (Cálculo I, Redes), pesos 60/40.
 - 8 Ofícios com grafo de pré-requisitos (dois ramos, uma junção).
-- 10 itens por Ofício, mistura de ME e cartão, todos com explicação. No
-  Ofício Dominado, itens marcados com `dimension` em número suficiente para
-  cada critério da seção 9 do `docs/03-gregor.md`, uma rodada de problemas e
-  uma nota da Jane em `explanation_grades`.
-- `review_logs` simulando 3 semanas: um Ofício Dominado (as 5 dimensões), dois
-  Liberados, um com erro recente (reforço), um "precisa revisar", itens e
-  cartões vencidos hoje, e uma ofensiva em andamento.
+- 95 itens, em `packages/db/seed/calculo.json` e `redes.json` (D-079): 25 no
+  Ofício Dominado, com `dimension` em número suficiente para cada critério da
+  seção 9 do `docs/03-gregor.md`, e 10 em cada um dos outros sete. Entram pela
+  importação, como qualquer conteúdo.
+- `review_logs` simulando 3 semanas (`packages/db/src/seed-history.ts`): um
+  Ofício Dominado (as 5 dimensões, com uma rodada de problemas e duas notas da
+  Jane), dois Liberados, um com erro recente (reforço), um "precisa revisar" com
+  itens e cartões vencidos, e uma ofensiva de 7 dias, com recorde de 14.
+
+**Data de referência.** As tentativas são contadas em dias antes dela, ao
+meio-dia de São Paulo; só a última é relativa, 10 minutos antes. O comando usa a
+hora atual. O cenário envelhece: sem estudar, a ofensiva zera em até dois dias.
+
+**Onde roda.** Só em banco local (`file:`), com as tabelas criadas e sem dado que
+não seja do seed (`settings` pode ter). Fora disso, recusa e não grava nada. O
+app, sem `DATABASE_URL`, abre o `data/atelie.db`. Se o `.env` apontar para outro
+banco, informe o caminho só no terminal (PowerShell):
+
+```
+$env:DATABASE_URL = 'file:./data/atelie.db'
+pnpm db:migrate
+pnpm db:seed
+Remove-Item Env:DATABASE_URL
+```
+
+**Rodar de novo** avisa e não muda nada; se parou no meio, continua de onde
+estava. **Para refazer o cenário:** feche o `pnpm dev` (no Windows ele prende o
+arquivo), apague o arquivo do banco, o que leva junto as configurações salvas, e
+rode os dois comandos. O seed nunca apaga.
 
 O seed é o fixture dos testes de `core` também (exportado como JSON em
 `packages/core/test/fixtures/seed.json`), para os dois lados usarem o mesmo

@@ -12,7 +12,7 @@
     "test": "vitest run",
     "lint": "eslint . && prettier --check .",
     "db:migrate": "node --env-file-if-exists=.env packages/db/src/migrate.ts",
-    "db:seed": "echo a implementar",
+    "db:seed": "tsx --env-file-if-exists=.env packages/db/src/seed-cli.ts",
     "memory:rebuild": "echo a implementar",
     "import:validate": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts validate",
     "import:run": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts run"
