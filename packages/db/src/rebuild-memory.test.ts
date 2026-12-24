@@ -150,6 +150,16 @@ describe('sobre o seed', () => {
     expect(await savedProofs()).toEqual([]);
   });
 
+  test('o seed usa o mesmo fuso que o rebuild', async () => {
+    const other = await openMigratedDrizzle();
+    await setSetting(other, 'fuso_horario', 'Asia/Tokyo');
+    await seedDatabase(other, '2026-12-15T15:00:00.000Z');
+    const seeded = await other.select().from(schema.memoryStates);
+    await rebuildMemory(other, { saveProofs: false });
+    expect(await other.select().from(schema.memoryStates)).toEqual(seeded);
+    other.$client.close();
+  });
+
   test('item arquivado mantém a memória', async () => {
     const before = await memory();
     await db.update(schema.items).set({ archivedAt: '2026-12-15T00:00:00.000Z' });
@@ -260,6 +270,67 @@ describe('histórico curto', () => {
       reviewLogId: 'l2',
       earnedAt: D5,
     });
+  });
+
+  const explanation: Row = {
+    kind: 'aberta',
+    options_json: null,
+    dimension: 'explicacao',
+    followup: 'E se mudar?',
+    rubric_json: '{}',
+  };
+  const addGrade = async (log: string, at: string) => {
+    await insertRow(db.$client, 'imports', { ...baseRows.imports, id: 'imp1', ran_at: at });
+    await insertRow(db.$client, 'explanation_grades', {
+      ...baseRows.explanation_grades,
+      review_log_id: log,
+      import_id: 'imp1',
+    });
+  };
+
+  test('prova completada depois da última nota importada também sai', async () => {
+    await openSkill({ e1: explanation, questao: {} });
+    await addLog('l1', 'e1', D1);
+    await addGrade('l1', D2);
+    await addLog('l2', 'questao', D5);
+    await apply();
+    expect(await savedProofs()).toContainEqual({
+      skillId: 'skill-1',
+      kind: 'autonomia',
+      reviewLogId: 'l2',
+      earnedAt: D5,
+    });
+  });
+
+  test('nota que chega entre a leitura e a gravação: nada muda', async () => {
+    await openSkill({ e1: explanation });
+    await addLog('l1', 'e1', D1);
+    const batch = db.batch.bind(db) as (...args: unknown[]) => Promise<never>;
+    let calls = 0;
+    vi.spyOn(db, 'batch').mockImplementation((async (...args: unknown[]) => {
+      calls += 1;
+      if (calls === 2) await addGrade('l1', D2);
+      return batch(...args);
+    }) as never);
+    expect(await apply()).toEqual({ status: 'historico_mudou' });
+  });
+
+  test.each<[string, string, string[]]>([
+    ['com raciocínio', 'porque a derivada zera', ['autonomia']],
+    ['só com espaços', ' '.repeat(30), []],
+  ])('acerto rápido %s', async (_name, reasoning, kinds) => {
+    await openSkill({ questao: {} });
+    await addLog('l1', 'questao', D1, { answer_ms: 1000, reasoning });
+    await apply();
+    expect((await savedProofs()).map((proof) => proof.kind)).toEqual(kinds);
+  });
+
+  test('mais itens que um lote de gravação: todos ficam', async () => {
+    const ids = Array.from({ length: 501 }, (_, i) => `item-${String(i).padStart(3, '0')}`);
+    await openSkill(Object.fromEntries(ids.map((id) => [id, {}])));
+    for (const id of ids) await addLog(`log-${id}`, id, D1);
+    await apply();
+    expect(await memory()).toHaveLength(501);
   });
 
   test('o dia vem do fuso de settings', async () => {
