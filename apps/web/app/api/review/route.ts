@@ -11,6 +11,14 @@ export const dynamic = 'force-dynamic';
 const ulidEstrito = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
 
+// O banco corta o texto no caractere nulo e troca o surrogate solto (metade de um emoji): o
+// reenvio do mesmo texto pareceria outro. Sem os dois, o que entra é o que fica gravado.
+const texto = (maximo: number) =>
+  z
+    .string()
+    .max(maximo)
+    .refine((valor) => !valor.includes('\0') && !/\p{Surrogate}/u.test(valor));
+
 // Tetos de texto: hipótese, com folga para uma explicação longa (D-102).
 const entrada = z
   .strictObject({
@@ -23,9 +31,9 @@ const entrada = z
     choices: z.array(z.int().min(0).max(3)).min(1).max(3).optional(),
     correct: z.boolean().optional(),
     grade: z.literal([1, 2, 3, 4]).optional(),
-    response: z.string().max(10_000).optional(),
-    followup_answer: z.string().max(5_000).optional(),
-    reasoning: z.string().max(5_000).optional(),
+    response: texto(10_000).optional(),
+    followup_answer: texto(5_000).optional(),
+    reasoning: texto(5_000).optional(),
     round_id: idSchema.optional(),
     session_id: idSchema.optional(),
   })

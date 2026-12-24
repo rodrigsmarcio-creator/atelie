@@ -84,6 +84,32 @@ describe('recusa sem gravar', () => {
     expect(await contar()).toBe(antes);
   });
 
+  test.each(['response', 'followup_answer', 'reasoning'])(
+    'caractere nulo e surrogate solto em %s',
+    async (campo) => {
+      const antes = await contar();
+      for (const ruim of ['a\0b', 'a\uD83D', '\uDE00b']) {
+        const recusada = await enviar(resposta({ [campo]: ruim }));
+        expect([recusada.status, await codigo(recusada)]).toEqual([400, 'entrada_invalida']);
+      }
+      expect(await contar()).toBe(antes);
+    },
+  );
+
+  test('texto com emoji: o reenvio é reconhecido', async () => {
+    const corpo = resposta({
+      item_id: ABERTA,
+      choices: undefined,
+      correct: true,
+      response: 'ok 😀',
+      reasoning: 'linha 1\nlinha 2 ✅',
+    });
+    const primeira: unknown = await (await enviar(corpo)).json();
+    const segunda = await enviar(corpo);
+    expect(segunda.status).toBe(200);
+    expect(await segunda.json()).toEqual(primeira);
+  });
+
   test('outro site, com ou sem Sec-Fetch-Site; e o texto no limite passa', async () => {
     const antes = Number(await contar());
     const fora = { Origin: 'https://outro.example' };
