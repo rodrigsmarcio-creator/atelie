@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { parseImportFile, runImport, saveMarkdown, type Db } from '@atelie/db';
+import { parseImportFile, runImport, saveMarkdown, type CheckIssue, type Db } from '@atelie/db';
 import { PedidoRecusado, rota } from '../../../lib/api-erro';
 import { decodificar, exigirMesmaOrigem, lerCorpo, lerJson } from '../../../lib/api-pedido';
 import { abrirBanco } from '../../../lib/banco';
@@ -13,6 +13,16 @@ const FOLGA_MULTIPART = 16 * 1024; // separadores e cabeçalhos em volta do arqu
 
 // Um formulário de outro site consegue mandar multipart, mas não um cabeçalho próprio.
 const CABECALHO = 'x-atelie-import';
+
+// Um arquivo ruim pode ter um problema por campo: a resposta leva os primeiros e o total.
+const MAX_PROBLEMAS = 100;
+const MAX_TEXTO_PROBLEMA = 500; // a mensagem pode citar um trecho do arquivo
+
+const resumir = (problemas: readonly CheckIssue[]) =>
+  problemas.slice(0, MAX_PROBLEMAS).map(({ path, message }) => ({
+    path: path.slice(0, MAX_TEXTO_PROBLEMA),
+    message: message.slice(0, MAX_TEXTO_PROBLEMA),
+  }));
 
 async function lerArquivo(request: Request): Promise<File> {
   exigirMesmaOrigem(request);
@@ -56,11 +66,26 @@ async function importarJson(db: Db, nome: string, bytes: Uint8Array, texto: stri
       conflito ? 409 : 422,
       conflito ? 'conflito' : 'arquivo_recusado',
       'O arquivo foi recusado. Nada foi gravado.',
-      { issues: errors, warnings },
+      {
+        issues: resumir(errors),
+        issuesTotal: errors.length,
+        warnings: resumir(warnings),
+        warningsTotal: warnings.length,
+      },
     );
   }
   const { importId, subject, program, skills, items, materials, warnings } = resultado.summary;
-  return { type: 'conteudo', importId, subject, program, skills, items, materials, warnings };
+  return {
+    type: 'conteudo',
+    importId,
+    subject,
+    program,
+    skills,
+    items,
+    materials,
+    warnings: resumir(warnings),
+    warningsTotal: warnings.length,
+  };
 }
 
 async function guardarMarkdown(db: Db, nome: string, texto: string) {

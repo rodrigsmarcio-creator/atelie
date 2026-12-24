@@ -68,6 +68,53 @@ test('.json inválido devolve os problemas e não grava nada', async () => {
   expect(await contar('imports')).toBe(0);
 });
 
+test('arquivo com muitos problemas: só os primeiros 100, com o total', async () => {
+  const arquivo = JSON.parse(CONTEUDO) as Record<string, unknown>;
+  const ruim = { ...arquivo, items: Array.from({ length: 3_000 }, () => ({})) };
+  const resposta = await POST(pedido('ruim.json', JSON.stringify(ruim)));
+  expect(resposta.status).toBe(422);
+  const texto = await resposta.text();
+  expect(texto.length).toBeLessThan(200_000);
+  const { error } = JSON.parse(texto) as { error: { issues: unknown[]; issuesTotal: number } };
+  expect(error.issues).toHaveLength(100);
+  expect(error.issuesTotal).toBeGreaterThan(3_000);
+});
+
+test('muitos avisos num arquivo aceito: também só 100, com o total', async () => {
+  const arquivo = JSON.parse(CONTEUDO) as {
+    skills: Record<string, unknown>[];
+    items: Record<string, unknown>[];
+  };
+  const [skill] = arquivo.skills;
+  const itens = arquivo.items.filter((item) => item['skill_id'] === skill?.['id']);
+  // Cópias do mesmo Ofício: cada uma avisa do lugar na Árvore e dos enunciados repetidos.
+  const copias = Array.from({ length: 6 }, (_, n) => ({
+    skill: { ...skill, id: `COPIA${n}`.padEnd(26, '0'), name: `Cópia ${n}`, prereqs: [] },
+    items: itens.map((item, i) => ({
+      ...item,
+      id: `COPIA${n}I${String(i).padStart(2, '0')}`.padEnd(26, '0'),
+      skill_id: `COPIA${n}`.padEnd(26, '0'),
+    })),
+  }));
+  const muitos = {
+    ...arquivo,
+    skills: copias.map((copia) => copia.skill),
+    items: copias.flatMap((copia) => copia.items),
+  };
+  const resposta = await POST(pedido('avisos.json', JSON.stringify(muitos)));
+  expect(resposta.status).toBe(200);
+  const corpo = (await resposta.json()) as { warnings: unknown[]; warningsTotal: number };
+  expect(corpo.warnings).toHaveLength(100);
+  expect(corpo.warningsTotal).toBeGreaterThan(100);
+});
+
+test('mensagem que cita um campo gigante é cortada', async () => {
+  const ruim = { ...(JSON.parse(CONTEUDO) as object), ['x'.repeat(1_000_000)]: 1 };
+  const resposta = await POST(pedido('ruim.json', JSON.stringify(ruim)));
+  expect(resposta.status).toBe(422);
+  expect((await resposta.text()).length).toBeLessThan(5_000);
+});
+
 test('arquivo de notas da Jane: recusa clara, porque a importação dele não existe', async () => {
   const notas = {
     version: 1,
