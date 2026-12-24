@@ -192,3 +192,51 @@ Márcio** (são de tela).
 - Próximo passo: revisar as decisões D-090 a D-102 (a D-097 é a que muda o seu
   uso) e criar o ticket de **importar as notas da Jane**, que ainda não existe:
   sem ele, a prova de Explicação não sai pelo app.
+
+# Rodada 3 (2026-12-24)
+
+Pedido: revisar os 9 tickets das rodadas 1 e 2 e criar e fazer o ticket das notas da
+Jane. Sem telas. A revisão parou no meio por limite de uso e foi retomada com **no
+máximo 2 revisores por vez** (pedido do Márcio).
+
+## Revisão: o que achou e corrigiu
+
+Um revisor novo (Opus) por ticket, um commit por ticket. Nenhum erro na conta central do
+motor (domínio, revisão, sessão, XP). Os problemas estavam nas bordas.
+
+| Ticket | Erro corrigido | Testes que não pegavam erro, agora pegam |
+|---|---|---|
+| ATL-27 | Duas respostas quase juntas podiam completar uma prova sem gravá-la; a importação cortava o texto num caractere invisível; o mesmo arquivo enviado duas vezes dava erro | gravação da resposta, reenvio |
+| ATL-151 | Um endereço de banco na internet escrito com `file:` na frente passava pela proteção | a proteção está ligada aos testes |
+| ATL-139 | Texto de estudo só com espaços entrava e podia apagar o texto bom | os 5 campos de texto |
+| ATL-25 | Alternativa marcada contava como texto escrito (sem efeito no XP) | fuso dos dados de exemplo |
+| ATL-31 | A trava do motor deixava passar data sem fuso e import do app | a própria trava |
+| ATL-32 | — (um texto de doc desatualizado) | 9 testes |
+| ATL-33 | — | 5 testes |
+| ATL-34 | — | 4 testes |
+| ATL-35 | — (dois textos de doc desatualizados) | 4 testes |
+
+Testes: de 1.194 para 1.259.
+
+## Só anotado (decisão sua)
+
+- **Ofício sem nenhum item** ainda entra na sessão. Hoje o app não cria um assim; resolver
+  quando existir "arquivar item" (ATL-34).
+- **Ordem do reforço:** revisão atrasada de um Ofício passa na frente do erro de outro. É o
+  que o plano pediu (ATL-34).
+- **"Precisa revisar" pode acender no meio do dia**, porque essa conta usa blocos de 24
+  horas, e o resto usa o dia de calendário (ATL-33).
+- **Repetir o mesmo exercício dá 10 XP a cada acerto**, sem limite por dia (ATL-35).
+- **Pergunta aberta por mais de 24 horas** não é gravada (ATL-27).
+- **Cartão de alternativas sem a tentativa gravada:** o ticket antigo pedia erro; não foi
+  feito, porque uma linha ruim derrubaria o app, e a gravação já impede isso (ATL-25).
+- **Rodar os testes de dentro da pasta de um pacote** não passa pela proteção de banco
+  (ATL-151). Nenhum comando do projeto faz isso.
+- Alguns testes menores que ainda deixam passar (listas por tipo de item, relatório dos
+  revisores do ATL-27 e ATL-34).
+- A **D-094** ainda diz "critério não atendido por completo"; já está atendido.
+
+## Decisões a revisar desta rodada
+
+- **D-103:** se duas respostas chegam juntas, a segunda é gravada com a hora logo depois da
+  primeira; texto com caractere que o banco não guarda é recusado.
