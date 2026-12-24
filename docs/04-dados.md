@@ -333,8 +333,9 @@ capítulo).
 ### `plans` e `plan_items` — o que o Gregor decidiu
 
 `plans`: `id`, `generated_at`, `mode` (`CHECK IN ('completa','curta')`),
-`params_json` (cópia dos params), `state_hash` (hash do snapshot, para
-reproduzir). O plano não se altera: `generated_at` faz o papel de `created_at`
+`params_json` (cópia dos params), `state_hash` (SHA-256 do snapshot com o dia no
+lugar da hora, do modo e dos params: o mesmo hash é o mesmo plano, que não se
+grava duas vezes; D-099). O plano não se altera: `generated_at` faz o papel de `created_at`
 e não há `updated_at` (D-063).
 
 `plan_items`: `id`, `plan_id` FK CASCADE, `block` (`CHECK BETWEEN 1 AND 4`),
@@ -343,7 +344,10 @@ e o tipo acompanha o número do bloco), `skill_id` FK RESTRICT, `item_ids_json`
 (`DEFAULT '[]'`), `minutes` (`>= 0`), `skipped` (0/1; blocos pulados ficam
 registrados), `reason_json` (obrigatório), `breakdown_json`, `scheduled_start`
 (preenchido pelo Planejar quando o evento é criado), `google_event_id` (idem),
-`done_at`, `created_at`, `updated_at`. Uma linha por item da sessão; bloco
+`done_at`, `created_at`, `updated_at`. Não há coluna para
+`learnMinutes` nem para o motivo do bloco: a sessão se refaz igual a partir do
+estado e do `generated_at`; num plano antigo, a leitura aparece só na frase do
+motivo. Uma linha por item da sessão; bloco
 pulado é uma linha sem Ofício: `CHECK ((skill_id IS NULL) = (skipped = 1))`
 (D-063). `UNIQUE (plan_id, block, position)`.
 

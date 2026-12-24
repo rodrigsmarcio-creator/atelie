@@ -168,6 +168,7 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | `GET /api/items?skill=&kind=&limit=&cursor=` | itens por ID, 50 por página, até 100 |
 | `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
 | `GET /api/progress` | XP, nível e ofensiva |
+| `GET /api/session?mode=completa\|curta` | a sessão do dia e o `planId`, gravados em `plans` e `plan_items`; o plano vale para o dia: sem mudança no estado, a mesma chamada devolve o mesmo plano |
 | `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
 | `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação; `.md` guarda o texto no banco |
 
