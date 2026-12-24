@@ -61,8 +61,8 @@ subtarefa só tem plano curto no chat.
 
 - **`planos/`** fica no Git, sem dado pessoal (o repositório é público). O plano
   aprovado sobe no PR da primeira subtarefa.
-- **Revisores:** 4 em banco ou Gregor, 1 ou 2 em plano médio, nenhum em pequeno
-  (a tabela está na skill). Mudança grande de escopo só com o sim do Márcio.
+- **Revisores:** 2 em banco, Gregor ou plano grande, 1 em plano médio, nenhum em
+  pequeno, todos em Sonnet (D-086; a tabela está na skill). Mudança grande de escopo só com o sim do Márcio.
 - **Cada prompt** é uma subtarefa, com sessão, branch, commit e PR próprios. O
   texto fica na descrição da subtarefa.
 - **Plano grande** (4 subtarefas ou mais, ou banco ou Gregor) termina com uma

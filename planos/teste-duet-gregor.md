@@ -48,7 +48,7 @@ Estão em `docs/06-decisoes.md`, da D-082 à D-085. As que mais mudam o uso:
 | `d5a6dc4` | ATL-93: as 5 provas |
 | `f2edca0` | ATL-32: ajustes da validação |
 
-O último commit da branch é este resumo.
+Depois vêm este resumo e a regra nova de revisores (D-086).
 
 ## Testes
 
@@ -67,13 +67,8 @@ O último commit da branch é este resumo.
 
 1. **XP (ATL-100):** a tentativa errada que completa uma prova ganha os 40 XP?
    Recomendo dar só os 40 da prova, sem os 10 do acerto.
-2. **Quantos revisores usar:** o método pede 4 nos planos do Gregor. O Márcio pediu 2,
-   com Sonnet, para o resto da rodada, mas o pedido chegou depois da última revisão.
-   Outra sessão propôs uma regra fixa: nenhum revisor em plano de 1 subtarefa, só de
-   texto ou que não muda regra nem dado; 1 em plano com 2 ou 3 subtarefas, mais de um
-   pacote ou mudança de tela; 2 em banco, Gregor ou 4 subtarefas ou mais, com 1
-   validação no fim. **Não gravei isso no método**: falta o Márcio confirmar.
-   Recomendo aceitar. O risco é deixar passar mais erro no Gregor.
+2. **Quantos revisores usar: resolvida.** O Márcio aprovou 2, 1 ou nenhum, conforme o
+   plano, todos com Sonnet (D-086). A ATL-32 ainda foi revisada por 4.
 3. **Recalcular provas (ATL-95):** recomendo que o recálculo só acrescente provas,
    nunca tire.
 4. **Matéria arquivada (ATL-81 e ATL-97):** o Gregor ainda não sabe que uma matéria

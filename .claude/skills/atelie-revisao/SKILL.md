@@ -12,13 +12,11 @@ escreva código. "Não achei nada grave" vale, desde que diga o que foi conferid
 
 | Plano | Revisores |
 |---|---|
-| Mexe em banco ou Gregor, de qualquer tamanho | 4, em Opus |
-| 3 subtarefas ou mais, com serviço externo, login ou dependência nova | 2, em Sonnet |
-| 3 subtarefas ou mais | 1, em Sonnet |
-| Até 2 subtarefas, com serviço externo, login ou dependência nova | 1, em Sonnet |
-| Até 2 subtarefas, sem nada disso | nenhum: confira você mesmo |
+| Mexe em banco ou Gregor, ou tem 4 subtarefas ou mais | 2 |
+| 2 ou 3 subtarefas, ou mexe em mais de um pacote, ou muda algo que o Márcio vê na tela | 1 |
+| 1 subtarefa, só docs ou texto, ou um pacote só sem alterar regra nem dado | nenhum: confira você mesmo |
 
-Vale a primeira linha que servir. Esta tabela é a autorização para abrir os
+Todos em Sonnet (D-086). Vale a primeira linha que servir. Esta tabela é a autorização para abrir os
 agentes; fora dela, não abra.
 
 ## As quatro frentes
@@ -31,8 +29,8 @@ agentes; fora dela, não abra.
 4. **Subtarefas:** cada uma é um commit? As dependências são reais? Duas
    paralelas mexem no mesmo arquivo? Os testes listados pegariam as falhas?
 
-Com 4 revisores, um por frente. Com 2, frentes 1 e 2 para um, 3 e 4 para o
-outro. Com 1, ou sozinho, as quatro.
+Com 2 revisores, frentes 1 e 2 para um, 3 e 4 para o outro. Com 1, ou sozinho,
+as quatro.
 
 ## Como pedir a um agente
 
@@ -53,6 +51,8 @@ preencher. Só o conferido chega ao Márcio.
 
 ## Depois
 
+- **Achado que bloqueia, sem certeza da correção:** pare e registre a dúvida no
+  plano, com a sua recomendação. Não chame mais revisores.
 - **Correção menor:** aplique no plano e liste o que mudou.
 - **Mudança grande de escopo, só com o sim do Márcio:** criar ou tirar
   subtarefa, trocar a opção recomendada, passar a mexer em banco ou Gregor,

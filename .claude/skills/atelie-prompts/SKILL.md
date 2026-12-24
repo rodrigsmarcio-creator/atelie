@@ -64,8 +64,8 @@ O que atualizar e que casos testar, inclusive os de erro e de limite.
 ## Fim do plano: validação independente
 
 Plano com **4 subtarefas ou mais**, ou que mexa em **banco ou Gregor**, é
-**grande**. Depois do último merge, um agente que não escreveu o código (Opus em
-banco ou Gregor, Sonnet no resto) confere, sem editar nada:
+**grande**. Depois do último merge, um agente que não escreveu o código (em
+Sonnet, D-086) confere, sem editar nada:
 
 - os "Pronto quando" do plano, um a um, rodando o que der;
 - o que as subtarefas deixaram entre si: regra repetida, contrato que não bate,
