@@ -1,7 +1,11 @@
 // Estado do Ateliê: schema Drizzle, migrations, consultas e importação.
 // Regras em docs/04-dados.md.
-export { createDb, type Db } from './client';
+export { createDb, isConnectionError, type Db } from './client';
 export * from './schema';
 export * from './import';
+export { ULID_PATTERN } from './import/schema';
+export * from './queries/items';
+export * from './queries/progress';
 export * from './queries/settings';
+export * from './queries/skills';
 export * from './queries/snapshot';

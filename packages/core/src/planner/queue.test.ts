@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { makeAttempt, makeItem, makeSkill, makeState, NOW } from '../testing/builders';
 import { expectDeterministic } from '../testing/expect-deterministic';
 import type { Attempt, StateSnapshot } from '../types';
-import { buildQueues, type SkillQueue } from './queue';
+import { buildQueues, dueItems, type SkillQueue } from './queue';
 
 // 15/12, 12h em São Paulo.
 const YESTERDAY = '2026-12-14T15:00:00.000Z';
@@ -144,4 +144,21 @@ test('determinístico', () => {
     buildQueues,
     makeState({ skills: [makeSkill()], memory: [makeItem('a', { dueAt: YESTERDAY })] }),
   );
+});
+
+test('dueItems junta exercícios e cartões de todos os Ofícios, do mais atrasado para o menos', () => {
+  const state = makeState({
+    skills: [makeSkill(), makeSkill({ id: 'B' })],
+    memory: [
+      makeItem('hoje', { dueAt: '2026-12-15T23:00:00.000Z' }),
+      makeItem('cartao', { kind: 'cartao', dueAt: '2026-12-10T15:00:00.000Z' }),
+      { ...makeItem('outro', { dueAt: '2026-12-13T15:00:00.000Z' }), skillId: 'B' },
+      makeItem('amanha', { dueAt: '2026-12-16T15:00:00.000Z' }),
+    ],
+  });
+  expect(dueItems(state)).toEqual([
+    { itemId: 'cartao', daysLate: 5 },
+    { itemId: 'outro', daysLate: 2 },
+    { itemId: 'hoje', daysLate: 0 },
+  ]);
 });

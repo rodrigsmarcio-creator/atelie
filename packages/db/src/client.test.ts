@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
-import { createDb, type Db } from './client';
+import { createDb, isConnectionError, type Db } from './client';
 
 // Banco em arquivo temporário: `:memory:` teria uma conexão só e não
 // mostraria o que acontece numa conexão nova do pool.
@@ -66,4 +66,19 @@ test('a conexão nova do pool também tem as chaves estrangeiras ligadas', async
   } finally {
     tx.close();
   }
+});
+
+test('isConnectionError separa banco fora do ar de defeito nosso', async () => {
+  const falha = async (work: Promise<unknown>) =>
+    work.then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+  const db = await createDb(':memory:');
+  expect(isConnectionError(await falha(db.run('SELECT * FROM nao_existe')))).toBe(false);
+  db.$client.close();
+  expect(isConnectionError(await falha(db.run('SELECT 1')))).toBe(true);
+  expect(isConnectionError(await falha(createDb('file:/pasta/que/nao/existe/x.db')))).toBe(true);
+  expect(isConnectionError(new Error('x', { cause: new TypeError('fetch failed') }))).toBe(true);
+  expect(isConnectionError('fetch failed')).toBe(false);
 });

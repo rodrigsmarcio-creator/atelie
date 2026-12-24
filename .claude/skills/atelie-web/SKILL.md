@@ -115,6 +115,9 @@ no servidor; o componente não calcula domínio.
 ## Rotas (`app/api`)
 
 - Validação Zod na entrada; erro em formato único `{ error: { code, message } }`.
+  Use `rota`, `conferir` e `lerCorpoJson` de `apps/web/lib/api-erro.ts` e
+  `api-pedido.ts`: elas já cuidam de 503, 500, origem, tipo e tamanho do corpo
+  (D-097). A lista das rotas está em `docs/01-arquitetura.md`.
 - `POST /api/review` é a única porta de evidência; `POST /api/import` a única
   de conteúdo. Nenhuma outra rota escreve em `review_logs`, `skills` ou `items`.
 - Paginação em toda coleção que cresce.

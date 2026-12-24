@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { settings } from '../schema';
 
@@ -32,11 +32,24 @@ export function parseTimezone(value: unknown): string {
   throw new Error(`Configuração "${TIMEZONE_KEY}" inválida: ${JSON.stringify(value)}`);
 }
 
+export async function getTimezone(db: Db): Promise<string> {
+  return parseTimezone(await getSetting(db, TIMEZONE_KEY));
+}
+
 // Grava ou troca o valor da chave. `updated_at` é renovado na troca.
 export async function setSetting(db: Db, key: string, value: unknown): Promise<void> {
+  await setSettings(db, { [key]: value });
+}
+
+// Várias chaves de uma vez: ou todas entram, ou nenhuma.
+export async function setSettings(db: Db, values: Record<string, unknown>): Promise<void> {
   const updatedAt = new Date().toISOString();
+  const rows = Object.entries(values).map(([key, valueJson]) => ({ key, valueJson, updatedAt }));
   await db
     .insert(settings)
-    .values({ key, valueJson: value, updatedAt })
-    .onConflictDoUpdate({ target: settings.key, set: { valueJson: value, updatedAt } });
+    .values(rows)
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { valueJson: sql`excluded.value_json`, updatedAt },
+    });
 }

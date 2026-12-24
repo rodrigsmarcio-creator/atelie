@@ -153,6 +153,23 @@ pela importação, como o resto.
 Mudança que depende do estado leva a condição na própria gravação, e não numa
 leitura feita antes. Rota recusa campo desconhecido na entrada.
 
+Erro sempre em `{ error: { code, message } }`. Banco fora do ar é 503
+(`banco_indisponivel`); defeito nosso é 500 (`erro_interno`). As peças comuns
+estão em `apps/web/lib/api-erro.ts` e `apps/web/lib/api-pedido.ts` (D-097).
+
+**Só mesma origem:** a gravação recusa `Origin` diferente do `Host` e corpo que
+não é `application/json`. Até o login existir (ATL-85), `pnpm dev` e `pnpm start`
+escutam só em `127.0.0.1`: o celular na rede de casa não abre o app. Para voltar,
+tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/skills?subject=` | matérias e Ofícios com domínio, estado e motivos; sem paginação, porque a Árvore desenha todos |
+| `GET /api/items?skill=&kind=&limit=&cursor=` | itens por ID, 50 por página, até 100 |
+| `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
+| `GET /api/progress` | XP, nível e ofensiva |
+| `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
+
 ### Google Agenda
 
 Rota em `apps/web/app/api/agenda`, só no servidor. "Conectar Google Agenda" é

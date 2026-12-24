@@ -93,3 +93,10 @@ export function buildQueues(state: StateSnapshot): SkillQueue[] {
     };
   });
 }
+
+/** Tudo o que vence hoje ou já venceu, de todos os Ofícios ativos, do mais atrasado para o menos. */
+export function dueItems(state: StateSnapshot): DueItem[] {
+  return buildQueues(state)
+    .flatMap(({ dueExercises, dueCards }) => [...dueExercises, ...dueCards])
+    .sort(byLateness);
+}

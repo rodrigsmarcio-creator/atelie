@@ -14,3 +14,26 @@ export async function createDb(url: string, authToken?: string) {
   await client.execute('PRAGMA foreign_keys = ON');
   return drizzle(client, { schema });
 }
+
+// Códigos de quem não chegou ao banco, no arquivo local e no Turso.
+const CONNECTION_CODES = new Set([
+  'CLIENT_CLOSED',
+  'HRANA_CLOSED_ERROR',
+  'HRANA_WEBSOCKET_ERROR',
+  'SERVER_ERROR',
+  'SQLITE_BUSY',
+  'SQLITE_CANTOPEN',
+]);
+
+/**
+ * O banco está fora do ar? O resto (tabela que falta, regra violada) é defeito nosso. O
+ * Drizzle guarda o erro do driver em `cause`; o arquivo que não abre vem sem código.
+ */
+export function isConnectionError(error: unknown): boolean {
+  for (let e = error; e instanceof Error; e = e.cause) {
+    if ('code' in e && typeof e.code === 'string' && CONNECTION_CODES.has(e.code)) return true;
+    if (e.message.startsWith('ConnectionFailed(')) return true;
+    if (e instanceof TypeError && e.message === 'fetch failed') return true;
+  }
+  return false;
+}
