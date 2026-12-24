@@ -27,92 +27,168 @@ cita a linha C-xx que a sustenta ou diz "hipótese".
 
 ```ts
 // types.ts
-export type ISODate = string; // "2026-11-19T09:00:00Z"
+export type ISODate = string; // "2026-11-19T09:00:00.000Z"
 export type ULID = string;
 
 // As 5 dimensões de domínio (D-022). Cada uma é um tipo de prova.
 export type ProofKind =
-  | 'conceitual'   // compreensão conceitual
-  | 'fluencia'     // fluência procedimental
-  | 'problemas'    // resolução de problemas
-  | 'autonomia'    // sem consultar
-  | 'explicacao';  // explicar com as próprias palavras
+  | 'conceitual' // compreensão conceitual
+  | 'fluencia' // fluência procedimental
+  | 'problemas' // resolução de problemas
+  | 'autonomia' // sem consultar
+  | 'explicacao'; // explicar com as próprias palavras
 
-export interface Proof { kind: ProofKind; at: ISODate; itemId: ULID }
+export interface Proof {
+  kind: ProofKind;
+  at: ISODate;
+  itemId: ULID;
+}
 
 export interface SkillState {
   id: ULID;
   subjectId: ULID;
+  name: string; // usado nos motivos
+  depth: number; // distância da raiz na Árvore
   prereqIds: ULID[];
-  proofs: Proof[];              // provas conquistadas (derivado de review_logs)
-  errors: ISODate[];            // exercícios válidos errados (para o reforço); cartão não entra
-  estimatedMinutes: number;     // 10–40, vem do conteúdo
+  notApplicable: ('fluencia' | 'problemas' | 'explicacao')[]; // marcado pela Jane (D-043)
+  proofs: Proof[]; // provas conquistadas (derivado de review_logs)
+  errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
+  estimatedMinutes: number; // 10–40, vem do conteúdo
 }
 
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
 // Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
 export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';
+export type ItemEvidence = 'reconhecimento' | 'interpretacao' | 'representacao' | 'discriminacao';
+export type ItemCategory = 'rotineira' | 'nao_rotineira' | 'transferencia';
 
-export interface MemoryItem {   // um item de prática com revisão agendada
+export type Grade = 1 | 2 | 3 | 4; // Errei, Difícil, Bom, Fácil
+
+// Estado do FSRS, com os campos de memory_states. Só o adaptador os interpreta.
+export interface MemoryCard {
+  dueAt: ISODate; // próxima revisão
+  stability: number;
+  difficulty: number;
+  scheduledDays: number;
+  learningSteps: number;
+  reps: number;
+  lapses: number;
+  state: 0 | 1 | 2 | 3; // New, Learning, Review, Relearning
+  lastReviewAt: ISODate;
+}
+
+export interface MemoryItem {
   itemId: ULID;
   skillId: ULID;
   kind: ItemKind;
   dimension: ItemDimension | null; // cartão é sempre null
-  dueAt: ISODate | null;        // null = nunca visto
-  card: MemoryCard;             // estado FSRS (tipo opaco do adaptador)
+  category: ItemCategory | null; // só em item de problemas
+  // null = sem revisão agendada. Não quer dizer inédito: item visto só com a
+  // solução aberta também não tem cartão.
+  card: MemoryCard | null;
 }
 
-export interface SubjectState { id: ULID; weight: number } // 0–100, soma 100
+export interface SubjectState {
+  id: ULID;
+  weight: number; // 0–100, soma 100
+}
 
-export interface Attempt {      // uma tentativa registrada (de review_logs)
+// Uma tentativa registrada (de review_logs).
+export interface Attempt {
+  skillId: ULID;
+  itemId: ULID;
   at: ISODate;
   correct: boolean;
   viewedSolution: boolean;
   kind: 'exercicio' | 'cartao';
-  grade: 1 | 2 | 3 | 4 | null;  // cartões: Errei, Difícil, Bom, Fácil
-  proofEarned: boolean;         // esta tentativa conquistou uma prova
+  grade: Grade | null; // só em cartão
+  cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
+  writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
 }
 
 export interface StateSnapshot {
   now: ISODate;
-  timezone: string;             // "America/Sao_Paulo"
+  timezone: string; // "America/Sao_Paulo"
   skills: SkillState[];
   memory: MemoryItem[];
   subjects: SubjectState[];
-  attempts: Attempt[];          // todas, em ordem; alimenta ofensiva e XP
+  attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
 }
+
+// Notas da Jane para a Explicação, de 0 a 2 por critério.
+export type RubricCriterion =
+  'correcao' | 'justificativa' | 'coerencia' | 'aplicacao' | 'limitacoes';
+export type RubricScores = Record<RubricCriterion, 0 | 1 | 2>;
+
+export interface ReviewHistoryEntry {
+  reviewLogId: ULID;
+  itemId: ULID;
+  at: ISODate;
+  correct: boolean;
+  viewedSolution: boolean;
+  answerMs: number;
+  reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
+  kind: ItemKind;
+  dimension: ItemDimension | null;
+  evidence: ItemEvidence | null; // só em item conceitual
+  category: ItemCategory | null; // só em item de problemas
+  expectedSeconds: number | null; // só em item de fluência; null = sem relógio
+  rubric: RubricScores | null; // null = sem avaliação da Jane
+}
+
+// O histórico de um Ofício só, em ordem. Fica fora do StateSnapshot: só as provas o usam.
+export type ReviewHistory = ReviewHistoryEntry[];
+
+// Retorno de evaluateProofs: a prova e a tentativa que completou o critério.
+export interface EarnedProof {
+  kind: ProofKind;
+  reviewLogId: ULID;
+}
+
+// Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
+export type Rng = () => number;
 
 export type SessionMode = 'completa' | 'curta';
 export type BlockKind = 'revisao_previa' | 'materia_nova' | 'reforco' | 'cartoes';
 
 export interface SessionItem {
   skillId: ULID;
-  itemIds: ULID[];              // itens a praticar; vazio no bloco de matéria nova
+  itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
   minutes: number;
-  reason: string[];             // ex.: ["3 itens vencidos há 2 dias"]
+  reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
 
 export interface SessionBlock {
   block: 1 | 2 | 3 | 4;
   kind: BlockKind;
-  minutes: number;              // duração total do bloco nesta sessão
+  minutes: number; // duração total do bloco nesta sessão
   items: SessionItem[];
-  skipped: boolean;             // true = bloco vazio, pulado
-  reason: string[];             // sempre preenchido, inclusive quando pulado
+  skipped: boolean; // true = bloco vazio, pulado
+  reason: string[]; // sempre preenchido, inclusive quando pulado
 }
+
+export type ParamValue =
+  number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
-  blocks: SessionBlock[];       // sempre 4, na ordem fixa
-  params: Record<string, number | boolean | string>; // cópia dos params usados
+  blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  params: Record<string, ParamValue>; // cópia dos params usados
 }
 ```
 
 `db` monta o `StateSnapshot`; `core` nunca consulta o banco. Todas as tentativas
 vão no snapshot (milhares no primeiro semestre; é aceitável e mantém a função
 pura).
+
+**Inédito** é o item sem nenhuma tentativa. `card: null` não quer dizer inédito:
+item visto só com a solução aberta também não tem cartão, porque só tentativa
+válida agenda memória. O texto que o Márcio escreve não entra em tipo nenhum, só
+o tamanho.
 
 ## 1. Domínio e confiança (`mastery/`)
 
@@ -166,7 +242,7 @@ sobre o **Ofício**. Os dois se cruzam na revisão (seção 3), não na cobertur
 Base: C-14.
 
 ```
-isUnlocked(skill) = skill.prereqIds.every(id =>
+isUnlocked(skill, all) = skill.prereqIds.every(id =>   // prereq = o Ofício de `all` com esse id
   mastery(prereq).dimensions >= UNLOCK_MIN_DIMENSIONS
   && prereq tem a prova Compreensão conceitual)
 ```
@@ -178,7 +254,7 @@ isUnlocked(skill) = skill.prereqIds.every(id =>
   que o conceito tenha sido provado.
 - O grafo precisa ser acíclico. `graph/validate.ts` recusa ciclo na
   importação; `core` assume DAG.
-- `unlocksCount(skill)` = quantos Ofícios dependem diretamente dele. Entra na
+- `unlocksCount(skill, all)` = quantos Ofícios dependem diretamente dele. Entra na
   ordenação do bloco de matéria nova (seção 5).
 
 ## 3. Memória e revisão (`memory/`)
@@ -189,10 +265,12 @@ Base: C-02, C-03, C-17.
 Não existe v0 com intervalos fixos. O adaptador `fsrs-adapter.ts` expõe:
 
 ```ts
-schedule(card: MemoryCard, grade: 1|2|3|4, now: ISODate) -> { card, dueAt }
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard
 retrievability(card: MemoryCard, now: ISODate) -> 0..1
 ```
 
+- `schedule` com `null` é a primeira revisão: é assim que o cartão nasce. A data
+  da próxima revisão fica só em `card.dueAt`.
 - Nunca armazenar recuperabilidade; calcular do tempo decorrido.
 - `memory_states` é cache de `review_logs` e pode ser reconstruído
   (`pnpm memory:rebuild`). Trocar a versão do algoritmo muda só este arquivo e
@@ -200,16 +278,18 @@ retrievability(card: MemoryCard, now: ISODate) -> 0..1
 - Meta de retenção: `RETENTION_TARGET = 0.9` (parâmetro do Márcio; hipótese
   quanto ao valor).
 - Nota de um item: cartão usa a nota dada (Errei=1, Difícil=2, Bom=3, Fácil=4);
-  questão usa 1 se errou e 3 se acertou (hipótese).
+  questão usa 1 se errou e 3 se acertou (`QUESTION_GRADE_WRONG` e
+  `QUESTION_GRADE_CORRECT`, hipótese).
 
 **Revisão de Ofício, inclusive dominado.** A revisão do Ofício vem dos
 itens dele:
 
 ```
-recuperabilidadeDoOficio = média de retrievability(itens já vistos do Ofício)
-precisaRevisar(skill)    = recuperabilidadeDoOficio < RETENTION_TARGET
+recuperabilidadeDoOficio        = média de retrievability(itens do Ofício com cartão)
+needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
 ```
 
+- Item sem cartão (`card: null`) fica fora da média.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
@@ -327,13 +407,18 @@ dá; D-043). Não dão XP: tentativa errada, cartão com as tentativas esgotadas
 tentativa com solução vista, leitura. Redação corrigida dá XP, mas fica para
 depois do MVP.
 
+**Acerto rápido (D-081).** Acerto válido em menos de `FAST_ANSWER_MS` sem
+raciocínio escrito dá os 10 XP como qualquer outro; só não conquista a Autonomia
+(seção 9). Na Fluência a rapidez é o esperado.
+
 **Cartão (D-043).** O Márcio responde antes de ver o verso: por **alternativas**
 (o sistema corrige; alternativa errada trava e ele tenta outra) ou por **texto**
 (dissertativa). Depois dá a nota (Errei, Difícil, Bom, Fácil) que alimenta o
 FSRS, mas com um **teto** vindo do resultado: acertou na 1ª tentativa, qualquer
-nota; na 2ª ou na 3ª, no máximo Difícil; esgotou as tentativas, só Errei. Na
+nota; na 2ª ou na 3ª, no máximo Difícil; esgotou as tentativas, só Errei
+(`CARD_MAX_TRIES = 3`, `CARD_GRADE_CAP_BY_TRY` e `CARD_GRADE_CAP_EXHAUSTED`). Na
 dissertativa não há como corrigir: o XP é fixo, se escreveu o mínimo de
-caracteres, e a nota só agenda a revisão.
+caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão.
 
 Tabela inicial (**hipótese**, D-038):
 
@@ -411,12 +496,16 @@ recordReview(log: ReviewLog) ->
   3. se acerto e preenche critério de prova (seção 9): grava proof no skill
 ```
 
-O `core` expõe `evaluateProofs(skill, history, now) -> ProofKind[]`, que olha
-o **histórico** do Ofício (`review_logs` do Ofício, mais as avaliações da Jane
-em `explanation_grades`) e devolve as provas que passaram a estar conquistadas
+O `core` expõe `evaluateProofs(skill, history, now, timezone) -> EarnedProof[]`
+(`{ kind, reviewLogId }`), que olha o **histórico** do Ofício (`review_logs` do
+Ofício, mais as avaliações da Jane em `explanation_grades`) e devolve as provas que passaram a estar conquistadas
 (D-043). A prova deixou de ser decidida por uma tentativa: quase todas pedem
 várias, em dias diferentes. O resultado continua derivado do log, então
 `pnpm memory:rebuild` e o recálculo das provas dão o mesmo resultado.
+
+O `reviewLogId` diz qual tentativa conquistou a prova e vai para
+`proofs.review_log_id`. Se mais de uma serve, vale a primeira que completou o
+critério. O `timezone` define os dias de calendário, como na ofensiva.
 
 A importação das notas da Jane também chama `evaluateProofs`, na mesma
 transação, porque a prova Explicação nasce ali e não na tentativa
@@ -430,11 +519,11 @@ Todos os números desta seção são **hipótese** (D-043, C-19), ficam em
 
 | Prova (dimensão) | Critério | Base |
 |---|---|---|
-| Autonomia | um acerto válido em exercício, com `answerMs >= FAST_ANSWER_MS` ou raciocínio escrito (mínimo `REASONING_MIN_CHARS = 15`). É a dimensão de entrada: a única que um acerto isolado conquista | C-01, C-05, C-06 |
+| Autonomia | um acerto válido em exercício, com `answerMs >= FAST_ANSWER_MS` (3.000) ou raciocínio escrito (mínimo `REASONING_MIN_CHARS = 15`). É a dimensão de entrada: a única que um acerto isolado conquista | C-01, C-05, C-06 |
 | Compreensão conceitual | acertos válidos em itens conceituais de pelo menos `CONCEPT_MIN_EVIDENCES = 3` das 4 evidências (`reconhecimento`, `interpretacao`, `representacao`, `discriminacao`), com a **discriminação obrigatória**, em pelo menos `CONCEPT_MIN_DAYS = 2` dias de calendário diferentes; o último registro de cada evidência usada tem de ser acerto. A `interpretacao` é de múltipla escolha ("qual reformulação mantém o significado?"), para não repetir a Explicação | C-18, C-19 |
 | Fluência procedimental | `FLUENCY_MIN_CORRECT = 9` acertos nos últimos `FLUENCY_WINDOW = 10` exercícios de procedimento, sem ajuda, em pelo menos `FLUENCY_MIN_DAYS = 2` dias diferentes e no mínimo `FLUENCY_MIN_PER_DAY = 4` por dia. Item com `expected_seconds` só conta como acerto até `FLUENCY_TIME_FACTOR = 2` vezes esse tempo; item sem tempo esperado não tem relógio | C-10, C-19 |
-| Resolução de problemas | um conjunto de 5 problemas **inéditos** no Ofício (2 rotineiros, 2 não rotineiros, 1 de transferência), sem ajuda; `PROBLEM_MIN_CORRECT = 4` acertos, com a **transferência obrigatória**. Quem reprova gasta os 5 itens e recebe outros | C-08, C-19 |
-| Explicação | item com rubrica e pergunta complementar, avaliado pela Jane (fora do app, depois importado): 5 critérios de 0 a 2 (Correção, Justificativa, Coerência, Aplicação, Limitações); soma `EXPLAIN_MIN_TOTAL = 8` de 10, Correção e Justificativa em 2, Coerência e Aplicação pelo menos 1, Limitações pelo menos 0. Sem avaliação, fica "aguardando avaliação" e não conta | C-07, C-19 |
+| Resolução de problemas | um conjunto de 5 problemas **inéditos** no Ofício (`PROBLEM_ROUND`: 2 rotineiros, 2 não rotineiros, 1 de transferência), sem ajuda; `PROBLEM_MIN_CORRECT = 4` acertos, com a **transferência obrigatória**. Quem reprova gasta os 5 itens e recebe outros | C-08, C-19 |
+| Explicação | item com rubrica e pergunta complementar, avaliado pela Jane (fora do app, depois importado): 5 critérios de 0 a 2 (Correção, Justificativa, Coerência, Aplicação, Limitações); soma `EXPLAIN_MIN_TOTAL = 8` de 10, Correção e Justificativa em 2, Coerência e Aplicação pelo menos 1, Limitações pelo menos 0 (`EXPLAIN_MIN_SCORES`). Sem avaliação, fica "aguardando avaliação" e não conta | C-07, C-19 |
 
 Pontos de desenho:
 
@@ -448,8 +537,8 @@ Pontos de desenho:
   pelo app quando o conjunto é montado (D-057). Quantos itens o Ofício precisa
   ter está em `docs/09-schema-importacao.md` (ATL-165).
 - **Explicação sem IA no Gregor:** o core recebe as notas da rubrica já
-  prontas (`graded: true` e os 5 valores). O app exporta as explicações
-  pendentes, a Jane avalia fora dele e o JSON de notas entra pela importação.
+  prontas (`rubric` com os 5 valores, ou `null` sem avaliação). O app exporta as
+  explicações pendentes, a Jane avalia fora dele e o JSON de notas entra pela importação.
 - **"Não se aplica":** a Jane marca no Ofício as dimensões que não fazem
   sentido (Fluência em Filosofia, por exemplo). Dominado exige todas as que se
   aplicam; a Compreensão conceitual e a Autonomia sempre se aplicam.
@@ -467,7 +556,8 @@ modal oferece depende da dimensão que falta e do item.
 
 ## 10. `params.ts`
 
-Um arquivo, exportações nomeadas, cada uma com comentário:
+Um arquivo, exportações nomeadas, cada uma com comentário. Onde não há C-xx (XP,
+nível, cartão e duração dos blocos), o comentário cita a decisão:
 
 ```ts
 /** HIPÓTESE (2026-11): duas dimensões diferentes liberam o próximo Ofício. C-14 sustenta o termo, não o valor. */
@@ -476,21 +566,29 @@ export const UNLOCK_MIN_DIMENSIONS = 2;
 export const FEEDBACK_REQUIRED = true;
 ```
 
-Lista inicial: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
+Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `ERROR_PENALTY_EACH`, `ERROR_PENALTY_MAX`, `FAST_ANSWER_MS`,
 `REASONING_MIN_CHARS`, `CONCEPT_MIN_EVIDENCES`, `CONCEPT_MIN_DAYS`,
 `FLUENCY_WINDOW`, `FLUENCY_MIN_CORRECT`, `FLUENCY_MIN_DAYS`,
-`FLUENCY_MIN_PER_DAY`, `FLUENCY_TIME_FACTOR`, `PROBLEM_MIN_CORRECT`,
-`EXPLAIN_MIN_TOTAL`, `BLOCK_MINUTES_FULL`,
+`FLUENCY_MIN_PER_DAY`, `FLUENCY_TIME_FACTOR`, `PROBLEM_ROUND`,
+`PROBLEM_MIN_CORRECT`, `EXPLAIN_MIN_TOTAL`, `EXPLAIN_MIN_SCORES`,
+`QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
+`CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.
 
+Valores que as outras seções não trazem: `FAST_ANSWER_MS = 3000` (C-06, D-042) e
+`CARD_WRITTEN_MIN_CHARS = 20` (D-043).
+
 `DaySession.params` recebe uma cópia desses valores. Mudou parâmetro, sessões
 antigas continuam auditáveis.
 
-## 11. Testes (`packages/core/test`)
+## 11. Testes (`packages/core/src`)
+
+O teste fica ao lado do código, em `src` (D-031). Só o fixture fica fora, em
+`packages/core/test/fixtures`.
 
 Cobertura alta nesta pasta é obrigatória no CI (`docs/11-esteira.md`). Mínimo
 para qualquer mudança de regra, com datas fixas:
@@ -522,6 +620,6 @@ determinismo.
 
 | Quando | Mudança no core |
 |---|---|
-| MVP | domínio por 5 dimensões com provas sobre o histórico, Explicação avaliada pela Jane (importada, `graded`), desbloqueio, FSRS, sessão do dia, ofensiva, XP |
+| MVP | domínio por 5 dimensões com provas sobre o histórico, Explicação avaliada pela Jane (importada), desbloqueio, FSRS, sessão do dia, ofensiva, XP |
 | Depois do MVP | prazo de prova na ordenação; plano da semana (`planWeek`); fórmula de prioridade com pesos; intercalação (C-12) e zona de dificuldade (C-13); proteção de ofensiva; benefícios por nível; sessão em etapas com relógio |
 | Futuro | recalibração de parâmetros a partir de `review_logs` |

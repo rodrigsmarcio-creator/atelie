@@ -87,6 +87,9 @@ registro bruto. Nunca é editado ou apagado.
 **Tentativa válida** — tentativa sem `viewed_solution`. Só estas contam para
 domínio, XP e reforço. Todas contam para a ofensiva.
 
+**Inédito** — item sem nenhuma tentativa, nem com a solução vista. Não é o mesmo
+que estar sem revisão agendada (`card: null`).
+
 **Retoque** (`retoque`, `memory_states.due_at`) — revisão espaçada de um item,
 agendada pelo FSRS. "Retoques vencidos" são os que passaram do `due_at`.
 
@@ -99,8 +102,8 @@ pontos fracos e Revisão com cartões. Dois modos: **Completa** e **Curta**.
 **Domínio** (`mastery.dimensions`) — de 0 a 5: quantas dimensões foram provadas
 no Ofício. Vem só de provas.
 
-**Confiança** (`mastery.confidence`) — de 0 a 1: domínio dividido por 5, menos
-uma pequena penalidade por erro recente. O erro baixa a confiança, nunca o
+**Confiança** (`mastery.confidence`) — de 0 a 1: domínio dividido pelas dimensões
+que se aplicam ao Ofício, menos uma pequena penalidade por erro recente. O erro baixa a confiança, nunca o
 domínio.
 
 **Estados do Ofício** — **Bloqueado** (algum pré-requisito ainda não Liberado),
@@ -131,8 +134,8 @@ usuário. Soma 100.
 **Ofensiva** (`streak`) — dias seguidos com ao menos uma tentativa registrada,
 certa ou errada (antes "sequência"). Ler não conta. Fuso de São Paulo.
 
-**XP** — pontos por acerto válido, prova conquistada e cartão avaliado. Erro
-não dá XP.
+**XP** — pontos por acerto válido, prova conquistada e cartão respondido. No
+cartão, vem da tentativa ou do texto escrito, nunca da nota. Erro não dá XP.
 
 **Nível** (`level`) — derivado do XP total. Benefícios por nível ficam para
 depois.

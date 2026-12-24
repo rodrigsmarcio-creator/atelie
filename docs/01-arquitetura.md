@@ -75,8 +75,8 @@ atelie/
 │   │   │   ├── planner/       # ordenação e sessão do dia (4 blocos)
 │   │   │   ├── streak/        # ofensiva
 │   │   │   ├── xp/            # XP e nível
-│   │   │   └── index.ts
-│   │   └── test/
+│   │   │   └── index.ts      # testes ao lado do código (*.test.ts)
+│   │   └── test/fixtures/     # só o seed.json
 │   └── db/
 │       ├── seed/              # conteúdo fictício do seed, um JSON por matéria (no Git, D-079)
 │       ├── src/
@@ -106,8 +106,8 @@ atelie/
 export interface StateSnapshot {
   now: string;                 // ISO, UTC. Nunca Date.now() dentro do core.
   timezone: string;            // "America/Sao_Paulo"
-  skills: SkillState[];        // Ofícios com provas, erros e pré-requisitos
-  memory: MemoryItem[];        // itens com due_at e estado FSRS
+  skills: SkillState[];        // Ofícios com nome, provas, erros e pré-requisitos
+  memory: MemoryItem[];        // itens com o cartão do FSRS, ou null
   subjects: SubjectState[];    // matéria e peso
   attempts: Attempt[];         // todas as tentativas (ofensiva e XP)
 }
@@ -115,7 +115,7 @@ export interface DaySession {
   generatedAt: string;
   mode: 'completa' | 'curta';
   blocks: SessionBlock[];      // 4 blocos; cada item com reason: string[]
-  params: Record<string, number | boolean | string>; // auditoria
+  params: Record<string, ParamValue>; // auditoria; aceita lista e objeto de números
 }
 ```
 

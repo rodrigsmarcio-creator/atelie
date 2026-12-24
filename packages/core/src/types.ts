@@ -1,0 +1,155 @@
+// Contrato do Gregor: o que entra e o que sai (docs/03-gregor.md, "Entrada e
+// saída"). O StateSnapshot sobrevive a ida e volta por JSON: sem Date, Map ou função.
+
+export type ISODate = string; // "2026-11-19T09:00:00.000Z"
+export type ULID = string;
+
+// As 5 dimensões de domínio (D-022). Cada uma é um tipo de prova.
+export type ProofKind =
+  | 'conceitual' // compreensão conceitual
+  | 'fluencia' // fluência procedimental
+  | 'problemas' // resolução de problemas
+  | 'autonomia' // sem consultar
+  | 'explicacao'; // explicar com as próprias palavras
+
+export interface Proof {
+  kind: ProofKind;
+  at: ISODate;
+  itemId: ULID;
+}
+
+export interface SkillState {
+  id: ULID;
+  subjectId: ULID;
+  name: string; // usado nos motivos
+  depth: number; // distância da raiz na Árvore
+  prereqIds: ULID[];
+  notApplicable: ('fluencia' | 'problemas' | 'explicacao')[]; // marcado pela Jane (D-043)
+  proofs: Proof[]; // provas conquistadas (derivado de review_logs)
+  errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
+  estimatedMinutes: number; // 10–40, vem do conteúdo
+}
+
+export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
+// Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
+export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';
+export type ItemEvidence = 'reconhecimento' | 'interpretacao' | 'representacao' | 'discriminacao';
+export type ItemCategory = 'rotineira' | 'nao_rotineira' | 'transferencia';
+
+export type Grade = 1 | 2 | 3 | 4; // Errei, Difícil, Bom, Fácil
+
+// Estado do FSRS, com os campos de memory_states. Só o adaptador os interpreta.
+export interface MemoryCard {
+  dueAt: ISODate; // próxima revisão
+  stability: number;
+  difficulty: number;
+  scheduledDays: number;
+  learningSteps: number;
+  reps: number;
+  lapses: number;
+  state: 0 | 1 | 2 | 3; // New, Learning, Review, Relearning
+  lastReviewAt: ISODate;
+}
+
+export interface MemoryItem {
+  itemId: ULID;
+  skillId: ULID;
+  kind: ItemKind;
+  dimension: ItemDimension | null; // cartão é sempre null
+  category: ItemCategory | null; // só em item de problemas
+  // null = sem revisão agendada. Não quer dizer inédito: item visto só com a
+  // solução aberta também não tem cartão.
+  card: MemoryCard | null;
+}
+
+export interface SubjectState {
+  id: ULID;
+  weight: number; // 0–100, soma 100
+}
+
+// Uma tentativa registrada (de review_logs).
+export interface Attempt {
+  skillId: ULID;
+  itemId: ULID;
+  at: ISODate;
+  correct: boolean;
+  viewedSolution: boolean;
+  kind: 'exercicio' | 'cartao';
+  grade: Grade | null; // só em cartão
+  cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
+  writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
+}
+
+export interface StateSnapshot {
+  now: ISODate;
+  timezone: string; // "America/Sao_Paulo"
+  skills: SkillState[];
+  memory: MemoryItem[];
+  subjects: SubjectState[];
+  attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
+}
+
+// Notas da Jane para a Explicação, de 0 a 2 por critério.
+export type RubricCriterion =
+  'correcao' | 'justificativa' | 'coerencia' | 'aplicacao' | 'limitacoes';
+export type RubricScores = Record<RubricCriterion, 0 | 1 | 2>;
+
+export interface ReviewHistoryEntry {
+  reviewLogId: ULID;
+  itemId: ULID;
+  at: ISODate;
+  correct: boolean;
+  viewedSolution: boolean;
+  answerMs: number;
+  reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
+  kind: ItemKind;
+  dimension: ItemDimension | null;
+  evidence: ItemEvidence | null; // só em item conceitual
+  category: ItemCategory | null; // só em item de problemas
+  expectedSeconds: number | null; // só em item de fluência; null = sem relógio
+  rubric: RubricScores | null; // null = sem avaliação da Jane
+}
+
+// O histórico de um Ofício só, em ordem. Fica fora do StateSnapshot: só as provas o usam.
+export type ReviewHistory = ReviewHistoryEntry[];
+
+// Retorno de evaluateProofs: a prova e a tentativa que completou o critério.
+export interface EarnedProof {
+  kind: ProofKind;
+  reviewLogId: ULID;
+}
+
+// Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
+export type Rng = () => number;
+
+export type SessionMode = 'completa' | 'curta';
+export type BlockKind = 'revisao_previa' | 'materia_nova' | 'reforco' | 'cartoes';
+
+export interface SessionItem {
+  skillId: ULID;
+  itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
+  minutes: number;
+  reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
+  breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
+}
+
+export interface SessionBlock {
+  block: 1 | 2 | 3 | 4;
+  kind: BlockKind;
+  minutes: number; // duração total do bloco nesta sessão
+  items: SessionItem[];
+  skipped: boolean; // true = bloco vazio, pulado
+  reason: string[]; // sempre preenchido, inclusive quando pulado
+}
+
+export type ParamValue =
+  number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
+
+export interface DaySession {
+  generatedAt: ISODate;
+  mode: SessionMode;
+  blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  params: Record<string, ParamValue>; // cópia dos params usados
+}

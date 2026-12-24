@@ -218,7 +218,7 @@ pela importação (D-043). Enquanto a tentativa não tem linha aqui, ela fica
 **Sem UPDATE. Sem DELETE**, como `review_logs`: a nota é um fato do histórico.
 Para reavaliar, o Márcio faz outra tentativa. A tabela guarda só as notas; se
 elas aprovam ou não (8 de 10, Correção e Justificativa em 2) é conta do Gregor,
-com os números de `params.ts`. Para o `core`, "`graded: true` e os 5 valores"
+com os números de `params.ts`. Para o `core`, "`rubric` com os 5 valores"
 (seção 9 do `docs/03-gregor.md`) é a existência desta linha. Formato do arquivo
 de notas no `docs/09-schema-importacao.md` (ATL-166).
 

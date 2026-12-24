@@ -90,9 +90,10 @@ Resolver) e Cartões (Errei, Difícil, Bom, Fácil).
 **Modal de prova (`components/prova`).** Implementa as regras de
 `docs/02-ciencia.md` C-05, C-06, C-07, C-10: ver solução invalida; resposta
 rápida sem raciocínio pede texto; Explicação exige texto; cronômetro de
-`TIMED_PROOF_SECONDS` nas provas de fluência. O modal **não** decide se a prova
+`expected_seconds` vezes `FLUENCY_TIME_FACTOR` nas provas de fluência, só em item
+com tempo esperado. O modal **não** decide se a prova
 foi conquistada: envia o log a `/api/review` e mostra o que a API devolver
-(`proofEarned`, `unlocked`, `dominated`, `xpGained`).
+(`proofsEarned`, `unlocked`, `dominated`, `xpGained`).
 
 **Biblioteca.** Materiais e Importar (`.json` pelo validador; `.md` guardado até a
 Jane converter). Mostre as instruções do fluxo. A tela Livros não existe no MVP.

@@ -1,0 +1,113 @@
+// Todo número de decisão do Gregor, com a origem (docs/03-gregor.md, seção 10).
+// HIPÓTESE = valor escolhido, a rever com o uso. EVIDÊNCIA = sustentado pela linha C-xx.
+import type { BlockKind, Grade, ItemCategory, RubricCriterion } from './types';
+
+// Domínio e desbloqueio
+
+/** HIPÓTESE (2026-11): duas dimensões diferentes liberam o próximo Ofício. C-14 sustenta o termo, não o valor. */
+export const UNLOCK_MIN_DIMENSIONS = 2;
+/** HIPÓTESE (D-038): por quantos dias um erro pesa na confiança. C-15 sustenta a confiança, não o valor. */
+export const ERROR_WINDOW_DAYS = 14;
+/** HIPÓTESE (D-038): quanto cada erro recente tira da confiança. C-15 não traz o valor. */
+export const ERROR_PENALTY_EACH = 0.1;
+/** HIPÓTESE (D-038): teto da penalidade por erro. C-15 não traz o valor. */
+export const ERROR_PENALTY_MAX = 0.3;
+
+// Memória
+
+/** HIPÓTESE: meta de retenção. C-17 sustenta o esquecimento, não o valor. */
+export const RETENTION_TARGET = 0.9;
+/** HIPÓTESE: nota do FSRS para questão errada. C-03 sustenta o FSRS, não a conversão. */
+export const QUESTION_GRADE_WRONG = 1 satisfies Grade;
+/** HIPÓTESE: nota do FSRS para questão certa. C-03 sustenta o FSRS, não a conversão. */
+export const QUESTION_GRADE_CORRECT = 3 satisfies Grade;
+
+// Provas (docs/03-gregor.md, seção 9)
+
+/** EVIDÊNCIA: C-04. Validador recusa item sem explicação. */
+export const FEEDBACK_REQUIRED = true;
+/** HIPÓTESE (D-042): acerto mais rápido que isto, em ms, pede raciocínio escrito na Autonomia. C-06. */
+export const FAST_ANSWER_MS = 3000;
+/** HIPÓTESE (D-042): tamanho mínimo do raciocínio escrito. C-06. */
+export const REASONING_MIN_CHARS = 15;
+/** HIPÓTESE (D-043): evidências conceituais diferentes, de 4 possíveis. C-19. */
+export const CONCEPT_MIN_EVIDENCES = 3;
+/** HIPÓTESE (D-043): dias de calendário diferentes na Compreensão conceitual. C-19. */
+export const CONCEPT_MIN_DAYS = 2;
+/** HIPÓTESE (D-043): quantos exercícios de procedimento, dos últimos, a Fluência olha. C-19. */
+export const FLUENCY_WINDOW = 10;
+/** HIPÓTESE (D-043): acertos exigidos dentro da janela da Fluência. C-19. */
+export const FLUENCY_MIN_CORRECT = 9;
+/** HIPÓTESE (D-043): dias de calendário diferentes na Fluência. C-19. */
+export const FLUENCY_MIN_DAYS = 2;
+/** HIPÓTESE (D-043): exercícios por dia, no mínimo, na Fluência. C-19. */
+export const FLUENCY_MIN_PER_DAY = 4;
+/** HIPÓTESE (D-043): o acerto conta até este múltiplo do tempo esperado do item. C-10. */
+export const FLUENCY_TIME_FACTOR = 2;
+/** HIPÓTESE (D-043): composição da rodada de problemas inéditos. C-08 sustenta a transferência, não os números. */
+export const PROBLEM_ROUND = {
+  rotineira: 2,
+  nao_rotineira: 2,
+  transferencia: 1,
+} as const satisfies Record<ItemCategory, number>;
+/** HIPÓTESE (D-043): acertos exigidos na rodada, com a transferência entre eles. C-08, C-19. */
+export const PROBLEM_MIN_CORRECT = 4;
+/** HIPÓTESE (D-043): soma mínima da rubrica da Explicação, de 10. C-07, C-19. */
+export const EXPLAIN_MIN_TOTAL = 8;
+/** HIPÓTESE (D-043): nota mínima em cada critério da rubrica, de 0 a 2. C-07, C-19. */
+export const EXPLAIN_MIN_SCORES = {
+  correcao: 2,
+  justificativa: 2,
+  coerencia: 1,
+  aplicacao: 1,
+  limitacoes: 0,
+} as const satisfies Record<RubricCriterion, number>;
+
+// Cartão
+
+/** HIPÓTESE (D-043): tentativas no cartão de alternativas. Sem C-xx. */
+export const CARD_MAX_TRIES = 3;
+/** HIPÓTESE (D-043): teto da nota para quem acertou na 1ª, na 2ª e na 3ª tentativa. Sem C-xx. */
+export const CARD_GRADE_CAP_BY_TRY = [4, 2, 2] as const satisfies readonly Grade[];
+/** HIPÓTESE (D-043): teto da nota para quem esgotou as tentativas. Sem C-xx. */
+export const CARD_GRADE_CAP_EXHAUSTED = 1 satisfies Grade;
+/** HIPÓTESE (D-043): texto mínimo para o cartão dissertativo dar XP. Sem C-xx. */
+export const CARD_WRITTEN_MIN_CHARS = 20;
+
+// Sessão do dia
+
+/** HIPÓTESE (D-038): teto de minutos por bloco na sessão Completa. Sem C-xx. */
+export const BLOCK_MINUTES_FULL = {
+  revisao_previa: 15,
+  materia_nova: 50,
+  reforco: 30,
+  cartoes: 20,
+} as const satisfies Record<BlockKind, number>;
+/** HIPÓTESE (D-038): teto na sessão Curta. Escrito à mão: a metade da Completa, arredondada para cima. */
+export const BLOCK_MINUTES_SHORT = {
+  revisao_previa: 8,
+  materia_nova: 25,
+  reforco: 15,
+  cartoes: 10,
+} as const satisfies Record<BlockKind, number>;
+/** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por mini exercício de revisão. Sem C-xx. */
+export const MIN_PER_MINI = 2;
+/** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por cartão. Sem C-xx. */
+export const MIN_PER_CARD = 1.5;
+
+// XP e nível: sem base científica (D-021), valores mantidos pela D-060
+
+/** HIPÓTESE (D-038): acerto válido em exercício. */
+export const XP_CORRECT = 10;
+/** HIPÓTESE (D-038): bônus por prova conquistada, somado ao acerto. */
+export const XP_PROOF_BONUS = 40;
+/** HIPÓTESE (D-043): cartão de alternativas, acerto na 1ª tentativa. */
+export const XP_CARD_TRY_1 = 7;
+/** HIPÓTESE (D-043): cartão de alternativas, acerto na 2ª tentativa. */
+export const XP_CARD_TRY_2 = 5;
+/** HIPÓTESE (D-043): cartão de alternativas, acerto na 3ª tentativa. */
+export const XP_CARD_TRY_3 = 3;
+/** HIPÓTESE (D-043): cartão dissertativo com o mínimo escrito. */
+export const XP_CARD_WRITTEN = 3;
+/** HIPÓTESE (D-038): subir do nível n para o n + 1 custa isto vezes n. */
+export const LEVEL_COST_STEP = 100;
