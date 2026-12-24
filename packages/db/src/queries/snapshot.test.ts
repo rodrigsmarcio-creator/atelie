@@ -106,6 +106,7 @@ test('tentativas em ordem de data e, no empate, de ID', async () => {
 
 test('uma tentativa pode levar duas provas, e só o tamanho do texto sai', async () => {
   await addContent();
+  await db.$client.execute("UPDATE items SET kind = 'aberta', options_json = NULL");
   await addLog('log-1', { response: '  resposta  ' });
   await insertRow(db.$client, 'proofs', { ...baseRows.proofs, kind: 'autonomia' });
   await insertRow(db.$client, 'proofs', baseRows.proofs);
@@ -113,6 +114,12 @@ test('uma tentativa pode levar duas provas, e só o tamanho do texto sai', async
   expect(attempts).toMatchObject([{ writtenChars: 8, proofsEarned: ['autonomia', 'conceitual'] }]);
   expect(JSON.stringify(attempts)).not.toContain('resposta');
   expect(skills[0]?.proofs.map((p) => p.itemId)).toEqual(['item-1', 'item-1']);
+});
+
+test('em item com alternativas, as marcadas não contam como texto escrito', async () => {
+  await addContent();
+  await addLog('log-1', { response: '[1,2,0]' });
+  expect((await snapshot()).attempts).toMatchObject([{ writtenChars: 0 }]);
 });
 
 test('item arquivado sai da memória, mas a tentativa dele fica', async () => {

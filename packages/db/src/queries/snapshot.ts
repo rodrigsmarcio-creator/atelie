@@ -120,6 +120,7 @@ export async function getStateSnapshot(
         grade: reviewLogs.grade,
         attempt: reviewLogs.attempt,
         response: reviewLogs.response,
+        options: items.optionsJson,
         roundId: reviewLogs.roundId,
       })
       .from(reviewLogs)
@@ -191,7 +192,8 @@ export async function getStateSnapshot(
       kind: log.itemKind === 'cartao' ? 'cartao' : 'exercicio',
       grade: log.grade as Grade | null, // CHECK review_logs_grade_range
       cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
-      writtenChars: (log.response ?? '').trim().length,
+      // Com alternativas, `response` guarda as marcadas: não é texto escrito (D-101).
+      writtenChars: log.options === null ? (log.response ?? '').trim().length : 0,
       roundId: log.roundId,
       proofsEarned: proofsByLog.get(log.id) ?? [],
     })),

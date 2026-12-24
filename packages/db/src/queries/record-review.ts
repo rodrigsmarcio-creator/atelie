@@ -166,7 +166,11 @@ function judge(item: Item, input: ReviewInput): Judged | string {
  * O resultado da tentativa, olhando o histórico até ela: serve ao envio e ao reenvio, e o
  * que foi respondido depois não muda a resposta.
  */
-async function outcomeOf(db: Db, log: LogRow, item: Pick<Item, 'kind' | 'dimension'>) {
+async function outcomeOf(
+  db: Db,
+  log: LogRow,
+  item: Pick<Item, 'kind' | 'dimension' | 'optionsJson'>,
+) {
   const at = log.reviewedAt;
   const timezone = await getTimezone(db);
   const state = await getStateSnapshot(db, at, timezone);
@@ -217,7 +221,7 @@ async function outcomeOf(db: Db, log: LogRow, item: Pick<Item, 'kind' | 'dimensi
       correct,
       viewedSolution: log.viewedSolution,
       cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
-      writtenChars: (log.response ?? '').trim().length,
+      writtenChars: item.optionsJson === null ? (log.response ?? '').trim().length : 0,
       proofsEarned,
     }),
     nextDueAt: card?.dueAt ?? null,
@@ -232,7 +236,10 @@ async function outcomeOf(db: Db, log: LogRow, item: Pick<Item, 'kind' | 'dimensi
 
 async function findReplay(db: Db, input: ReviewInput): Promise<ReviewResult | undefined> {
   const [found] = await db
-    .select({ log: reviewLogs, item: { kind: items.kind, dimension: items.dimension } })
+    .select({
+      log: reviewLogs,
+      item: { kind: items.kind, dimension: items.dimension, optionsJson: items.optionsJson },
+    })
     .from(reviewLogs)
     .innerJoin(items, eq(items.id, reviewLogs.itemId))
     .where(eq(reviewLogs.id, input.id));

@@ -315,7 +315,8 @@ describe('o que já existe no banco', () => {
 
   test('o fuso salvo é o mesmo que o memory:rebuild usa', async () => {
     await setSetting(db, 'fuso_horario', 'Asia/Tokyo');
-    await seedDatabase(db, REFERENCE);
+    // Às 10h UTC o fuso muda os dias do histórico; às 18h, as distâncias ficam iguais.
+    await seedDatabase(db, '2026-12-15T10:00:00.000Z');
     const before = await dump();
     await rebuildMemory(db, { saveProofs: true });
     expect(await dump()).toEqual(before);
