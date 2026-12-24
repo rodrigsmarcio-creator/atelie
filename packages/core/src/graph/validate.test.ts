@@ -15,6 +15,7 @@ test.each<[string, Record<string, string[]>, string[]]>([
   ['ciclo indireto, com um Ofício fora dele', { A: ['C'], B: ['A'], C: ['B'], D: ['A'] }, ['ABC']],
   ['dois ciclos separados', { A: ['B'], B: ['A'], C: ['D'], D: ['C'] }, ['AB', 'CD']],
   ['dois ciclos com um Ofício em comum', { A: ['B', 'C'], B: ['A'], C: ['A'] }, ['ABC']],
+  ['ciclo que aponta para Ofício já visitado', { A: [], B: ['A', 'C'], C: ['B'] }, ['BC']],
   ['pré-requisito fora do grafo', { A: ['Z'] }, []],
 ])('%s', (_name, edges, expected) => {
   expect(cyclesOf(edges)).toEqual(expected);

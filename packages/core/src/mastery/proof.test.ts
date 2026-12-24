@@ -84,6 +84,39 @@ describe('Compreensão conceitual', () => {
     expect(earned(history(...complete))).toEqual(['conceitual:t3']);
   });
 
+  test('o dia de um erro não conta como dia de acerto', () => {
+    const attempts = history(
+      concept('reconhecimento', DAY_1, { correct: false }),
+      concept('reconhecimento', DAY_2),
+      concept('interpretacao', DAY_2),
+      concept('discriminacao', DAY_2),
+    );
+    expect(earned(attempts)).toEqual([]);
+  });
+
+  test('acerto em exercício geral não dá o segundo dia', () => {
+    const attempts = history(
+      concept('reconhecimento'),
+      concept('interpretacao'),
+      concept('discriminacao'),
+      { at: DAY_2 },
+    );
+    expect(earned(attempts)).toEqual([]);
+  });
+
+  test('o dia é o do fuso recebido', () => {
+    // 23h do dia 10 em São Paulo; já é dia 11 em UTC.
+    const attempts = history(
+      concept('reconhecimento'),
+      concept('interpretacao'),
+      concept('discriminacao', '2026-12-11T02:00:00.000Z'),
+    );
+    expect(earned(attempts)).toEqual([]);
+    expect(evaluateProofs(makeSkill(), attempts, NOW, 'UTC').map((p) => p.reviewLogId)).toEqual([
+      't3',
+    ]);
+  });
+
   test.each<[string, Attempt[]]>([
     ['2 evidências', [concept('reconhecimento'), concept('discriminacao', DAY_2)]],
     [
@@ -148,6 +181,16 @@ describe('Fluência procedimental', () => {
   const hit: Attempt = { dimension: 'fluencia' };
   const on = (at: string, n: number, extra: Attempt = {}) => times(n, { ...hit, at, ...extra });
   const wrong = { correct: false };
+
+  test('exercício geral não entra na Fluência', () => {
+    const attempts = history(...on(DAY_1, 5), ...on(DAY_2, 4, { dimension: null }));
+    expect(earned(attempts)).toEqual([]);
+  });
+
+  test('o mínimo por dia é contado só dentro dos 10 últimos', () => {
+    const attempts = history(...on(DAY_1, 2, wrong), ...on(DAY_1, 2), ...on(DAY_2, 8));
+    expect(earned(attempts)).toEqual([]);
+  });
 
   test.each<[string, Attempt[], string[]]>([
     ['9 de 9, com 5 e 4 por dia', [...on(DAY_1, 5), ...on(DAY_2, 4)], ['fluencia:t9']],
@@ -214,6 +257,13 @@ describe('Resolução de problemas', () => {
       (category, i) => problem(category, { roundId, ...changes[i] }),
     );
   const wrong = { correct: false };
+
+  test('categoria sobrando na rodada não dá a prova', () => {
+    const attempts = history(...round(), problem('rotineira'));
+    const extraFirst = history(problem('rotineira'), ...round());
+    expect(earned(attempts)).toEqual(['problemas:t5']);
+    expect(earned(extraFirst)).toEqual([]);
+  });
 
   test.each<[string, Attempt[], string[]]>([
     ['5 de 5', round(), ['problemas:t5']],

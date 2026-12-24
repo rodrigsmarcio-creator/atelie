@@ -197,7 +197,7 @@ a defesa contra o início a frio (C-15); não vem da literatura.
 ## C-15 · Poucas tentativas não são conhecimento
 
 **Regra:** toda nota de domínio vem com índice de confiança. No MVP a
-confiança é a cobertura de dimensões (dimensões ÷ 5), com uma penalidade
+confiança é a cobertura de dimensões (provadas ÷ as que se aplicam, D-043), com uma penalidade
 temporária por erro recente (D-022, D-027). O erro baixa a confiança, nunca as
 dimensões já provadas.
 

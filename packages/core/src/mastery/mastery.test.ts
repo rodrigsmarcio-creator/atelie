@@ -89,6 +89,12 @@ describe('motivo', () => {
     ]);
   });
 
+  test('um erro só é dito no singular', () => {
+    expect(mastery(makeSkill({ errors: [NOW] }), NOW).reason).toContain(
+      'confiança reduzida por 1 erro nos últimos 14 dias',
+    );
+  });
+
   test('Ofício completo e sem erro tem uma frase só', () => {
     expect(mastery(makeSkill({ proofs: ALL_PROOFS }), NOW).reason).toEqual([
       '5 de 5 dimensões provadas',

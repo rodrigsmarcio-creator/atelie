@@ -64,6 +64,11 @@ describe('motivo', () => {
     ]);
   });
 
+  test('com 3 dimensões que se aplicam, liberar ainda pede só 2', () => {
+    const skill = makeSkill({ proofs: ['conceitual'], notApplicable: ['fluencia', 'problemas'] });
+    expect(skillStatus(skill, []).reason[1]).toBe('para liberar, falta chegar a 2 dimensões');
+  });
+
   test('Em prática diz o que falta para liberar', () => {
     const withConcept = makeSkill({ proofs: ['conceitual'] });
     const without = makeSkill({ proofs: ['autonomia'] });
