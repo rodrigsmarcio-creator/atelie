@@ -32,7 +32,7 @@ const coreImports = ({ allowFsrs }) => ({
       ],
       patterns: [
         {
-          group: ['@atelie/db', '@atelie/db/*', '@atelie/web', '@atelie/web/*'],
+          group: ['@atelie/db', '@atelie/db/*', '@atelie/web', '@atelie/web/*', '**/db/src/**'],
           message: 'O Gregor (core) não importa ninguém: web → db → core.',
         },
         {
@@ -47,7 +47,7 @@ const coreImports = ({ allowFsrs }) => ({
 
 const CLOCK_MESSAGE = 'O Gregor não olha o relógio: receba `now` por parâmetro.';
 const MACHINE_MESSAGE =
-  'Depende do fuso ou do idioma da máquina: use Intl.DateTimeFormat com o `timezone` recebido, ou getUTC*.';
+  'Depende do fuso ou do idioma da máquina: use Intl.DateTimeFormat com o `timezone` recebido, ou getUTC* e setUTC*.';
 
 const corePurity = {
   'no-restricted-globals': [
@@ -73,6 +73,13 @@ const corePurity = {
       'getMonth',
       'getFullYear',
       'getTimezoneOffset',
+      'setDate',
+      'setHours',
+      'setMinutes',
+      'setMonth',
+      'setFullYear',
+      'toDateString',
+      'toTimeString',
       'toLocaleString',
       'toLocaleDateString',
       'toLocaleTimeString',
@@ -84,6 +91,11 @@ const corePurity = {
   ],
   'no-restricted-syntax': [
     'error',
+    {
+      // `import()` de módulo ou de tipo escapa do `no-restricted-imports`.
+      selector: ':matches(ImportExpression, TSImportType)',
+      message: 'No Gregor (core), importe só no topo do arquivo: é o que o lint confere.',
+    },
     { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
     {
       selector: "NewExpression[callee.name='Date'][arguments.length!=1]",

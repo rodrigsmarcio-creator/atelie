@@ -44,14 +44,15 @@ Proibido dentro de `core`:
 - `Math.random()`. Se precisar de aleatoriedade (embaralhar itens dentro de um
   Ofício), receba um gerador com semente. A ordem dos Ofícios nunca é aleatória.
 - Leitura de variável de ambiente, de arquivo ou de rede.
-- O que depende do fuso ou do idioma da máquina: `getDate()`, `getHours()` e
-  parecidos, `toLocale*String()`, `localeCompare()`, `format()` sem data. Use
+- O que depende do fuso ou do idioma da máquina: `getDate()`, `setHours()` e
+  parecidos, `toDateString()`, `toLocale*String()`, `localeCompare()`, `format()` sem data. Use
   `Intl.DateTimeFormat` com o `timezone` recebido, e `<` e `>` para ordenar texto.
 - Importar `ts-fsrs` fora de `memory/fsrs-adapter.ts`.
 
-O lint barra tudo isso, também nos testes (D-082). Um apelido (`const D = Date`)
-escapa dele: não use. Nos testes, `expectDeterministic(fn, input)`, de
-`src/testing/`, confere que a mesma entrada dá a mesma saída e não é alterada.
+O lint barra tudo isso, também nos testes (D-082). Escapam dele, então não use:
+apelido (`const D = Date`) e `Intl.DateTimeFormat` sem `timeZone`. Nos testes,
+`expectDeterministic(fn, input)`, de `src/testing/`, confere que a mesma entrada
+dá a mesma saída e não é alterada.
 
 Isso existe para uma coisa só: reproduzir uma decisão. Quando o usuário perguntar
 "por que o programa me mandou estudar isso na terça", você precisa rodar a mesma
