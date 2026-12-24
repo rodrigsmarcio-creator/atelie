@@ -373,6 +373,10 @@ describe('comando', () => {
     [':memory:', false],
     ['libsql://exemplo.turso.io', false],
     ['https://exemplo.turso.io', false],
+    ['file:libsql://exemplo.invalid', false],
+    ['file:http%3A//exemplo.invalid', false],
+    ['file:%3Amemory%3A', false],
+    ['file:%', false],
   ])('%s é arquivo local? %s', (url, expected) => {
     expect(isLocalFile(url)).toBe(expected);
   });
