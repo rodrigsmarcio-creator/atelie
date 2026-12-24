@@ -18,6 +18,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
+problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { itemIds: ULID[]; reason: string[] }   // os 5 IDs são a rodada
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
@@ -120,7 +121,7 @@ erro recente.
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
 com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não cabe
-entra como estudo parcial (D-038). O Gregor não escolhe horário (o Planejar cria **um** evento por
+entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

@@ -196,6 +196,7 @@ export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
 ```
@@ -411,6 +412,11 @@ enche até ele e termina antes se faltar o que estudar.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
   blocos.
+- **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
+  bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
+  passa do teto.
+- O bloco 2 é calculado primeiro, porque a revisão começa pelos pré-requisitos dele. O
+  reforço não repete item do bloco 1. Bloco com item de fora diz quantos ficaram.
 - Itens de revisão custam `MIN_PER_MINI` minutos (hipótese, 2) e cartões
   `MIN_PER_CARD` (hipótese, 1,5). Entram até preencher o tempo do bloco.
 - Um Ofício do bloco 2 usa `estimatedMinutes`. Se sobrar tempo no bloco, entra o
@@ -419,16 +425,20 @@ enche até ele e termina antes se faltar o que estudar.
   Ofício de 40 min no bloco de 25 da Curta), ele entra mesmo assim com os
   minutos do bloco, e o `reason` diz que é parcial. Na sessão seguinte ele
   volta, porque a ordenação é determinística (D-038). Só o primeiro candidato
-  ganha essa exceção.
+  ganha essa exceção, salvo no usuário novo (casos de borda, abaixo).
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
-  Ofícios. Vem com semente.
+  Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
+  itens entram.
 - Toda entrada ganha `reason` em português, legível na tela. Exemplo:
   `["3 itens vencidos há 2 dias", "pré-requisito de Regra da cadeia"]`.
 
 Casos de borda obrigatórios:
 
 - Usuário novo (zero tentativas): blocos 1, 3 e 4 pulados; o bloco 2 traz o
-  primeiro Ofício de cada matéria, por peso.
+  primeiro Ofício de cada matéria, por peso, sem passar do teto. Se não cabem inteiros, o
+  tempo é repartido por igual, quem precisa de menos cede a sobra, e quem não entra inteiro
+  é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
+  13 e 12 na Curta.
 - Nenhum Ofício disponível nem em andamento: bloco 2 pulado com motivo.
 - Tudo Dominado e nada vencido: sessão com os 4 blocos pulados e um `reason`
   geral ("nada a estudar agora").
@@ -626,6 +636,12 @@ Pontos de desenho:
   respondidos. As 5 tentativas levam o mesmo `review_logs.round_id`, gerado
   pelo app quando o conjunto é montado (D-057). Quantos itens o Ofício precisa
   ter está em `docs/09-schema-importacao.md` (ATL-165).
+  Quem monta é `problemRound(skill, state, rng?) -> { itemIds, reason }` (D-093), chamada
+  quando o Márcio começa os problemas do Ofício, e não pela sessão: os 5 IDs devolvidos
+  são a rodada, e lista vazia traz o motivo (já provada, não se aplica, faltam inéditos).
+  **Risco:** a rodada só fica gravada nas tentativas. Se o app fechar no meio, os itens que
+  faltavam não estão em lugar nenhum, e chamar de novo dá outros 5. Quem grava as
+  respostas (ATL-82) decide como retomar.
 - **Explicação sem IA no Gregor:** o core recebe as notas da rubrica já
   prontas (`rubric` com os 5 valores, ou `null` sem avaliação). O app exporta as
   explicações pendentes, a Jane avalia fora dele e o JSON de notas entra pela importação.

@@ -170,5 +170,6 @@ export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

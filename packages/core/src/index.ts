@@ -8,4 +8,6 @@ export { skillStatus } from './mastery/status';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
+export { problemRound, type ProblemRound } from './planner/round';
+export { planSession } from './planner/session';
 export type * from './types';

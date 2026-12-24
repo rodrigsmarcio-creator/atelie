@@ -1,4 +1,12 @@
-import type { Attempt, ISODate, MemoryItem, ProofKind, SkillState, StateSnapshot } from '../types';
+import type {
+  Attempt,
+  ISODate,
+  MemoryItem,
+  ProofKind,
+  Rng,
+  SkillState,
+  StateSnapshot,
+} from '../types';
 
 // Montagem de estados para os testes do core. Fora do `index.ts`.
 
@@ -92,5 +100,16 @@ export function makeState(overrides: Partial<StateSnapshot> = {}): StateSnapshot
     subjects: [{ id: 'materia', weight: 100, archived: false }],
     attempts: [],
     ...overrides,
+  };
+}
+
+/** Gerador com semente (mulberry32), para os testes de sorteio. */
+export function seededRng(seed: number): Rng {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
