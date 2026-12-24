@@ -173,6 +173,8 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | `GET /api/progress` | XP, nível e ofensiva |
 | `GET /api/session?mode=completa\|curta` | a sessão do dia e o `planId`, gravados em `plans` e `plan_items`; o plano vale para o dia: sem mudança no estado, a mesma chamada devolve o mesmo plano |
 | `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
+| `POST /api/review` | grava uma resposta: `id`, `item_id`, `mode`, `answer_ms` e, conforme o item, `choices`, `correct`, `grade`, `response`, `followup_answer`, `reasoning`, `round_id`, `viewed_solution`, `timed`, `session_id`. Devolve `correct`, `awaitingGrade`, `proofsEarned`, `unlocked`, `dominated`, `xpGained`, `nextDueAt` e `streak` |
+| `GET /api/round?skill=` | a rodada de problemas do Ofício, começada ou nova: `roundId`, `itemIds` que faltam, `answered` e o motivo |
 | `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação; `.md` guarda o texto no banco |
 
 ### Google Agenda
