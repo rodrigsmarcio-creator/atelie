@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { mastery } from '../mastery/mastery';
 import fixture from '../../test/fixtures/seed.json';
+import { streak } from '../streak/streak';
 import { makeAttempt, makeItem, makeSkill, makeState, NOW, seededRng } from '../testing/builders';
 import { expectDeterministic } from '../testing/expect-deterministic';
 import type { Attempt, SessionMode, SkillState, StateSnapshot } from '../types';
@@ -153,8 +154,8 @@ describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
   });
 });
 
-// XP e ofensiva saem só de `attempts`. O teste direto, com `xpOf` e `streak`, é do ATL-99 e
-// do ATL-100: essas contas ainda não existem.
+// XP e ofensiva saem só de `attempts`. O teste direto do XP é do ATL-100: a conta ainda
+// não existe.
 describe('ler não conta', () => {
   const skill = newSkill();
   const state = makeState({ skills: [skill], memory: [makeItem('a')] });
@@ -162,6 +163,20 @@ describe('ler não conta', () => {
   test('domínio: segue em 0 dimensões depois de planejar a fase', () => {
     expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(10);
     expect(mastery(skill, NOW)).toMatchObject({ dimensions: 0, confidence: 0 });
+  });
+
+  test('ofensiva: planejar a leitura não ativa o dia; responder ativa', () => {
+    const count = ({ attempts, now, timezone }: StateSnapshot) => streak(attempts, now, timezone);
+    expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(10);
+    expect(count(state)).toEqual({ current: 0, best: 0, activeToday: false });
+
+    const yesterday = makeAttempt('x', '2026-12-14T15:00:00.000Z', { skillId: 'outro' });
+    const reading = { ...state, attempts: [yesterday] };
+    expect(studyBlock(reading)?.items[0]?.learnMinutes).toBe(10);
+    expect(count(reading)).toEqual({ current: 1, best: 1, activeToday: false });
+
+    const answered = { ...state, attempts: [yesterday, makeAttempt('a', NOW)] };
+    expect(count(answered)).toEqual({ current: 2, best: 2, activeToday: true });
   });
 
   test('a fase não traz item a responder nem cria tentativa', () => {

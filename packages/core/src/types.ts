@@ -141,6 +141,13 @@ export interface EarnedProof {
   reviewLogId: ULID;
 }
 
+// Retorno de streak: a ofensiva, em dias seguidos.
+export interface Streak {
+  current: number; // termina hoje, ou ontem se hoje ainda não tem tentativa
+  best: number; // o recorde
+  activeToday: boolean;
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 

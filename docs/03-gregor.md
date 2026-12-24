@@ -167,6 +167,13 @@ export interface EarnedProof {
   reviewLogId: ULID;
 }
 
+// Retorno de streak: a ofensiva, em dias seguidos.
+export interface Streak {
+  current: number; // termina hoje, ou ontem se hoje ainda não tem tentativa
+  best: number; // o recorde
+  activeToday: boolean;
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 
@@ -475,6 +482,7 @@ streak(attempts, now, timezone) -> { current, best, activeToday }
   solução vista. **Ler material não conta** (D-013).
 - O dia é o calendário do `timezone` (`America/Sao_Paulo`). `now` entra como
   parâmetro; o Gregor nunca olha o relógio.
+- Tentativa com data posterior a `now` não conta, como nas provas e nos erros (D-095).
 - `current` = dias consecutivos terminando hoje; se hoje ainda não tem
   tentativa, conta a sequência que terminou ontem (o dia de hoje ainda não
   acabou). `best` = maior sequência da história. Sem proteção de dia perdido no
