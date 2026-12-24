@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -142,4 +142,10 @@ test('uso errado, falta de DATABASE_URL e banco sem tabelas', async () => {
   expect(
     await run([], { openDb: async () => ({ db: empty, close: () => empty.$client.close() }) }),
   ).toMatchObject({ code: 1, err: expect.stringContaining('pnpm db:migrate') });
+});
+
+test('sem pendentes, avisa que o arquivo de mais cedo no dia está vencido', async () => {
+  await writeFile(join(dir, 'explicacoes-pendentes-2026-12-14.json'), '{}');
+  const { out } = await run();
+  expect(out).toContain('está vencido');
 });

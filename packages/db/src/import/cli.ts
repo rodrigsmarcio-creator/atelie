@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { createDb, type Db } from '../client';
 import { readDatabaseEnv } from '../migrate';
+import { messageOf } from '../rebuild-memory';
 import type { CheckIssue } from './check';
 import { runImport } from './run';
 import { parseImportFile } from './schema';
@@ -133,6 +134,9 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     io.out(`Importação ${summary.importId} registrada.`);
     return 0;
+  } catch (error) {
+    io.err(`${messageOf(error)} Nada foi gravado.`);
+    return 1;
   } finally {
     database.close();
   }

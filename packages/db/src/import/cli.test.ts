@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { createDb } from '../client';
 import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
 import { completeFile, fullItems, id, rawSkill, SKILL_A, type Raw } from './builders';
 import { runCli, type CliIo } from './cli';
@@ -223,6 +224,14 @@ describe('import:run', () => {
     ]);
     expect(await count('explanation_grades')).toBe(1);
     expect(await count('proofs')).toBe(1);
+  });
+
+  test('banco sem tabelas: mensagem clara e saída 1, sem a pilha do Node', async () => {
+    const empty = await createDb(':memory:');
+    const { io, err } = makeIo({ openDb: async () => ({ db: empty, close: () => undefined }) });
+    expect(await runCli(['validate', await fileWith(completeFile())], io)).toBe(1);
+    expect(err.join()).toContain('pnpm db:migrate');
+    empty.$client.close();
   });
 
   test('o banco é fechado no fim, com sucesso ou não', async () => {

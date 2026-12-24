@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,16 +63,18 @@ export async function runExportCli(args: readonly string[], io: ExportCliIo): Pr
     const { db, close } = await (io.openDb ?? (() => openFromEnv(io.env)))();
     try {
       const pending = await pendingExplanations(db);
-      if (pending.length === 0) {
-        io.out('Nenhuma Explicação aguardando avaliação. Nenhum arquivo foi criado.');
-        return 0;
-      }
       const now = io.now();
       // O dia do usuário, em AAAA-MM-DD (o formato do `en-CA`).
       const day = new Intl.DateTimeFormat('en-CA', { timeZone: await getTimezone(db) }).format(
         new Date(now),
       );
       const path = join(io.dir ?? IMPORTS_DIR, `explicacoes-pendentes-${day}.json`);
+      if (pending.length === 0) {
+        io.out('Nenhuma Explicação aguardando avaliação. Nenhum arquivo foi criado.');
+        // Um arquivo de mais cedo no mesmo dia ainda listaria tentativas já avaliadas.
+        if (existsSync(path)) io.out(`O arquivo de antes está vencido, pode apagar: ${path}`);
+        return 0;
+      }
       const content = { version: 1, type: 'explicacoes_pendentes', exported_at: now, pending };
       await writeFile(path, `${JSON.stringify(content, null, 2)}\n`);
       io.out(`Explicações aguardando avaliação: ${pending.length}. Arquivo: ${path}`);
