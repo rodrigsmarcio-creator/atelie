@@ -102,6 +102,7 @@ Márcio** (são de tela).
 |---|---|---|
 | ATL-33 | Revisão espaçada: o Gregor diz quando rever cada item (dia de São Paulo) e quando um Ofício "precisa revisar". Comando `pnpm memory:rebuild` refaz a memória | Pronto para revisar |
 | ATL-34 | Sessão do dia: o Gregor monta o que estudar hoje, em 4 blocos, nos modos Completa e Curta, com o motivo de cada escolha | Pronto para revisar |
+| ATL-139 | Fase Aprender: um Ofício nunca tentado, com texto de estudo, começa com até 10 minutos de leitura | Pronto para revisar, com um teste em aberto |
 
 ## Commits
 
@@ -113,6 +114,8 @@ Márcio** (são de tela).
 | `0024219` | ATL-96: ordem dos blocos e fila de revisão |
 | `fd83036` | ATL-97: a sessão do dia |
 | `175c8e9` | ATL-98: testes dos casos de borda |
+| `1c5071e` | ATL-146: fase Aprender |
+| `926a316` | ATL-147: testes dos casos de borda |
 
 ## Decisões para o Márcio conferir
 
@@ -124,6 +127,9 @@ Márcio** (são de tela).
   errou no mesmo dia, o item volta; matéria arquivada não entra na sessão.
 - **D-093:** quem está começando recebe um Ofício de cada matéria, dividindo o
   tempo (exceção à regra anterior, D-038).
+- **D-094:** a leitura dura 10 minutos (no máximo metade do tempo do Ofício);
+  quem só leu e não respondeu nada vê a leitura de novo. Os números são um chute
+  inicial.
 
 ## A lembrar
 
@@ -136,3 +142,7 @@ Márcio** (são de tela).
   na sessão.
 - Pequeno: no reforço, revisões atrasadas de um Ofício podem passar na frente do
   erro de outro. É como o plano pediu; dá para inverter se você preferir.
+- ATL-139: o teste de que a leitura não dá XP nem ofensiva só dá para fazer no
+  ATL-35.
+- Pequeno: o texto de estudo dos dados de exemplo não existe, então a fase não
+  aparece neles.
