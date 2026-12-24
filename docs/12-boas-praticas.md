@@ -50,6 +50,8 @@ mostram e repassam. Antes de escrever uma regra, procure se ela já existe.
   está errado, diga por quê antes de mudar.
 - Tempo e aleatoriedade controlados em todos os pacotes, não só no `core`: passe
   o valor por parâmetro ou use os relógios falsos do Vitest.
+- A suíte recusa rodar se `DATABASE_URL` apontar para banco que não é arquivo local
+  (`packages/db/src/test-guard.ts`). Sem a variável, roda normalmente.
 
 ## Telas
 

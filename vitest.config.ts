@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config';
 // Um projeto por pacote, todos rodados pela raiz (um só coverage/lcov.info).
 export default defineConfig({
   test: {
+    // Recusa a suíte inteira se DATABASE_URL apontar para banco remoto (ATL-151).
+    globalSetup: './packages/db/src/test-guard.ts',
     projects: [
       { test: { name: 'core', root: './packages/core', environment: 'node' } },
       { test: { name: 'db', root: './packages/db', environment: 'node' } },
