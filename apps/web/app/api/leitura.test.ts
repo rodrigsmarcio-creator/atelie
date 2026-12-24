@@ -6,6 +6,7 @@ import { AGORA, bancoComSeed, codigo } from '../../lib/banco-de-teste';
 let db: Db;
 vi.mock('../../lib/banco', () => ({ abrirBanco: () => Promise.resolve(db) }));
 
+import { getProgress as lerProgresso } from '@atelie/db';
 import { GET as getItems } from './items/route';
 import { GET as getProgress } from './progress/route';
 import { GET as getSkills } from './skills/route';
@@ -118,6 +119,12 @@ describe('/api/items', () => {
       expect(await codigo(await pedir(getItems, busca))).toBe('entrada_invalida');
     },
   );
+});
+
+test('a ofensiva do Painel vira o dia no fuso do usuário', async () => {
+  // 22h de hoje em São Paulo; já é amanhã em UTC.
+  const { streak } = await lerProgresso(db, '2026-12-16T01:00:00.000Z');
+  expect(streak).toEqual({ current: 7, best: 14, activeToday: true });
 });
 
 test('/api/progress: XP, nível e ofensiva do seed', async () => {

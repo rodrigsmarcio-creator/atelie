@@ -159,7 +159,7 @@ exigida pelo CI. Mínimo para qualquer alteração de regra:
 4. Determinismo: a mesma entrada com a mesma data dá exatamente a mesma saída.
 
 Ofensiva e XP têm casos próprios (virada do dia em São Paulo, dia perdido, erro
-sem XP). Use datas fixas nos testes. Se um teste precisa da data de hoje para
+sem XP, salvo o bônus da prova que ele completar, D-088). Use datas fixas nos testes. Se um teste precisa da data de hoje para
 passar, o teste está errado.
 
 ## Antes de encerrar

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { rebuildMemory } from '../rebuild-memory';
 import { items, memoryStates, proofs, reviewLogs, skills } from '../schema';
@@ -170,6 +170,34 @@ describe('cada tipo de item', () => {
     expect(await db.select().from(memoryStates).where(eq(memoryStates.itemId, id))).toEqual([]);
     const { skills: all } = await getStateSnapshot(db, NOW, 'America/Sao_Paulo');
     expect(all.find((skill) => skill.id === RED2)).toMatchObject({ errors: [], proofs: [] });
+  });
+});
+
+describe('XP da resposta', () => {
+  test.each<[string, Partial<ReviewInput>]>([
+    ['com a solução vista', { viewedSolution: true, response: 'x'.repeat(30) }],
+    ['curto, só esticado com espaços', { grade: 3, response: `curta${' '.repeat(30)}` }],
+  ])('cartão dissertativo %s não dá XP', async (_name, data) => {
+    expect((await ok(input(WRITTEN_CARD, data))).xpGained).toBe(0);
+  });
+
+  test('prova da Explicação que chega depois não muda o reenvio', async () => {
+    const data = input(EXPLANATION, { response: 'Um texto.', followupAnswer: 'Outra.' });
+    const outcome = await ok(data);
+    await db
+      .delete(proofs)
+      .where(and(eq(proofs.skillId, skillId('CAL01')), eq(proofs.kind, 'explicacao')));
+    await db.insert(proofs).values({
+      skillId: skillId('CAL01'),
+      kind: 'explicacao',
+      reviewLogId: data.id,
+      earnedAt: day(1),
+    });
+    expect(await recordReview(db, data, day(2))).toEqual({
+      status: 'ok',
+      replayed: true,
+      outcome,
+    });
   });
 });
 

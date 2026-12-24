@@ -760,7 +760,7 @@ Mais: ciclo no grafo; cada critério de prova; `viewed_solution` não altera
 domínio nem XP; erro baixa a confiança mas não as dimensões; bloco vazio é
 pulado com motivo; modo curta divide as faixas; ofensiva na virada do dia (23h59
 e 00:01 em São Paulo, com datas fixas) e com dia perdido; XP de cada evento e
-nenhum XP para erro; mudança de `params` altera `breakdown` mas não quebra o
+nenhum XP para erro, salvo o bônus da prova que ele completar (D-088); mudança de `params` altera `breakdown` mas não quebra o
 determinismo.
 
 ## 12. O que o Gregor não faz (e por quê)
