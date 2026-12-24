@@ -32,7 +32,14 @@ const coreImports = ({ allowFsrs }) => ({
       ],
       patterns: [
         {
-          group: ['@atelie/db', '@atelie/db/*', '@atelie/web', '@atelie/web/*', '**/db/src/**'],
+          group: [
+            '@atelie/db',
+            '@atelie/db/*',
+            '@atelie/web',
+            '@atelie/web/*',
+            '**/db/src/**',
+            '**/apps/web/**',
+          ],
           message: 'O Gregor (core) não importa ninguém: web → db → core.',
         },
         {
@@ -83,6 +90,8 @@ const corePurity = {
       'toLocaleString',
       'toLocaleDateString',
       'toLocaleTimeString',
+      'toLocaleLowerCase',
+      'toLocaleUpperCase',
     ].map((property) => ({ property, message: MACHINE_MESSAGE })),
     {
       property: 'localeCompare',
@@ -101,6 +110,12 @@ const corePurity = {
       selector: "NewExpression[callee.name='Date'][arguments.length!=1]",
       message:
         'Use `new Date(iso)`, com um argumento só: sem ele é a hora atual, com mais é o fuso da máquina.',
+    },
+    {
+      // Data com hora e sem fuso é lida no fuso da máquina.
+      selector:
+        ':matches(NewExpression[callee.name="Date"], CallExpression[callee.object.name="Date"][callee.property.name="parse"]) > Literal[value=/T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$/]',
+      message: 'Data com hora precisa de fuso: termine com Z ou com o deslocamento (-03:00).',
     },
     {
       selector:

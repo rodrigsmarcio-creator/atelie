@@ -22,7 +22,8 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 
 # Só o que o Vitest lê, caminho por caminho: "COPY . ." levaria o contexto inteiro
 # para a imagem por descuido (regra docker:S6470 do SonarCloud).
-COPY --chown=node:node tsconfig.base.json vitest.config.ts ./
+# eslint.config.mjs: o teste da pureza do Gregor roda o lint sobre trechos proibidos (ATL-90).
+COPY --chown=node:node tsconfig.base.json vitest.config.ts eslint.config.mjs ./
 COPY --chown=node:node apps/web/tsconfig.json apps/web/
 COPY --chown=node:node apps/web/app apps/web/app
 COPY --chown=node:node apps/web/lib apps/web/lib

@@ -35,3 +35,10 @@ test('não altera a entrada de quem chamou', () => {
   }).toThrow();
   expect(input).toEqual([3, 1, 2]);
 });
+
+test('reprova diferença que o JSON esconde', () => {
+  let calls = 0;
+  expect(() => {
+    expectDeterministic(() => (calls++ ? null : NaN), 1);
+  }).toThrow('a segunda chamada deu outra saída');
+});

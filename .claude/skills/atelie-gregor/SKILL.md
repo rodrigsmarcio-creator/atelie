@@ -54,7 +54,9 @@ Proibido dentro de `core`:
   `Intl.DateTimeFormat` com o `timezone` recebido, e `<` e `>` para ordenar texto.
 - Importar `ts-fsrs` fora de `memory/fsrs-adapter.ts`.
 
-O lint barra tudo isso, também nos testes (D-082). Escapam dele, então não use:
+O lint barra tudo isso, também nos testes (D-082). Escapam dele, então não use: `toString`,
+`String()` e template com data (fuso da máquina), `Intl.Collator` sem idioma, data sem fuso vinda
+de variável,
 apelido (`const D = Date`) e `Intl.DateTimeFormat` sem `timeZone`. Nos testes,
 `expectDeterministic(fn, input)`, de `src/testing/`, confere que a mesma entrada
 dá a mesma saída e não é alterada.
