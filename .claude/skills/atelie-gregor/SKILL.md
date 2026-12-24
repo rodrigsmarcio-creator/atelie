@@ -21,6 +21,8 @@ planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DayS
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
+skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
+findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
 schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard   // null = primeira revisão
 retrievability(card: MemoryCard, now: ISODate) -> 0..1
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate) -> boolean

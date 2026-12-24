@@ -65,6 +65,14 @@ export interface Mastery {
   reason: string[];
 }
 
+// Estado do Ofício na Árvore. "Precisa revisar" é um marcador à parte, não um estado.
+export type SkillStatus = 'bloqueado' | 'disponivel' | 'em_pratica' | 'liberado' | 'dominado';
+
+export interface SkillStatusResult {
+  status: SkillStatus;
+  reason: string[];
+}
+
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
 // Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
 export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';
@@ -237,11 +245,17 @@ errosRecentes    = exercícios válidos errados até `now`, há menos de ERROR_W
 
 | Estado | Regra |
 |---|---|
-| Bloqueado | algum pré-requisito ainda não é Liberado nem Dominado |
+| Bloqueado | algum pré-requisito ainda não tem as provas que liberam (seção 2) |
 | Disponível | pré-requisitos cumpridos, 0 dimensões |
 | Em prática | 1 dimensão, ou 2 ou mais sem a Compreensão conceitual |
 | Liberado | 2 ou mais dimensões diferentes, uma delas a Compreensão conceitual, e ainda falta alguma que se aplica. Abre os Ofícios que dependem dele |
 | Dominado | todas as dimensões que se aplicam (as 5, salvo "não se aplica") |
+
+`skillStatus(skill, all) -> { status, reason }` devolve o estado, com o motivo.
+Quando duas linhas servem, vale a primeira: um Ofício já provado que ganha um
+pré-requisito novo aparece Bloqueado, com as provas guardadas, até ele ser
+cumprido (D-084). Com só 2 dimensões que se aplicam, provar as duas é Dominado
+direto, sem passar por Liberado.
 
 E um marcador à parte, que vale para qualquer estado com prova: **Precisa
 revisar** (seção 3). Ele não muda o estado nem apaga dimensões.
@@ -264,8 +278,14 @@ isUnlocked(skill, all) = skill.prereqIds.every(id =>   // prereq = o Ofício de 
 - Uma das duas tem de ser a Compreensão conceitual (D-043). Sem isso, a
   Autonomia, que é fácil, mais outra dimensão fácil abririam os dependentes sem
   que o conceito tenha sido provado.
-- O grafo precisa ser acíclico. `graph/validate.ts` recusa ciclo na
-  importação; `core` assume DAG.
+- O desbloqueio olha as **provas** do pré-requisito, não o estado dele. O bloqueio
+  não desce em cascata: se A foi provado e depois ficou Bloqueado, quem depende
+  de A continua aberto (D-084).
+- `all` são os Ofícios de todas as matérias. Pré-requisito fora dessa lista é erro
+  de quem chamou, e a função falha dizendo qual é.
+- O grafo precisa ser acíclico. A importação recusa ciclo com `findCycles`, de
+  `graph/validate.ts`, que devolve os grupos de Ofícios presos em ciclo; o resto do
+  `core` assume DAG.
 - `unlocksCount(skill, all)` = quantos Ofícios dependem diretamente dele. Entra na
   ordenação do bloco de matéria nova (seção 5).
 

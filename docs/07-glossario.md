@@ -106,7 +106,8 @@ no Ofício. Vem só de provas.
 que se aplicam ao Ofício, menos uma pequena penalidade por erro recente. O erro baixa a confiança, nunca o
 domínio.
 
-**Estados do Ofício** — **Bloqueado** (algum pré-requisito ainda não Liberado),
+**Estados do Ofício** — **Bloqueado** (algum pré-requisito ainda sem as provas que
+liberam; não olha se o próprio pré-requisito está bloqueado),
 **Disponível** (0 dimensões), **Em prática** (1, ou 2 ou mais sem a Compreensão
 conceitual), **Liberado** (2 ou mais, uma delas a Compreensão conceitual; abre
 os dependentes), **Dominado** (todas as dimensões que se aplicam).

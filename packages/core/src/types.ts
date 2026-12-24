@@ -39,6 +39,14 @@ export interface Mastery {
   reason: string[];
 }
 
+// Estado do Ofício na Árvore. "Precisa revisar" é um marcador à parte, não um estado.
+export type SkillStatus = 'bloqueado' | 'disponivel' | 'em_pratica' | 'liberado' | 'dominado';
+
+export interface SkillStatusResult {
+  status: SkillStatus;
+  reason: string[];
+}
+
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
 // Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
 export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';
