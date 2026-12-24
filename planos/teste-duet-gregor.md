@@ -101,6 +101,7 @@ Márcio** (são de tela).
 | Ticket | O que entrou | Situação |
 |---|---|---|
 | ATL-33 | Revisão espaçada: o Gregor diz quando rever cada item (dia de São Paulo) e quando um Ofício "precisa revisar". Comando `pnpm memory:rebuild` refaz a memória | Pronto para revisar |
+| ATL-34 | Sessão do dia: o Gregor monta o que estudar hoje, em 4 blocos, nos modos Completa e Curta, com o motivo de cada escolha | Pronto para revisar |
 
 ## Commits
 
@@ -108,6 +109,10 @@ Márcio** (são de tela).
 |---|---|
 | `fd04a4c` | ATL-94: cálculo da revisão (e o plano da ATL-33) |
 | `9fd0075` | ATL-95: comando `memory:rebuild` |
+| `1b0b1ba` | ATL-94: correção do "precisa revisar" (e o plano da ATL-34) |
+| `0024219` | ATL-96: ordem dos blocos e fila de revisão |
+| `fd83036` | ATL-97: a sessão do dia |
+| `175c8e9` | ATL-98: testes dos casos de borda |
 
 ## Decisões para o Márcio conferir
 
@@ -115,6 +120,10 @@ Márcio** (são de tela).
   aparece em Ofício que já tem prova.
 - **D-091:** o `memory:rebuild` nunca tira prova; sem `--apply`, ele só lista as
   provas que faltam (mas refaz a memória mesmo assim).
+- **D-092:** o que vence vale por dia, não por hora; se você acertou e depois
+  errou no mesmo dia, o item volta; matéria arquivada não entra na sessão.
+- **D-093:** quem está começando recebe um Ofício de cada matéria, dividindo o
+  tempo (exceção à regra anterior, D-038).
 
 ## A lembrar
 
@@ -122,3 +131,8 @@ Márcio** (são de tela).
   criar.
 - No ATL-82, definir como a resposta por escrito é gravada antes da nota da Jane
   (senão a revisão a trata como erro).
+- A rodada de 5 problemas se perde se o app fechar no meio (anotado no ATL-82).
+- Pequeno: um Ofício sem nenhum item (só se todos forem arquivados) ainda entra
+  na sessão.
+- Pequeno: no reforço, revisões atrasadas de um Ofício podem passar na frente do
+  erro de outro. É como o plano pediu; dá para inverter se você preferir.
