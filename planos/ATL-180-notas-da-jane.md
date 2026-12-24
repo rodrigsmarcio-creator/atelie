@@ -42,3 +42,28 @@ Explicação não sai pelo app (D-102). O formato já está decidido em
 Responder uma Explicação, exportar, escrever a nota, importar: a prova aparece (nota que
 aprova) ou não (reprova). Repetir o mesmo arquivo não muda nada. Arquivo recusado não
 grava nada.
+
+## Revisão (D-086, 2 revisores em Sonnet)
+
+Nada bloqueia. Ajustes que valem sobre o texto acima:
+
+1. **Conferência:** a recusa 2 já existe (`checkGradesFile`, `check.ts`). Não duplicar; o
+   `runImport` de notas usa a mesma `validateImportFile` do `import:validate`.
+2. **Conta da prova:** `deriveMemory` com todas as tentativas do Ofício, as notas já gravadas
+   mais as novas com `importedAt` = o mesmo valor gravado em `imports.ran_at`, as
+   `provenKinds` de `proofs` e o fuso de `settings`. Sai só a prova `explicacao` de nota
+   **inserida agora** (as puladas não contam). Se uma nota antiga já cumpria o critério sem
+   prova gravada, fica para o `memory:rebuild`.
+3. **Lote:** `imports` antes das notas (chave estrangeira); `skill_id` vem da tentativa; com
+   todas as notas puladas, não inserir lista vazia.
+4. **Guarda:** contagem de `explanation_grades` e `updated_at` dos Ofícios avaliados (uma
+   reimportação muda quais provas se aplicam). Não contar `review_logs`. Conflito só se
+   algo disso mudou; senão o erro sobe.
+5. **Saída:** `RunSummary` vira união por `type`; a resposta `notas_explicacao` traz
+   `importId`, notas novas e puladas e as provas conquistadas. Atualizar os testes que hoje
+   esperam recusa, `docs/01`, `docs/06` e o "limite conhecido" da D-102.
+6. **Testes a mais:** depois de importar, `memory:rebuild` sem `--apply` não lista prova nova
+   e `memory_states` fica igual; o XP sobe 40, também com duas notas aprovadas no mesmo
+   Ofício; dependente desbloqueia; Explicação "não se aplica" grava a nota sem prova.
+7. **Só anotado:** reimportar conteúdo pode mudar `prompt`, `followup` ou `answer` de item já
+   respondido antes da avaliação (D-098 permite). O export leva o texto atual.
