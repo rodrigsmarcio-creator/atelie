@@ -105,6 +105,7 @@ Márcio** (são de tela).
 | ATL-139 | Fase Aprender: um Ofício nunca tentado, com texto de estudo, começa com até 10 minutos de leitura | Pronto para revisar |
 | ATL-35 | Ofensiva (dias seguidos), XP e nível | Pronto para revisar |
 | ATL-27 | Os "bastidores" do app (rotas da API): ler matérias e configurações, importar, montar a sessão do dia e gravar respostas | Pronto para revisar |
+| ATL-151 | Os testes automáticos se recusam a rodar contra um banco na internet | Pronto para revisar |
 
 ## Commits
 
@@ -125,6 +126,7 @@ Márcio** (são de tela).
 | `fdc7719` | ATL-81: rota da sessão do dia |
 | `879fa03`, `92757ea`, `4f7409b` | ATL-82: gravação das respostas |
 | `fecf860`, `5c4c59b`, `4480d5b` | correções da validação (segurança e tamanhos) |
+| `0fa2857` | ATL-151: testes recusam banco remoto |
 
 ## Decisões para o Márcio conferir
 
@@ -167,3 +169,26 @@ Márcio** (são de tela).
   aparece neles.
 - Reimportar uma matéria trocando o tipo de um item muda o XP antigo (anotado no
   ATL-84).
+
+## O que ficou de fora
+
+| Ticket | Motivo |
+|---|---|
+| ATL-26, ATL-36 a 45, ATL-129, ATL-140 | São telas: você pediu para evitar |
+| ATL-28 (login) | Precisa de tela e de conta Google |
+| ATL-29 (publicar o app) | Precisa das suas contas |
+| ATL-30 (backup) e ATL-141 | Dependem do app publicado |
+| ATL-46 a 49 (Google Agenda) | Precisam de conta Google e de tela |
+| ATL-124 (primeira matéria de verdade) | Precisa dos seus arquivos |
+| ATL-20, 21 e 17 (fechamento) | Ficam para depois das telas e da publicação |
+
+## Situação final
+
+- Lint, build e 1.194 testes passaram (eram 786 no começo da rodada).
+- **Não verificado:** testes no Docker, CI e SonarCloud (só rodam com PR). Os
+  testes rodaram no Node 22; o projeto pede o 24.
+- Tickets no Jira estão Em andamento, com comentário. Nenhum Concluído. Sem PR,
+  sem merge, sem mexer na `main`.
+- Próximo passo: revisar as decisões D-090 a D-102 (a D-097 é a que muda o seu
+  uso) e criar o ticket de **importar as notas da Jane**, que ainda não existe:
+  sem ele, a prova de Explicação não sai pelo app.
