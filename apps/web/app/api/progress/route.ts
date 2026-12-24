@@ -7,7 +7,7 @@ import { abrirBanco } from '../../../lib/banco';
 export const dynamic = 'force-dynamic';
 
 export function GET(request: Request): Promise<Response> {
-  return rota('GET /api/progress', async () => {
+  return rota(request, 'GET /api/progress', async () => {
     conferirBusca(z.strictObject({}), request);
     return Response.json(await getProgress(await abrirBanco(), new Date().toISOString()));
   });

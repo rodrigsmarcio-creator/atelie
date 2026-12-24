@@ -161,7 +161,10 @@ Erro sempre em `{ error: { code, message } }`. Banco fora do ar é 503
 estão em `apps/web/lib/api-erro.ts` e `apps/web/lib/api-pedido.ts` (D-097).
 
 **Só mesma origem:** a gravação recusa `Origin` diferente do `Host` e corpo que
-não é `application/json`. Até o login existir (ATL-85), `pnpm dev` e `pnpm start`
+não é `application/json`. Toda rota, leitura inclusive, só atende em `localhost`,
+`127.0.0.1` ou nos endereços da variável `ATELIE_HOSTS` (separados por vírgula);
+fora deles responde 403 `host_recusado`. Isso barra o site que aponta o próprio
+domínio para o PC. **O deploy precisa definir `ATELIE_HOSTS`** (ATL-29). Até o login existir (ATL-85), `pnpm dev` e `pnpm start`
 escutam só em `127.0.0.1`: o celular na rede de casa não abre o app. Para voltar,
 tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 

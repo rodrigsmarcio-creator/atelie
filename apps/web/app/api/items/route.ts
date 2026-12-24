@@ -18,7 +18,7 @@ const busca = z
   .refine(({ due, cursor }) => due !== 'true' || cursor === undefined, { path: ['cursor'] });
 
 export function GET(request: Request): Promise<Response> {
-  return rota('GET /api/items', async () => {
+  return rota(request, 'GET /api/items', async () => {
     const { skill, kind, due, limit, cursor } = conferirBusca(busca, request);
     const db = await abrirBanco();
     return Response.json(

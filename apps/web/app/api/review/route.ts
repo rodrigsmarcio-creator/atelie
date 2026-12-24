@@ -56,7 +56,7 @@ const STATUS: Record<ReviewRefusal, number> = {
 };
 
 export function POST(request: Request): Promise<Response> {
-  return rota('POST /api/review', async () => {
+  return rota(request, 'POST /api/review', async () => {
     const resposta = conferir(entrada, await lerCorpoJson(request));
     const resultado = await recordReview(await abrirBanco(), resposta, new Date().toISOString());
     if (resultado.status === 'recusada') {

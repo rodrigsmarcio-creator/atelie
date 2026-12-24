@@ -33,13 +33,13 @@ function conferirFuso(valor: unknown): string {
   }
 }
 
-export function GET(): Promise<Response> {
-  return rota('GET /api/settings', lerConfiguracao);
+export function GET(request: Request): Promise<Response> {
+  return rota(request, 'GET /api/settings', lerConfiguracao);
 }
 
 // Aceita uma configuração ou as duas; a que não veio fica como está.
 export function PUT(request: Request): Promise<Response> {
-  return rota('PUT /api/settings', async () => {
+  return rota(request, 'PUT /api/settings', async () => {
     const { tema, fuso_horario: fuso } = conferir(entrada, await lerCorpoJson(request));
     if (tema === undefined && fuso === undefined) {
       throw new PedidoRecusado(400, 'entrada_invalida', 'Mande "tema", "fuso_horario" ou os dois.');

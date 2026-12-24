@@ -1,6 +1,7 @@
 import { ULID_PATTERN } from '@atelie/db';
 import { z } from 'zod';
 import { PedidoRecusado } from './api-erro';
+import { hostDe } from './api-host';
 
 // Leitura e conferência do que chega nas rotas /api.
 
@@ -16,8 +17,7 @@ const MAX_JSON_BYTES = 256 * 1024;
 export function exigirMesmaOrigem(request: Request): void {
   const origem = request.headers.get('origin');
   if (origem === null) return;
-  const host = request.headers.get('host') ?? new URL(request.url).host;
-  if (!URL.canParse(origem) || new URL(origem).host !== host) {
+  if (!URL.canParse(origem) || new URL(origem).host !== hostDe(request)) {
     throw new PedidoRecusado(403, 'origem_recusada', 'Este pedido veio de outro site.');
   }
 }

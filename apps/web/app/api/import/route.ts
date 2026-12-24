@@ -88,7 +88,7 @@ async function guardarMarkdown(db: Db, nome: string, texto: string) {
 }
 
 export function POST(request: Request): Promise<Response> {
-  return rota('POST /api/import', async () => {
+  return rota(request, 'POST /api/import', async () => {
     const arquivo = await lerArquivo(request);
     // O macOS manda o acento separado da letra; o nome citado no JSON vem junto.
     const nome = arquivo.name.normalize('NFC');

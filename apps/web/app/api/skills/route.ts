@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const busca = z.strictObject({ subject: idSchema.optional() });
 
 export function GET(request: Request): Promise<Response> {
-  return rota('GET /api/skills', async () => {
+  return rota(request, 'GET /api/skills', async () => {
     const { subject } = conferirBusca(busca, request);
     const lista = await listSkills(await abrirBanco(), new Date().toISOString(), subject);
     if (lista === undefined) {

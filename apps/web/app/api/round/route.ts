@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const busca = z.strictObject({ skill: idSchema });
 
 export function GET(request: Request): Promise<Response> {
-  return rota('GET /api/round', async () => {
+  return rota(request, 'GET /api/round', async () => {
     const { skill } = conferirBusca(busca, request);
     const rodada = await getProblemRound(await abrirBanco(), new Date().toISOString(), skill);
     if (rodada === undefined) {

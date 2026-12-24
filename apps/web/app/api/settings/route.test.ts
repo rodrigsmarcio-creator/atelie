@@ -15,14 +15,16 @@ beforeEach(async () => {
 afterEach(() => {
   db.$client.close();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const PADRAO = { tema: 'borgonha', fuso_horario: 'America/Sao_Paulo' };
+const leitura = () => new Request('http://localhost/api/settings');
 const pedido = (corpo: unknown, cabecalhos?: Record<string, string>) =>
   pedidoJson('/api/settings', 'PUT', corpo, cabecalhos);
 
 test('GET sem nada salvo devolve a borgonha e São Paulo', async () => {
-  const resposta = await GET();
+  const resposta = await GET(leitura());
   expect(resposta.status).toBe(200);
   expect(await resposta.json()).toEqual(PADRAO);
 });
@@ -31,15 +33,18 @@ test('PUT grava a paleta e o GET seguinte devolve a mesma', async () => {
   const resposta = await PUT(pedido({ tema: 'verde' }));
   expect(resposta.status).toBe(200);
   expect(await resposta.json()).toEqual({ ...PADRAO, tema: 'verde' });
-  expect(await (await GET()).json()).toEqual({ ...PADRAO, tema: 'verde' });
+  expect(await (await GET(leitura())).json()).toEqual({ ...PADRAO, tema: 'verde' });
 });
 
 test('PUT só do fuso não mexe na paleta, e os dois juntos também valem', async () => {
   await PUT(pedido({ tema: 'verde' }));
   await PUT(pedido({ fuso_horario: 'Asia/Tokyo' }));
-  expect(await (await GET()).json()).toEqual({ tema: 'verde', fuso_horario: 'Asia/Tokyo' });
+  expect(await (await GET(leitura())).json()).toEqual({
+    tema: 'verde',
+    fuso_horario: 'Asia/Tokyo',
+  });
   await PUT(pedido(PADRAO));
-  expect(await (await GET()).json()).toEqual(PADRAO);
+  expect(await (await GET(leitura())).json()).toEqual(PADRAO);
 });
 
 test('PUT recusa paleta que não existe, no formato único de erro', async () => {
@@ -59,7 +64,7 @@ test.each([
   const resposta = await PUT(pedido(corpo));
   expect(resposta.status).toBe(400);
   expect(await codigo(resposta)).toBe(esperado);
-  expect(await (await GET()).json()).toEqual(PADRAO);
+  expect(await (await GET(leitura())).json()).toEqual(PADRAO);
 });
 
 test.each([
@@ -70,10 +75,11 @@ test.each([
 ])('PUT de %s é recusado sem depender de Sec-Fetch-Site', async (_nome, cabecalhos, status) => {
   const resposta = await PUT(pedido({ tema: 'verde' }, cabecalhos));
   expect(resposta.status).toBe(status);
-  expect(await (await GET()).json()).toEqual(PADRAO);
+  expect(await (await GET(leitura())).json()).toEqual(PADRAO);
 });
 
 test('a origem é comparada com o Host, e sem Origin (curl) passa', async () => {
+  vi.stubEnv('ATELIE_HOSTS', 'atelie.example');
   const host = { Host: 'atelie.example', Origin: 'https://atelie.example' };
   expect((await PUT(pedido({ tema: 'verde' }, host))).status).toBe(200);
   const curl = new Request('http://localhost/api/settings', {
@@ -92,7 +98,7 @@ test('corpo gigante é recusado', async () => {
 test('banco fora do ar é 503; defeito nosso é 500', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   await db.$client.execute('DROP TABLE settings');
-  const defeito = await GET();
+  const defeito = await GET(leitura());
   expect([defeito.status, await codigo(defeito)]).toEqual([500, 'erro_interno']);
   db.$client.close();
   const fora = await PUT(pedido({ tema: 'tokyo' }));

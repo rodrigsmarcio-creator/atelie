@@ -1,4 +1,5 @@
 import { isConnectionError } from '@atelie/db';
+import { hostPermitido } from './api-host';
 
 // Formato único de erro das rotas /api (skill atelie-web): { error: { code, message } }.
 // `extra` acrescenta campos dentro de `error`, como a lista de problemas da importação.
@@ -24,10 +25,17 @@ export class PedidoRecusado extends Error {
 }
 
 /**
- * A borda de toda rota: recusa vira a resposta dela; banco fora do ar é 503; o resto é
+ * A borda de toda rota: só atende em endereço conhecido, leitura inclusive; recusa vira a resposta dela; banco fora do ar é 503; o resto é
  * defeito nosso, 500. Só estes dois vão para o registro do servidor.
  */
-export async function rota(nome: string, responder: () => Promise<Response>): Promise<Response> {
+export async function rota(
+  request: Request,
+  nome: string,
+  responder: () => Promise<Response>,
+): Promise<Response> {
+  if (!hostPermitido(request)) {
+    return respostaErro(403, 'host_recusado', 'O Ateliê não atende neste endereço.');
+  }
   try {
     return await responder();
   } catch (erro) {
