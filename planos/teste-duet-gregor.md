@@ -89,3 +89,36 @@ e por esta sessão. Confira as três.
 
 Revisar a branch, começando pelas decisões da D-082 à D-085 e pelo plano da ATL-32.
 Para continuar com a ATL-33, o modelo indicado é o Opus, porque é regra do Gregor.
+
+# Rodada 2 (2026-12-24)
+
+Pedido do Márcio durante a rodada: **evitar telas; focar no motor (Gregor) e no
+backend**. Por isso ATL-26, ATL-36 a 41, ATL-129 e ATL-140 **ficaram para o
+Márcio** (são de tela).
+
+## Tickets
+
+| Ticket | O que entrou | Situação |
+|---|---|---|
+| ATL-33 | Revisão espaçada: o Gregor diz quando rever cada item (dia de São Paulo) e quando um Ofício "precisa revisar". Comando `pnpm memory:rebuild` refaz a memória | Pronto para revisar |
+
+## Commits
+
+| Commit | O que é |
+|---|---|
+| `fd04a4c` | ATL-94: cálculo da revisão (e o plano da ATL-33) |
+| `9fd0075` | ATL-95: comando `memory:rebuild` |
+
+## Decisões para o Márcio conferir
+
+- **D-090:** o dia vira no horário de São Paulo (antes virava às 21h); revisão só
+  aparece em Ofício que já tem prova.
+- **D-091:** o `memory:rebuild` nunca tira prova; sem `--apply`, ele só lista as
+  provas que faltam (mas refaz a memória mesmo assim).
+
+## A lembrar
+
+- Importar as notas da Jane ainda não existe e não achei ticket para isso: falta
+  criar.
+- No ATL-82, definir como a resposta por escrito é gravada antes da nota da Jane
+  (senão a revisão a trata como erro).
