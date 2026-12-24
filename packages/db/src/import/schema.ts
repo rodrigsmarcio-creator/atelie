@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isStorableText } from '../guard';
 import { materialProblem } from './material';
 
 // Formato do JSON da importação (docs/09-schema-importacao.md). Este arquivo só
@@ -344,11 +345,28 @@ function toIssues(error: z.ZodError): ImportIssue[] {
   });
 }
 
+// O `\u0000` só aparece depois de ler o JSON: a conferência é em todo texto, antes do schema.
+function unstorableAt(value: unknown, path: string): string | undefined {
+  if (typeof value === 'string') return isStorableText(value) ? undefined : path;
+  if (typeof value !== 'object' || value === null) return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    const found = unstorableAt(child, path === '' ? key : `${path}.${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 // Porta única para ler o JSON: o campo `type` escolhe o tipo de arquivo, e
 // arquivo sem `type` é de conteúdo (docs/09).
 export function parseImportFile(raw: unknown): ParseResult {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return { ok: false, errors: [{ path: '', message: 'o arquivo precisa ser um objeto JSON' }] };
+  }
+
+  const unstorable = unstorableAt(raw, '');
+  if (unstorable !== undefined) {
+    const message = 'o texto tem um caractere nulo ou metade de um emoji, que o banco não guarda';
+    return { ok: false, errors: [{ path: unstorable, message }] };
   }
 
   if ('type' in raw) {

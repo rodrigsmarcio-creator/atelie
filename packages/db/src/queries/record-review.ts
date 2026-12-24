@@ -244,6 +244,9 @@ async function findReplay(db: Db, input: ReviewInput): Promise<ReviewResult | un
 }
 
 const MAX_TRIES = 3;
+// HIPÓTESE: até quanto uma hora já gravada pode estar à frente e ainda puxar a nova.
+// Data errada no futuro, além disso, não puxa as seguintes.
+const CLOCK_SKEW_MS = 60_000;
 
 /** Grava a tentativa. `now` é a hora do servidor, e não a do aparelho. */
 export async function recordReview(db: Db, input: ReviewInput, now: string): Promise<ReviewResult> {
@@ -291,10 +294,17 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
     ]);
     if (skill === undefined) throw new Error(`item ${item.id} sem Ofício`);
 
-    // Duas tentativas no mesmo milissegundo se ordenariam pelo ID, e não pela chegada.
-    const taken = new Set(logs.map((other) => other.reviewedAt));
-    let reviewedAt = now;
-    while (taken.has(reviewedAt)) reviewedAt = new Date(Date.parse(reviewedAt) + 1).toISOString();
+    // Entra depois das que já estão gravadas: quem perdeu a corrida e refez chega com a
+    // hora velha, e a prova cairia na tentativa alheia, que não a grava mais. Também evita
+    // duas no mesmo milissegundo, que se ordenariam pelo ID.
+    const limit = new Date(Date.parse(now) + CLOCK_SKEW_MS).toISOString();
+    const latest = logs
+      .map((other) => other.reviewedAt)
+      .filter((at) => at <= limit)
+      .sort()
+      .at(-1);
+    const reviewedAt =
+      latest === undefined || latest < now ? now : new Date(Date.parse(latest) + 1).toISOString();
     const log = {
       id: input.id,
       itemId: item.id,

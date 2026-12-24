@@ -217,6 +217,25 @@ describe('provas', () => {
     });
   });
 
+  test('responder em Ofício já Dominado não diz que dominou agora', async () => {
+    await db
+      .update(skills)
+      .set({ notApplicableJson: ['fluencia', 'problemas', 'explicacao'] })
+      .where(eq(skills.id, skillId('CAL04')));
+    await db
+      .insert(proofs)
+      .values({
+        skillId: skillId('CAL04'),
+        kind: 'conceitual',
+        reviewLogId: (await db.select().from(reviewLogs))[0]?.id ?? '',
+        earnedAt: day(-1),
+      })
+      .onConflictDoNothing();
+    expect((await ok(input(ME, { choices: [1] }))).dominated).toBe(false);
+    const { skills: all } = await getStateSnapshot(db, NOW, 'America/Sao_Paulo');
+    expect(all.find(({ id }) => id === skillId('CAL04'))?.proofs.length).toBeGreaterThan(1);
+  });
+
   test('prova que faltava de antes não entra: fica para o memory:rebuild', async () => {
     await db.delete(proofs).where(eq(proofs.kind, 'fluencia'));
     await ok(input(itemId('CAL01', 1), { choices: [1] }));
@@ -235,6 +254,23 @@ describe('provas', () => {
     const before = await dump();
     expect(await rebuildMemory(db, { saveProofs: true })).toMatchObject({ missingProofs: [] });
     expect(await dump()).toEqual(before);
+  });
+});
+
+describe('hora gravada', () => {
+  test('no mesmo milissegundo, vale a ordem de chegada, e não a do ID', async () => {
+    const first = input(ME, { id: attemptId(90), choices: [1] });
+    const second = input(ME, { id: attemptId(10), choices: [0] });
+    await ok(first);
+    await ok(second);
+    expect((await savedLog(second.id))?.reviewedAt).toBe(day(0, 1 / 60_000));
+  });
+
+  test('data errada no futuro não puxa as seguintes', async () => {
+    await ok(input(ME, { choices: [1] }), day(30));
+    const data = input(ME, { choices: [1] });
+    await ok(data);
+    expect((await savedLog(data.id))?.reviewedAt).toBe(NOW);
   });
 });
 
@@ -304,6 +340,18 @@ describe('reenvio', () => {
     ['outro texto', OPEN, { correct: true, response: 'a' }, { response: 'b' }],
     ['outro item', ME, { choices: [1] }, { itemId: itemId('CAL04', 1) }],
     ['outra sessão', ME, { choices: [1] }, { sessionId: 'S'.repeat(26) }],
+    ['outro modo', ME, { choices: [1] }, { mode: 'prova' }],
+    ['com relógio', ME, { choices: [1] }, { timed: true }],
+    ['solução vista', ME, { choices: [1] }, { viewedSolution: true }],
+    ['outra nota', CARD, { choices: [3], grade: 3 }, { grade: 4 }],
+    ['outro raciocínio', ME, { choices: [1], reasoning: 'a' }, { reasoning: 'b' }],
+    [
+      'outra complementar',
+      EXPLANATION,
+      { response: 'a', followupAnswer: 'b' },
+      { followupAnswer: 'c' },
+    ],
+    ['outra rodada', ME, { choices: [1] }, { roundId: 'R'.repeat(26) }],
   ])('mesmo ID com %s é recusado', async (_name, item, sent, other) => {
     const data = input(item, sent);
     await ok(data);
@@ -359,6 +407,17 @@ describe('dois pedidos juntos e falha no meio', () => {
     const results = await Promise.all([ok(both), ok(both)]);
     expect(results[0]).toEqual(results[1]);
     expect(await db.select().from(reviewLogs).where(eq(reviewLogs.id, both.id))).toHaveLength(1);
+  });
+
+  test('item reimportado no meio: refaz a conta com ele', async () => {
+    const count = beforeWrite(() =>
+      db
+        .update(items)
+        .set({ updatedAt: day(1) })
+        .where(eq(items.id, ME)),
+    );
+    await ok(input(ME, { choices: [1] }));
+    expect(count.writes).toBe(2);
   });
 
   test('item arquivado no meio: recusa, sem gravar', async () => {
@@ -473,6 +532,17 @@ describe('rodada de problemas', () => {
     expect(fresh).toMatchObject({ answered: 0 });
     expect(fresh.roundId).not.toBe(roundId);
     expect(fresh.itemIds).toEqual([5, 6, 3, 7, 4].map(problem));
+  });
+
+  test('quem chega com a hora velha entra depois e não perde a prova', async () => {
+    const { roundId, itemIds } = await round();
+    const [last, ...others] = itemIds;
+    for (const item of others) await ok(answer(item, roundId), day(0, 0.001));
+    const late = answer(last ?? '', roundId);
+    expect((await ok(late)).proofsEarned).toContain('problemas');
+    expect((await savedLog(late.id))?.reviewedAt).toBe(
+      new Date(Date.parse(day(0, 0.001)) + others.length).toISOString(),
+    );
   });
 
   test('inédito da mesma categoria vale, mesmo não sendo o escolhido', async () => {

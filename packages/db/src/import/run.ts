@@ -1,4 +1,4 @@
-import { inArray, sql } from 'drizzle-orm';
+import { inArray, or, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { Db } from '../client';
 import {
@@ -315,6 +315,18 @@ function buildStatements(
   return batch;
 }
 
+// Algum material que era novo na conferência já existe: outra importação passou na frente.
+async function materialsCreated(db: Db, expected: readonly NewMaterial[]): Promise<boolean> {
+  if (expected.length === 0) return false;
+  const names = expected.map(({ name }) => name);
+  const found = await db
+    .select({ id: materials.id })
+    .from(materials)
+    .where(or(inArray(materials.path, names), inArray(materials.url, names)))
+    .limit(1);
+  return found.length > 0;
+}
+
 export async function runImport(
   db: Db,
   file: ParsedImportFile,
@@ -393,15 +405,16 @@ export async function runImport(
       ),
     ]);
   } catch (error) {
-    if ((await answeredNow).length === 0) throw error;
-    return {
-      ok: false,
-      conflict: true,
-      errors: [
-        { path: 'items', message: 'um item do arquivo foi respondido agora; tente de novo' },
-      ],
-      warnings: validation.warnings,
-    };
+    // Só é corrida se o banco mudou desde a conferência; o resto é defeito.
+    let race: CheckIssue;
+    if ((await answeredNow).length > 0) {
+      race = { path: 'items', message: 'um item do arquivo foi respondido agora; tente de novo' };
+    } else if (await materialsCreated(db, newMaterials)) {
+      race = { path: 'materials', message: 'outra importação entrou agora; tente de novo' };
+    } else {
+      throw error;
+    }
+    return { ok: false, conflict: true, errors: [race], warnings: validation.warnings };
   }
 
   return {

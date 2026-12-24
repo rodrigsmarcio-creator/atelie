@@ -202,3 +202,28 @@ test('recusa dois arquivos ou outro campo', async () => {
     expect(await recusa(request)).toEqual([400, 'entrada_invalida']);
   }
 });
+
+test('caractere nulo em .md ou .json é recusado, sem cortar o texto', async () => {
+  expect(await recusa(pedido('apostila.md', 'começo\0fim'))).toEqual([400, 'texto_invalido']);
+  const arquivo = JSON.parse(CONTEUDO) as { items: { prompt: string }[] };
+  const [item] = arquivo.items;
+  if (item !== undefined) item.prompt = 'antes\0depois';
+  expect(await recusa(pedido('calculo.json', JSON.stringify(arquivo)))).toEqual([
+    422,
+    'arquivo_recusado',
+  ]);
+  expect(await contar('materials')).toBe(0);
+  expect(await contar('items')).toBe(0);
+});
+
+test('o mesmo arquivo novo duas vezes ao mesmo tempo: um entra, o outro é conflito', async () => {
+  // Um material citado por nome: os dois pedidos tentam criá-lo.
+  const arquivo = JSON.parse(CONTEUDO) as { skills: { source?: unknown }[] };
+  const [oficio] = arquivo.skills;
+  if (oficio !== undefined) oficio.source = { material: 'livro.pdf' };
+  const corpo = JSON.stringify(arquivo);
+  const status = await Promise.all(
+    [0, 1].map(async () => (await POST(pedido('calculo.json', corpo))).status),
+  );
+  expect(status.toSorted()).toEqual([200, 409]);
+});

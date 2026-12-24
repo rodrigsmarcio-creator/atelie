@@ -58,6 +58,31 @@ test('grava, devolve o resultado e, no reenvio, devolve o mesmo sem gravar', asy
   expect([outra.status, await codigo(outra)]).toEqual([409, 'tentativa_diferente']);
 });
 
+test('todos os campos do pedido chegam à linha gravada', async () => {
+  const ESCRITO = 'SEEDCAL0400000000000000I09'; // cartão dissertativo
+  const sessao = '01KSESSA000000000000000001';
+  const corpo = resposta({
+    item_id: ESCRITO,
+    mode: 'retoque',
+    choices: undefined,
+    grade: 3,
+    timed: true,
+    response: 'um texto',
+    session_id: sessao,
+  });
+  expect((await enviar(corpo)).status).toBe(200);
+  const vista = resposta({ id: '01KTENTATV0000000000000002', viewed_solution: true });
+  expect(await (await enviar(vista)).json()).toMatchObject({ correct: false, xpGained: 0 });
+  const { rows } = await db.$client.execute(
+    `SELECT mode, timed, grade, response, session_id, viewed_solution, correct
+     FROM review_logs WHERE id LIKE '01KTENTATV%' ORDER BY id`,
+  );
+  expect(rows.map((linha) => Object.values(linha))).toEqual([
+    ['retoque', 1, 3, 'um texto', sessao, 0, 1],
+    ['sessao', 0, null, '[1]', null, 1, 0],
+  ]);
+});
+
 describe('recusa sem gravar', () => {
   test.each<[nome: string, corpo: unknown, status: number, code: string]>([
     ['campo desconhecido', resposta({ attempt: 1 }), 400, 'campo_desconhecido'],

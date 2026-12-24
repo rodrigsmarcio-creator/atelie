@@ -1,4 +1,4 @@
-import { recordReview, type ReviewRefusal } from '@atelie/db';
+import { isStorableText, recordReview, type ReviewRefusal } from '@atelie/db';
 import { z } from 'zod';
 import { PedidoRecusado, rota } from '../../../lib/api-erro';
 import { conferir, idSchema, lerCorpoJson } from '../../../lib/api-pedido';
@@ -11,13 +11,8 @@ export const dynamic = 'force-dynamic';
 const ulidEstrito = z.string().regex(/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
 const UM_DIA_MS = 24 * 60 * 60 * 1000;
 
-// O banco corta o texto no caractere nulo e troca o surrogate solto (metade de um emoji): o
-// reenvio do mesmo texto pareceria outro. Sem os dois, o que entra é o que fica gravado.
-const texto = (maximo: number) =>
-  z
-    .string()
-    .max(maximo)
-    .refine((valor) => !valor.includes('\0') && !/\p{Surrogate}/u.test(valor));
+// Sem o que o banco corta ou troca: senão o reenvio do mesmo texto pareceria outro.
+const texto = (maximo: number) => z.string().max(maximo).refine(isStorableText);
 
 // Tetos de texto: hipótese, com folga para uma explicação longa (D-102).
 const entrada = z

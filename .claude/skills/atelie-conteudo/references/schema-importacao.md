@@ -221,6 +221,8 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
     provas são refeitos do histórico e mudariam. Crie outro item, com ID novo
     (D-098). Corrigir enunciado, alternativas, resposta e explicação continua
     valendo.
+27. Texto com caractere nulo ou metade de um emoji, em qualquer campo: o banco
+    não o guarda igual (D-103).
 
 Avisos (não recusam): Ofício sem `description`; `lane` repetido no mesmo
 `depth` e matéria (vai sobrepor na Árvore); item com `prompt` igual a outro;

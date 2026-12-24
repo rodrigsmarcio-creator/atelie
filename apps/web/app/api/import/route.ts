@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { parseImportFile, runImport, saveMarkdown, type CheckIssue, type Db } from '@atelie/db';
+import {
+  isStorableText,
+  parseImportFile,
+  runImport,
+  saveMarkdown,
+  type CheckIssue,
+  type Db,
+} from '@atelie/db';
 import { PedidoRecusado, rota } from '../../../lib/api-erro';
 import { decodificar, exigirMesmaOrigem, lerCorpo, lerJson } from '../../../lib/api-pedido';
 import { abrirBanco } from '../../../lib/banco';
@@ -89,6 +96,13 @@ async function importarJson(db: Db, nome: string, bytes: Uint8Array, texto: stri
 }
 
 async function guardarMarkdown(db: Db, nome: string, texto: string) {
+  if (!isStorableText(texto)) {
+    throw new PedidoRecusado(
+      400,
+      'texto_invalido',
+      'O arquivo tem um caractere que o banco não guarda. Salve em UTF-8 e envie de novo.',
+    );
+  }
   const resultado = await saveMarkdown(db, nome, texto.replace(/\r\n?/g, '\n'));
   switch (resultado.status) {
     case 'nome_invalido':
