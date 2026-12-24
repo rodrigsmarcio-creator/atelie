@@ -102,7 +102,8 @@ Márcio** (são de tela).
 |---|---|---|
 | ATL-33 | Revisão espaçada: o Gregor diz quando rever cada item (dia de São Paulo) e quando um Ofício "precisa revisar". Comando `pnpm memory:rebuild` refaz a memória | Pronto para revisar |
 | ATL-34 | Sessão do dia: o Gregor monta o que estudar hoje, em 4 blocos, nos modos Completa e Curta, com o motivo de cada escolha | Pronto para revisar |
-| ATL-139 | Fase Aprender: um Ofício nunca tentado, com texto de estudo, começa com até 10 minutos de leitura | Pronto para revisar, com um teste em aberto |
+| ATL-139 | Fase Aprender: um Ofício nunca tentado, com texto de estudo, começa com até 10 minutos de leitura | Pronto para revisar |
+| ATL-35 | Ofensiva (dias seguidos), XP e nível | Pronto para revisar |
 
 ## Commits
 
@@ -116,6 +117,8 @@ Márcio** (são de tela).
 | `175c8e9` | ATL-98: testes dos casos de borda |
 | `1c5071e` | ATL-146: fase Aprender |
 | `926a316` | ATL-147: testes dos casos de borda |
+| `ec381cf` | ATL-99: ofensiva |
+| `989ca22` | ATL-100: XP e nível |
 
 ## Decisões para o Márcio conferir
 
@@ -130,6 +133,8 @@ Márcio** (são de tela).
 - **D-094:** a leitura dura 10 minutos (no máximo metade do tempo do Ofício);
   quem só leu e não respondeu nada vê a leitura de novo. Os números são um chute
   inicial.
+- **D-095 e D-096:** resposta com data no futuro (erro de relógio) não conta
+  na ofensiva nem no XP; a tela mostra quanto falta para o próximo nível.
 
 ## A lembrar
 
@@ -142,7 +147,12 @@ Márcio** (são de tela).
   na sessão.
 - Pequeno: no reforço, revisões atrasadas de um Ofício podem passar na frente do
   erro de outro. É como o plano pediu; dá para inverter se você preferir.
-- ATL-139: o teste de que a leitura não dá XP nem ofensiva só dá para fazer no
+- O teste que faltava no ATL-139 (ler não dá XP nem ofensiva) foi feito no
   ATL-35.
 - Pequeno: o texto de estudo dos dados de exemplo não existe, então a fase não
   aparece neles.
+- Reimportar uma matéria trocando o tipo de um item muda o XP antigo (anotado no
+  ATL-84).
+- Antes de gravar a resposta por escrito (ATL-82), decidir se ela conta como
+  certa ou errada enquanto a Jane não dá a nota: muda o XP (40 ou 50) e a
+  confiança.
