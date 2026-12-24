@@ -81,9 +81,21 @@ async function importarJson(db: Db, nome: string, bytes: Uint8Array, texto: stri
       },
     );
   }
-  const { importId, subject, program, skills, items, materials, warnings } = resultado.summary;
+  const { summary } = resultado;
+  if (summary.type === 'notas_explicacao') {
+    const { type, importId, grades, proofs, warnings } = summary;
+    return {
+      type,
+      importId,
+      grades,
+      proofs,
+      warnings: resumir(warnings),
+      warningsTotal: warnings.length,
+    };
+  }
+  const { type, importId, subject, program, skills, items, materials, warnings } = summary;
   return {
-    type: 'conteudo',
+    type,
     importId,
     subject,
     program,

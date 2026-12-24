@@ -132,6 +132,11 @@ import:validate` (Zod) → `pnpm import:run` (transação, idempotente por ULID)
 Nenhum INSERT de conteúdo fora disso. O schema está em
 `docs/09-schema-importacao.md`.
 
+As notas da Jane para a Explicação entram pela mesma porta (D-104): `pnpm
+grades:export` grava as tentativas pendentes em `imports/`, a Jane devolve o
+arquivo de notas, e a importação grava as notas e a prova Explicação num lote com
+guarda. Não toca em `review_logs` nem em `memory_states`.
+
 ### Registro de prova: a única porta de entrada de evidência
 
 `POST /api/review` grava em `review_logs` (append-only) e atualiza
@@ -178,7 +183,7 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
 | `POST /api/review` | grava uma resposta: `id`, `item_id`, `mode`, `answer_ms` e, conforme o item, `choices`, `correct`, `grade`, `response`, `followup_answer`, `reasoning`, `round_id`, `viewed_solution`, `timed`, `session_id`. Devolve `correct`, `awaitingGrade`, `proofsEarned`, `unlocked`, `dominated`, `xpGained`, `nextDueAt` e `streak` |
 | `GET /api/round?skill=` | a rodada de problemas do Ofício, começada ou nova: `roundId`, `itemIds` que faltam, `answered` e o motivo |
-| `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação; `.md` guarda o texto no banco. Problemas e avisos: os 100 primeiros, com `issuesTotal` e `warningsTotal` |
+| `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação, de conteúdo ou de notas da Jane (campo `type`; a resposta traz as notas novas e puladas e as provas conquistadas); `.md` guarda o texto no banco. Problemas e avisos: os 100 primeiros, com `issuesTotal` e `warningsTotal` |
 
 ### Google Agenda
 

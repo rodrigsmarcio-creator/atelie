@@ -14,6 +14,7 @@ import {
 } from '../schema';
 import type { CheckIssue } from './check';
 import { abortIf } from '../guard';
+import { runGradesImport } from './grades';
 import { newId } from './ids';
 import { citedMaterials, materialKind, materialTitle } from './material';
 import type { ContentFile, ParsedImportFile } from './schema';
@@ -33,7 +34,8 @@ export type RunContext = {
   newId?: () => string;
 };
 
-export type RunSummary = {
+export type ContentSummary = {
+  type: 'conteudo';
   importId: string;
   subject: { name: string; created: boolean };
   // Só quando o arquivo traz `program`.
@@ -44,6 +46,18 @@ export type RunSummary = {
   materials: { created: number };
   warnings: CheckIssue[];
 };
+
+export type GradesSummary = {
+  type: 'notas_explicacao';
+  importId: string;
+  // Pulada é a nota que já tinha sido importada igual.
+  grades: { inserted: number; skipped: number };
+  // Os Ofícios que ganharam a prova Explicação com este arquivo.
+  proofs: { id: string; name: string }[];
+  warnings: CheckIssue[];
+};
+
+export type RunSummary = ContentSummary | GradesSummary;
 
 export type RunResult =
   | { ok: true; summary: RunSummary }
@@ -332,13 +346,7 @@ export async function runImport(
   file: ParsedImportFile,
   context: RunContext,
 ): Promise<RunResult> {
-  if (file.type === 'notas_explicacao') {
-    return {
-      ok: false,
-      errors: [{ path: '', message: 'importação de notas ainda não implementada' }],
-      warnings: [],
-    };
-  }
+  if (file.type === 'notas_explicacao') return runGradesImport(db, file.data, context);
 
   const content = file.data;
   const state = await loadImportState(db, content);
@@ -420,6 +428,7 @@ export async function runImport(
   return {
     ok: true,
     summary: {
+      type: 'conteudo',
       importId,
       subject: { name: content.subject.name, created: state.subjectById === undefined },
       ...(content.program === undefined

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Db } from '@atelie/db';
-import { openMigratedDrizzle } from '@atelie/db/testing';
+import { baseRows, insertRow, openMigratedDrizzle } from '@atelie/db/testing';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { codigo } from '../../../lib/banco-de-teste';
 
@@ -115,7 +115,7 @@ test('mensagem que cita um campo gigante é cortada', async () => {
   expect((await resposta.text()).length).toBeLessThan(5_000);
 });
 
-test('arquivo de notas da Jane: recusa clara, porque a importação dele não existe', async () => {
+test('arquivo de notas da Jane: recusa sem a tentativa; com ela, grava a nota e a prova', async () => {
   const notas = {
     version: 1,
     type: 'notas_explicacao',
@@ -133,9 +133,45 @@ test('arquivo de notas da Jane: recusa clara, porque a importação dele não ex
       },
     ],
   };
-  const resposta = await POST(pedido('notas.json', JSON.stringify(notas)));
-  expect(resposta.status).toBe(422);
-  expect(JSON.stringify(await resposta.json())).toContain('ainda não implementada');
+  const enviar = () => POST(pedido('notas.json', JSON.stringify(notas)));
+  const recusado = await enviar();
+  expect(recusado.status).toBe(422);
+  expect(await recusado.json()).toMatchObject({
+    error: { code: 'arquivo_recusado', issues: [{ path: 'grades[0].review_log_id' }] },
+  });
+  expect(await contar('imports')).toBe(0);
+
+  await insertRow(db.$client, 'programs', baseRows.programs);
+  await insertRow(db.$client, 'subjects', baseRows.subjects);
+  await insertRow(db.$client, 'skills', baseRows.skills);
+  await insertRow(db.$client, 'items', {
+    ...baseRows.items,
+    kind: 'aberta',
+    options_json: null,
+    dimension: 'explicacao',
+    followup: 'E se mudar?',
+    rubric_json: '{}',
+  });
+  await insertRow(db.$client, 'review_logs', {
+    ...baseRows.review_logs,
+    id: 'L'.repeat(26),
+    correct: 0,
+  });
+  const aceito = await enviar();
+  expect(aceito.status).toBe(200);
+  expect(await aceito.json()).toEqual({
+    type: 'notas_explicacao',
+    importId: expect.stringMatching(/^[0-9A-Z]{26}$/),
+    grades: { inserted: 1, skipped: 0 },
+    proofs: [{ id: 'skill-1', name: 'Ofício de teste' }],
+    warnings: [],
+    warningsTotal: 0,
+  });
+  expect(await (await enviar()).json()).toMatchObject({
+    grades: { inserted: 0, skipped: 1 },
+    proofs: [],
+  });
+  expect(await contar('explanation_grades')).toBe(1);
 });
 
 test('.md guarda o texto no banco, com o fim de linha normalizado', async () => {

@@ -158,7 +158,7 @@ Márcio** (são de tela).
 ## A lembrar
 
 - Importar as notas da Jane ainda não existe e não achei ticket para isso: falta
-  criar.
+  criar. (Feito depois, no ATL-180, D-104.)
 - Pequeno: um Ofício sem nenhum item (só se todos forem arquivados) ainda entra
   na sessão.
 - Pequeno: no reforço, revisões atrasadas de um Ofício podem passar na frente do
@@ -191,7 +191,7 @@ Márcio** (são de tela).
   sem merge, sem mexer na `main`.
 - Próximo passo: revisar as decisões D-090 a D-102 (a D-097 é a que muda o seu
   uso) e criar o ticket de **importar as notas da Jane**, que ainda não existe:
-  sem ele, a prova de Explicação não sai pelo app.
+  sem ele, a prova de Explicação não sai pelo app. (Feito depois, no ATL-180, D-104.)
 
 # Rodada 3 (2026-12-24)
 

@@ -16,7 +16,8 @@
     "db:export-fixture": "tsx packages/db/src/export-fixture.ts",
     "memory:rebuild": "tsx --env-file-if-exists=.env packages/db/src/rebuild-memory.ts",
     "import:validate": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts validate",
-    "import:run": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts run"
+    "import:run": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts run",
+    "grades:export": "tsx --env-file-if-exists=.env packages/db/src/export-grades.ts"
   },
   "devDependencies": {
     "@eslint/js": "~9.39.5",

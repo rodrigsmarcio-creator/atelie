@@ -115,14 +115,14 @@ export type RebuildCliIo = {
   openDb?: () => Promise<{ db: Db; close: () => void }>;
 };
 
-async function openFromEnv(env: RebuildCliIo['env']) {
+export async function openFromEnv(env: RebuildCliIo['env']) {
   const config = readDatabaseEnv(env);
   const db = await createDb(config.url, 'authToken' in config ? config.authToken : undefined);
   return { db, close: () => db.$client.close() };
 }
 
 // O Drizzle guarda o erro do banco em `cause`.
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   const messages: string[] = [];
   for (let e = error; e instanceof Error; e = e.cause) messages.push(e.message);
   if (messages.some((message) => message.includes('no such table'))) {

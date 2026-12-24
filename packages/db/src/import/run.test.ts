@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
 import { SKILL_A, SKILL_B, completeFile, fullItems, id, rawSkill, type Raw } from './builders';
-import { exampleNotas } from './fixtures';
 import { parseImportFile, type ParsedImportFile } from './schema';
 import { runImport, type RunResult } from './run';
 
@@ -38,6 +37,7 @@ async function runFile(raw: Raw, now = NOW_1, fileHash = 'hash-do-arquivo'): Pro
 async function expectOk(raw: Raw, now = NOW_1) {
   const result = await runFile(raw, now);
   if (!result.ok) throw new Error(`importação recusada: ${JSON.stringify(result.errors)}`);
+  if (result.summary.type !== 'conteudo') throw new Error('não é o resumo de conteúdo');
   return result.summary;
 }
 
@@ -480,16 +480,6 @@ describe('arquivo recusado', () => {
     expect(result.ok).toBe(false);
     expect(await count('subjects')).toBe(1);
     expect(await count('imports')).toBe(1);
-  });
-
-  test('o arquivo de notas ainda não se importa', async () => {
-    const result = await runImport(db, parse(exampleNotas), { fileName: 'n.json', fileHash: 'h' });
-    expect(result).toEqual({
-      ok: false,
-      errors: [{ path: '', message: 'importação de notas ainda não implementada' }],
-      warnings: [],
-    });
-    expect(await count('imports')).toBe(0);
   });
 });
 

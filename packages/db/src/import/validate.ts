@@ -1,12 +1,7 @@
 import { findCycles } from '@atelie/core';
 import type { Db } from '../client';
-import {
-  checkContentFile,
-  checkGradesFile,
-  type CheckIssue,
-  type CheckResult,
-  type ExistingContext,
-} from './check';
+import { checkContentFile, type CheckIssue, type CheckResult, type ExistingContext } from './check';
+import { loadGradesState, validateGrades } from './grades';
 import { citedMaterials } from './material';
 import type { ContentFile, ParsedImportFile } from './schema';
 import { loadImportState, type ImportState, type StateExam } from './state';
@@ -251,22 +246,10 @@ export function validateContent(file: ContentFile, state: ImportState): CheckRes
   return { errors: [...base.errors, ...checkAgainstDatabase(file, state)], warnings };
 }
 
-// Lê o banco e confere o arquivo, sem gravar nada. Arquivo de notas: confere só o
-// arquivo, porque a importação das notas ainda não existe (sem ticket).
+// Lê o banco e confere o arquivo, de conteúdo ou de notas, sem gravar nada.
 export async function validateImportFile(db: Db, file: ParsedImportFile): Promise<CheckResult> {
   if (file.type === 'notas_explicacao') {
-    const result = checkGradesFile(file.data);
-    return {
-      errors: result.errors,
-      warnings: [
-        ...result.warnings,
-        {
-          path: '',
-          message:
-            'a conferência das notas contra o banco (tentativa existente, nota já importada) ainda não existe: importação de notas ainda não implementada',
-        },
-      ],
-    };
+    return validateGrades(file.data, await loadGradesState(db, file.data));
   }
   return validateContent(file.data, await loadImportState(db, file.data));
 }

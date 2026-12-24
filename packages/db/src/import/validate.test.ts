@@ -347,12 +347,17 @@ describe('tags (D4)', () => {
 });
 
 describe('arquivo de notas (D5)', () => {
-  test('confere o arquivo e avisa que o banco ainda não é conferido', async () => {
+  test('confere o arquivo contra o banco', async () => {
     const result = await validateImportFile(db, parse(exampleNotas));
-    expect(result.errors).toEqual([]);
-    expect(result.warnings).toEqual([
-      { path: '', message: expect.stringContaining('ainda não implementada') },
-    ]);
+    expect(result).toEqual({
+      errors: [
+        {
+          path: 'grades[0].review_log_id',
+          message: expect.stringContaining('não existe no banco'),
+        },
+      ],
+      warnings: [],
+    });
   });
 
   test('o que o arquivo de notas repete continua recusado', async () => {

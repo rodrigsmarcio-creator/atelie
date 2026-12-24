@@ -110,6 +110,14 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     const { summary } = result;
     for (const issue of summary.warnings) io.out(formatIssue('AVISO', issue));
+    if (summary.type === 'notas_explicacao') {
+      const { inserted, skipped } = summary.grades;
+      io.out(`Notas: ${inserted} novas, ${skipped} já importadas.`);
+      for (const { name } of summary.proofs) io.out(`Prova Explicação conquistada: "${name}".`);
+      if (summary.proofs.length === 0) io.out('Nenhuma prova nova.');
+      io.out(`Importação ${summary.importId} registrada.`);
+      return 0;
+    }
     io.out(
       `Matéria "${summary.subject.name}": ${summary.subject.created ? 'nova' : 'já existia'}.`,
     );
