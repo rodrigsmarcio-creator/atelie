@@ -18,6 +18,7 @@ import type {
   ISODate,
   ItemCategory,
   ItemEvidence,
+  Proof,
   ProofKind,
   ReviewHistory,
   ReviewHistoryEntry,
@@ -129,7 +130,7 @@ const CRITERIA: Record<ProofKind, Criterion> = {
  * deixa `rubric: null` na nota posterior a `now`.
  */
 export function evaluateProofs(
-  skill: SkillState,
+  skill: Pick<SkillState, 'notApplicable'> & { proofs: readonly Pick<Proof, 'kind'>[] },
   history: ReviewHistory,
   now: ISODate,
   timezone: string,

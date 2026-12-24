@@ -233,8 +233,8 @@ de notas no `docs/09-schema-importacao.md` (ATL-166).
 | PK (skill_id, kind) | uma prova de cada dimensão por Ofício |
 
 Derivável de `review_logs` + `explanation_grades` + `core/evaluateProofs`, mas
-materializada porque a Árvore lê isso a cada render. `memory:rebuild` também
-reconstrói esta tabela. A prova Explicação nasce na importação das notas, não
+materializada porque a Árvore lê isso a cada render. O `memory:rebuild` só
+acrescenta o que falta nesta tabela, e só com `--apply` (abaixo). A prova Explicação nasce na importação das notas, não
 na tentativa: a importação chama `evaluateProofs` na mesma transação. Nesse
 caso o `earned_at` é o momento da importação.
 
@@ -257,9 +257,25 @@ caso o `earned_at` é o momento da importação.
 
 As colunas são o `Card` do `ts-fsrs` 5.4 (D-062), menos o `elapsed_days`,
 que é derivado e sai na versão 6. Índice: `memory_states(due_at)`. **Nunca**
-guardar recuperabilidade. Reconstruível por `pnpm memory:rebuild`. Adicionou
+guardar recuperabilidade. Reconstruível por `pnpm memory:rebuild` (abaixo). Adicionou
 coluna → atualize o rebuild no mesmo commit. Não há intervalo fixo nosso
 (D-023): o `learning_steps` é estado do próprio FSRS.
+
+**`pnpm memory:rebuild`** (D-091) lê o histórico inteiro e refaz esta tabela. Usa a
+conta de `packages/db/src/derive-memory.ts`, a mesma do seed.
+
+- **Memória:** apagada e refeita. `created_at` e `updated_at` são a primeira e a
+  última revisão válida do item. Solução vista e cartão sem nota não entram.
+- **Provas:** por padrão, só lista as que o histórico dá e a tabela não tem;
+  `pnpm memory:rebuild --apply` as grava. Nunca tira nem altera prova gravada. Com a
+  tabela vazia, `--apply` refaz todas, menos a de dimensão marcada depois como "não se
+  aplica" (D-083).
+- **Sem relógio:** as datas saem do histórico, e rodar de novo dá o mesmo resultado. O
+  dia é o do `fuso_horario` de `settings`.
+- **Tudo ou nada:** se uma tentativa ou nota entrar durante a conta, nada é gravado e
+  o comando pede para rodar de novo.
+- Aceita banco local ou remoto, e nunca escreve em `review_logs` nem em
+  `explanation_grades`.
 
 ### `materials` — Acervo (Biblioteca)
 
@@ -403,7 +419,8 @@ Cenário de desenvolvimento, nunca dado real:
 - `review_logs` simulando 3 semanas (`packages/db/src/seed-history.ts`): um
   Ofício Dominado (as 5 dimensões, com uma rodada de problemas e duas notas da
   Jane), dois Liberados, um com erro recente (reforço), um "precisa revisar" com
-  itens e cartões vencidos, e uma ofensiva de 7 dias, com recorde de 14.
+  itens e cartões vencidos, e uma ofensiva de 7 dias, com recorde de 14. A memória e
+  as provas saem dele pela conta do `memory:rebuild` (D-091).
 
 **Data de referência.** As tentativas são contadas em dias antes dela, ao
 meio-dia de São Paulo; só a última é relativa, 10 minutos antes. O comando usa a

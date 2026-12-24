@@ -16,7 +16,7 @@ const ALL_DIMENSIONS = Object.keys(DIMENSION_NAMES) as ProofKind[];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** As dimensões que contam para o Ofício: as 5, menos as marcadas "não se aplica" (D-043). */
-export function applicableDimensions(skill: SkillState): ProofKind[] {
+export function applicableDimensions(skill: Pick<SkillState, 'notApplicable'>): ProofKind[] {
   const excluded: readonly ProofKind[] = skill.notApplicable;
   return ALL_DIMENSIONS.filter((kind) => !excluded.includes(kind));
 }

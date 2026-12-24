@@ -85,6 +85,7 @@ atelie/
 │       │   ├── queries/       # consultas nomeadas, parametrizadas
 │       │   ├── import/        # validação Zod + importação idempotente
 │       │   ├── seed.ts        # cenário de desenvolvimento (seed-history.ts, seed-cli.ts)
+│       │   ├── derive-memory.ts   # memória e provas a partir do histórico (rebuild e seed)
 │       │   └── rebuild-memory.ts
 │       └── test/
 └── apps/

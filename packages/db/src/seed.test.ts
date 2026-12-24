@@ -2,14 +2,15 @@ import { getTableName, is } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
-  evaluateProofs,
   isUnlocked,
+  needsReview,
   skillStatus,
-  type ReviewHistoryEntry,
-  type RubricScores,
+  type MemoryItem,
   type SkillState,
 } from '@atelie/core';
 import { createDb } from './client';
+import { rebuildMemory } from './rebuild-memory';
+import { setSetting } from './queries/settings';
 import { getStateSnapshot } from './queries/snapshot';
 import * as schema from './schema';
 import { seedDatabase } from './seed';
@@ -38,6 +39,17 @@ async function counts(): Promise<Record<string, number>> {
   return result;
 }
 
+// Todas as linhas de todas as tabelas.
+async function dump(): Promise<Record<string, unknown[]>> {
+  const result: Record<string, unknown[]> = {};
+  for (const table of Object.values(schema)) {
+    if (!is(table, SQLiteTable)) continue;
+    const rows = await db.select().from(table);
+    result[getTableName(table)] = rows.map((row) => JSON.stringify(row)).sort();
+  }
+  return result;
+}
+
 const spDay = (iso: string) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date(iso));
 
@@ -55,32 +67,22 @@ async function loadHistory() {
 
 type History = Awaited<ReturnType<typeof loadHistory>>;
 
-// O CHECK do banco garante notas de 0 a 2; o tipo da coluna é só número.
-function toRubric(grades: typeof schema.explanationGrades.$inferSelect): RubricScores {
-  const { correcao, justificativa, coerencia, aplicacao, limitacoes } = grades;
-  return { correcao, justificativa, coerencia, aplicacao, limitacoes } as RubricScores;
-}
-
-// Uma tentativa no formato do Gregor.
-function toEntry(log: History[number]): ReviewHistoryEntry {
-  const { item, grades } = log;
-  return {
-    reviewLogId: log.id,
-    itemId: log.itemId,
-    at: log.reviewedAt,
-    correct: log.correct,
-    viewedSolution: log.viewedSolution,
-    answerMs: log.answerMs,
-    reasoningChars: (log.reasoning ?? '').trim().length,
-    roundId: log.roundId,
-    kind: item.kind,
-    dimension: item.dimension,
-    evidence: item.evidence,
-    category: item.category,
-    expectedSeconds: item.expectedSeconds,
-    rubric: grades === undefined ? null : toRubric(grades),
-  };
-}
+// Escrita à mão, a partir dos critérios da seção 9 do docs/03-gregor.md: é a
+// conferência independente das regras. Dias antes da referência e item da tentativa
+// que completa cada prova.
+const EXPECTED_PROOFS = [
+  ['SEEDCAL01', 'autonomia', 21, 'I01'],
+  ['SEEDCAL01', 'conceitual', 20, 'I04'],
+  ['SEEDCAL01', 'explicacao', 20, 'I22'],
+  ['SEEDCAL01', 'fluencia', 20, 'I14'],
+  ['SEEDCAL01', 'problemas', 20, 'I21'],
+  ['SEEDCAL02', 'autonomia', 19, 'I01'],
+  ['SEEDCAL02', 'conceitual', 18, 'I04'],
+  ['SEEDCAL03', 'autonomia', 19, 'I01'],
+  ['SEEDCAL03', 'conceitual', 18, 'I04'],
+  ['SEEDCAL04', 'autonomia', 16, 'I01'],
+  ['SEEDRED01', 'autonomia', 17, 'I01'],
+];
 
 describe.each([
   ['à tarde', REFERENCE, 7],
@@ -91,10 +93,11 @@ describe.each([
 ])('cenário com referência %s', (_name, reference, streak) => {
   let history: History;
   let skills: SkillState[];
+  let memory: MemoryItem[];
   beforeEach(async () => {
     expect(await seedDatabase(db, reference)).toMatchObject({ status: 'criado', items: 95 });
     history = await loadHistory();
-    ({ skills } = await getStateSnapshot(db, reference, TIMEZONE));
+    ({ skills, memory } = await getStateSnapshot(db, reference, TIMEZONE));
   });
 
   test('a situação de cada Ofício', () => {
@@ -115,23 +118,32 @@ describe.each([
     expect(proofsOf('SEEDRED01')).toEqual(['autonomia']);
   });
 
-  // A tabela `proofs` do seed foi escrita à mão: é a conferência independente das regras.
-  test('as regras do Gregor chegam às mesmas provas da tabela, na mesma tentativa', async () => {
-    const recorded = await db.select().from(schema.proofs);
-    for (const skill of skills) {
-      const own = history.filter((log) => log.skillId === skill.id);
-      const computed = evaluateProofs(
-        { ...skill, proofs: [] },
-        own.map(toEntry),
-        reference,
-        TIMEZONE,
+  test('as provas calculadas são as esperadas, na tentativa que completou o critério', async () => {
+    const rows = await db.select().from(schema.proofs);
+    const found = rows.map((proof) => {
+      const log = history.find((other) => other.id === proof.reviewLogId);
+      if (log === undefined) throw new Error(`prova sem tentativa: ${proof.reviewLogId}`);
+      // Na Explicação, a data é a da importação das notas.
+      expect(proof.earnedAt).toBe(
+        proof.kind === 'explicacao' ? log.grades?.gradedAt : log.reviewedAt,
       );
-      const expected = recorded
-        .filter((proof) => proof.skillId === skill.id)
-        .map(({ kind, reviewLogId }) => ({ kind, reviewLogId }));
-      const byKind = (a: { kind: string }, b: { kind: string }) => a.kind.localeCompare(b.kind);
-      expect(computed.sort(byKind), skill.name).toEqual(expected.sort(byKind));
-    }
+      const daysAgo =
+        (Date.parse(spDay(reference)) - Date.parse(spDay(log.reviewedAt))) / 86_400_000;
+      return [proof.skillId.slice(0, 9), proof.kind, daysAgo, log.itemId.slice(-3)];
+    });
+    expect(found.sort()).toEqual(EXPECTED_PROOFS);
+  });
+
+  test('"Precisa revisar" só no Redes 1', () => {
+    const marked = skills.filter((skill) => needsReview(skill, memory, reference));
+    expect(marked.map((skill) => skill.id)).toEqual([skillId('SEEDRED01')]);
+  });
+
+  test('memory:rebuild logo depois do seed não muda nenhuma linha', async () => {
+    const before = await dump();
+    const result = await rebuildMemory(db, { saveProofs: true });
+    expect(result).toMatchObject({ status: 'refeita', missingProofs: [] });
+    expect(await dump()).toEqual(before);
   });
 
   test('o primeiro acerto de cada Ofício é o que tem o raciocínio escrito', () => {
@@ -164,14 +176,15 @@ describe.each([
     expect(new Set(redes.map((log) => log.item.kind === 'cartao'))).toEqual(new Set([true, false]));
   });
 
-  test('memória: vencimento é a última revisão mais o intervalo', async () => {
+  test('memória: revisões, última data e vencimento seguem o histórico', async () => {
     for (const state of await db.select().from(schema.memoryStates)) {
       const own = history.filter((log) => log.itemId === state.itemId);
-      expect(state.lastReviewAt).toBe(own.at(-1)?.reviewedAt);
       expect(state.reps).toBe(own.length);
-      expect(state.stability).toBe(state.scheduledDays);
-      const elapsed = Date.parse(state.dueAt ?? '') - Date.parse(state.lastReviewAt ?? '');
-      expect(elapsed).toBe(state.scheduledDays * 86_400_000);
+      expect(state.createdAt).toBe(own[0]?.reviewedAt);
+      expect(state.lastReviewAt).toBe(own.at(-1)?.reviewedAt);
+      expect(state.updatedAt).toBe(state.lastReviewAt);
+      expect((state.dueAt ?? '') > (state.lastReviewAt ?? '')).toBe(true);
+      expect(state.algoVersion).toBe('fsrs-5.4.2');
     }
   });
 
@@ -285,6 +298,14 @@ describe('o que já existe no banco', () => {
   test('matéria de outra origem: recusa', async () => {
     await insertRow(db.$client, 'subjects', { ...baseRows.subjects, program_id: null });
     expect(await seedDatabase(db, REFERENCE)).toMatchObject({ table: 'subjects' });
+  });
+
+  test('o fuso salvo é o mesmo que o memory:rebuild usa', async () => {
+    await setSetting(db, 'fuso_horario', 'Asia/Tokyo');
+    await seedDatabase(db, REFERENCE);
+    const before = await dump();
+    await rebuildMemory(db, { saveProofs: true });
+    expect(await dump()).toEqual(before);
   });
 
   test('configuração salva não impede', async () => {

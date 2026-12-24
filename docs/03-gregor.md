@@ -544,8 +544,9 @@ O `core` expõe `evaluateProofs(skill, history, now, timezone) -> EarnedProof[]`
 (`{ kind, reviewLogId }`), que olha o **histórico** do Ofício (`review_logs` do
 Ofício, mais as avaliações da Jane em `explanation_grades`) e devolve as provas que passaram a estar conquistadas
 (D-043). A prova deixou de ser decidida por uma tentativa: quase todas pedem
-várias, em dias diferentes. O resultado continua derivado do log, então
-`pnpm memory:rebuild` e o recálculo das provas dão o mesmo resultado.
+várias, em dias diferentes. O resultado continua derivado do log, então o
+`pnpm memory:rebuild` chega às mesmas provas. Ele só acrescenta as que faltam, e só
+com `--apply` (D-091, `docs/04-dados.md`).
 
 O `reviewLogId` diz qual tentativa conquistou a prova e vai para
 `proofs.review_log_id`. Se mais de uma serve, vale a primeira que completou o

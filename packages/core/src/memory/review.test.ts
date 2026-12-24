@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import fixture from '../../test/fixtures/seed.json';
 import { makeSkill } from '../testing/builders';
 import { expectDeterministic } from '../testing/expect-deterministic';
-import type { ISODate, MemoryCard, MemoryItem } from '../types';
+import type { ISODate, MemoryCard, MemoryItem, SkillState } from '../types';
 import { retrievability, schedule } from './fsrs-adapter';
 import { gradeOf, needsReview } from './review';
 
@@ -75,6 +76,13 @@ describe('needsReview', () => {
 
   test('Ofício sem prova: não, mesmo com item vencido', () => {
     expect(needsReview(makeSkill(), [item('a', card)], at(90))).toBe(false);
+  });
+
+  test('nos 8 Ofícios do seed, só o Redes 1', () => {
+    const skills = fixture.skills as SkillState[];
+    const memory = fixture.memory as MemoryItem[];
+    const marked = skills.filter((s) => needsReview(s, memory, fixture.now));
+    expect(marked.map((s) => s.id.slice(4, 9))).toEqual(['RED01']);
   });
 
   test('determinístico, e não mexe nas provas', () => {

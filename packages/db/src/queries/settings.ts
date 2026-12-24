@@ -15,6 +15,23 @@ export async function getSetting(db: Db, key: string): Promise<unknown> {
   return rows[0]?.valueJson;
 }
 
+export const TIMEZONE_KEY = 'fuso_horario';
+export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
+
+// O fuso do "dia" do usuário, a partir do valor gravado (`undefined` = o padrão).
+// Fuso inválido falha: trocar pelo padrão em silêncio mudaria as provas.
+export function parseTimezone(value: unknown): string {
+  if (value === undefined) return DEFAULT_TIMEZONE;
+  try {
+    if (typeof value === 'string') {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: value }).resolvedOptions().timeZone;
+    }
+  } catch {
+    // Cai na mensagem abaixo.
+  }
+  throw new Error(`Configuração "${TIMEZONE_KEY}" inválida: ${JSON.stringify(value)}`);
+}
+
 // Grava ou troca o valor da chave. `updated_at` é renovado na troca.
 export async function setSetting(db: Db, key: string, value: unknown): Promise<void> {
   const updatedAt = new Date().toISOString();

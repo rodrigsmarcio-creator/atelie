@@ -1,22 +1,19 @@
 import type { ParsedImportFile } from './import';
-import type { explanationGrades, imports, memoryStates, proofs, reviewLogs } from './schema';
+import type { explanationGrades, imports, reviewLogs } from './schema';
 
 // O histórico fictício do seed (planos/ATL-25-seed-fixture.md, seções 3 e 5):
-// funções puras, que recebem a data de referência e devolvem as linhas. Os
-// valores são escritos à mão, sem FSRS e sem Gregor, que ainda não calculam.
+// funções puras, que recebem a data de referência e devolvem as linhas. A memória
+// e as provas saem dele pela conta do `memory:rebuild` (derive-memory.ts, D-091).
 
 export const SEED_TIMEZONE = 'America/Sao_Paulo';
 
 type ContentFile = Extract<ParsedImportFile, { type: 'conteudo' }>['data'];
 export type SeedItem = ContentFile['items'][number];
 
-type ReviewLogRow = typeof reviewLogs.$inferInsert;
-type ProofRow = typeof proofs.$inferInsert;
+type ReviewLogRow = typeof reviewLogs.$inferSelect;
 
 export type SeedHistory = {
   reviewLogs: ReviewLogRow[];
-  proofs: ProofRow[];
-  memoryStates: (typeof memoryStates.$inferInsert)[];
   gradesImport: typeof imports.$inferInsert;
   explanationGrades: (typeof explanationGrades.$inferInsert)[];
 };
@@ -26,10 +23,6 @@ export const seedId = (start: string, end = '') => start + end.padStart(26 - sta
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const ALGO_VERSION = 'fsrs-5.4.2';
-
-const plusDays = (iso: string, days: number) =>
-  new Date(Date.parse(iso) + days * DAY_MS).toISOString();
 
 // Meio-dia de São Paulo, `daysAgo` dias de calendário antes da referência. O
 // UTC-3 é fixo de propósito: ao meio-dia, uma hora de diferença (horário de
@@ -54,8 +47,6 @@ type Entry = {
   skill: string;
   item: number;
   wrong?: true;
-  // Tentativa que completa o critério da prova (docs/03-gregor.md, seção 9).
-  proof?: ProofRow['kind'];
   reasoning?: string;
   round?: true;
 };
@@ -72,7 +63,6 @@ const autonomy = (day: number, skill: string, item: number, reasoning: string): 
   day,
   skill,
   item,
-  proof: 'autonomia',
   reasoning,
 });
 
@@ -84,17 +74,17 @@ const ENTRIES: Entry[] = [
   autonomy(21, C1, 1, 'Reconheci a taxa de variação no enunciado.'),
   ...on(21, C1, 2, ...range(5, 10)),
   ...on(20, C1, 3),
-  { day: 20, skill: C1, item: 4, proof: 'conceitual' },
+  { day: 20, skill: C1, item: 4 },
   ...on(20, C1, 11, 12, 13),
-  { day: 20, skill: C1, item: 14, proof: 'fluencia' },
+  { day: 20, skill: C1, item: 14 },
   ...on(20, C1, 15, 16),
   // A rodada de 5 problemas: 4 acertos, com a transferência certa.
   { day: 20, skill: C1, item: 17, round: true },
   { day: 20, skill: C1, item: 18, round: true },
   { day: 20, skill: C1, item: 19, round: true, wrong: true },
   { day: 20, skill: C1, item: 20, round: true },
-  { day: 20, skill: C1, item: 21, round: true, proof: 'problemas' },
-  { day: 20, skill: C1, item: 22, proof: 'explicacao' },
+  { day: 20, skill: C1, item: 21, round: true },
+  { day: 20, skill: C1, item: 22 },
   ...on(20, C1, 23, 24, 25),
 
   // Cálculo 2 e 3, abertos pelo Cálculo 1 no dia -20.
@@ -103,9 +93,9 @@ const ENTRIES: Entry[] = [
   autonomy(19, C3, 1, 'Reconheci uma função dentro da outra.'),
   ...on(19, C3, 2, 5),
   ...on(18, C2, 3),
-  { day: 18, skill: C2, item: 4, proof: 'conceitual' },
+  { day: 18, skill: C2, item: 4 },
   ...on(18, C3, 3),
-  { day: 18, skill: C3, item: 4, proof: 'conceitual' },
+  { day: 18, skill: C3, item: 4 },
   ...on(17, C2, 8, 9),
   ...on(17, C3, 8, 9),
 
@@ -143,11 +133,6 @@ const ENTRIES: Entry[] = [
   // Cartão, para a última tentativa não mexer em prova nenhuma.
   ...on(0, C1, 23),
 ];
-
-// Intervalo em dias depois da última revisão. Só o do Redes 1 já passou.
-const INTERVAL_DAYS: Record<string, number> = { [C1]: 21, [C2]: 14, [C3]: 14, [C4]: 14, [R1]: 5 };
-// O item que o Cálculo 4 errou há 4 dias volta antes.
-const RELEARNED = { itemId: seedId(C4, 'I02'), days: 3 };
 
 const ROUND_ID = seedId('SEEDROUND', '1');
 const GRADES_IMPORT_ID = seedId('SEEDIMPORT', 'NOTAS');
@@ -187,41 +172,10 @@ function toLog(entry: Entry, index: number, item: SeedItem, reviewedAt: string, 
   } satisfies ReviewLogRow;
 }
 
-function buildMemory(logs: readonly ReviewLogRow[]): SeedHistory['memoryStates'] {
-  const byItem = new Map<string, ReviewLogRow[]>();
-  for (const log of logs) byItem.set(log.itemId, [...(byItem.get(log.itemId) ?? []), log]);
-  return [...byItem].map(([itemId, itemLogs]) => {
-    const first = itemLogs[0];
-    const last = itemLogs.at(-1);
-    const days =
-      itemId === RELEARNED.itemId ? RELEARNED.days : INTERVAL_DAYS[itemId.slice(0, C1.length)];
-    if (first === undefined || last === undefined || days === undefined) {
-      throw new Error(`seed: item ${itemId} sem intervalo definido`);
-    }
-    return {
-      itemId,
-      dueAt: plusDays(last.reviewedAt, days),
-      stability: days,
-      difficulty: 5,
-      scheduledDays: days,
-      learningSteps: 0,
-      reps: itemLogs.length,
-      // Lapso é esquecer o que já tinha sido aprendido: erro depois do primeiro contato.
-      lapses: itemLogs.slice(1).filter((log) => !log.correct).length,
-      state: 2,
-      lastReviewAt: last.reviewedAt,
-      algoVersion: ALGO_VERSION,
-      createdAt: first.reviewedAt,
-      updatedAt: last.reviewedAt,
-    };
-  });
-}
-
 export function buildSeedHistory(reference: string, items: readonly SeedItem[]): SeedHistory {
   const itemById = new Map(items.map((item) => [item.id, item]));
   const seen = new Set<string>();
   const perDay = new Map<number, number>();
-  const proofRows: ProofRow[] = [];
   // As notas chegam num arquivo só, depois da segunda Explicação (dia -9).
   const gradesAt = localNoon(reference, 9, 120);
 
@@ -239,23 +193,12 @@ export function buildSeedHistory(reference: string, items: readonly SeedItem[]):
 
     const log = toLog(entry, index, item, reviewedAt, seen.has(itemId));
     seen.add(itemId);
-    if (entry.proof !== undefined) {
-      proofRows.push({
-        skillId: item.skill_id,
-        kind: entry.proof,
-        reviewLogId: log.id,
-        // A Explicação só é conquistada quando a nota chega (docs/04-dados.md).
-        earnedAt: entry.proof === 'explicacao' ? gradesAt : reviewedAt,
-      });
-    }
     return log;
   });
 
   const explanations = logs.filter((log) => itemById.get(log.itemId)?.dimension === 'explicacao');
   return {
     reviewLogs: logs,
-    proofs: proofRows,
-    memoryStates: buildMemory(logs),
     gradesImport: {
       id: GRADES_IMPORT_ID,
       kind: 'notas_explicacao',

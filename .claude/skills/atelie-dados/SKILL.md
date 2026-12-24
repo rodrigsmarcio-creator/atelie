@@ -36,9 +36,11 @@ perdeu a possibilidade de o sistema ficar bom.
 ## `memory_states` e `proofs` são cache
 
 São derivadas de `review_logs`. Mantenha o comando `pnpm run memory:rebuild`
-funcionando, que reconstrói as duas tabelas inteiras a partir dos logs usando
-`core` (`evaluateProofs`, que também lê `explanation_grades`, e o adaptador de
-memória). É o que torna seguro trocar
+funcionando: ele refaz `memory_states` inteira e acha as provas que faltam em `proofs`,
+a partir dos logs, usando `core` (`evaluateProofs`, que também lê `explanation_grades`,
+e o adaptador de memória). Prova gravada nunca sai, e a que falta só entra com
+`--apply` (D-091). A conta fica em `packages/db/src/derive-memory.ts`, que o seed
+também usa. É o que torna seguro trocar
 a versão do algoritmo depois. `proofs.kind` são as 5 dimensões: `conceitual`,
 `fluencia`, `problemas`, `autonomia`, `explicacao` (D-022). Ofensiva, XP e nível
 são **derivados** de `review_logs` e `proofs`: não crie tabela para eles sem
