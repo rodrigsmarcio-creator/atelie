@@ -67,7 +67,7 @@ const on = (day: number, skill: string, ...items: number[]): Entry[] =>
   items.map((item) => ({ day, skill, item }));
 
 // O primeiro acerto de cada Ofício é o que dá a Autonomia. Leva o raciocínio
-// escrito porque FAST_ANSWER_MS ainda não tem valor.
+// escrito, que vale mesmo se a resposta for mais rápida que FAST_ANSWER_MS (C-06).
 const autonomy = (day: number, skill: string, item: number, reasoning: string): Entry => ({
   day,
   skill,
