@@ -28,6 +28,7 @@ export interface SkillState {
   proofs: Proof[]; // provas conquistadas (derivado de review_logs)
   errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
   estimatedMinutes: number; // 10–40, vem do conteúdo
+  hasStudy: boolean; // tem texto de estudo, lido na fase Aprender (D-056)
 }
 
 // Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
@@ -150,6 +151,8 @@ export interface SessionItem {
   skillId: ULID;
   itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
   minutes: number;
+  // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
+  learnMinutes: number;
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }

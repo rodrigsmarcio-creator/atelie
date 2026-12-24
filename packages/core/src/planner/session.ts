@@ -18,6 +18,7 @@ import {
   orderReinforcement,
   orderReview,
   plural,
+  triedSkillIds,
   type RankedPractice,
   type RankedSkill,
 } from './order';
@@ -63,7 +64,31 @@ function shareMinutes(entries: readonly RankedSkill[], ceiling: number): Map<ULI
   return shares;
 }
 
-type StudyEntry = RankedSkill & { minutes: number };
+type StudyEntry = RankedSkill & { minutes: number; learnMinutes: number };
+
+/**
+ * A fase Aprender (D-052): leitura antes da prova, só no Ofício sem nenhuma tentativa. Sai
+ * de dentro dos minutos do Ofício, no máximo a metade deles, para sobrar prática.
+ */
+function planLearning(
+  hasStudy: boolean,
+  tried: boolean,
+  minutes: number,
+): { learnMinutes: number; reason: string[] } {
+  if (tried) return { learnMinutes: 0, reason: [] };
+  if (!hasStudy) {
+    return { learnMinutes: 0, reason: ['sem fase Aprender: o Ofício não tem texto de estudo'] };
+  }
+  const learnMinutes = Math.min(params.LEARN_MINUTES, Math.floor(minutes * params.LEARN_MAX_SHARE));
+  return {
+    learnMinutes,
+    reason: [
+      learnMinutes > 0
+        ? `fase Aprender: ${learnMinutes} min de leitura antes da prova`
+        : 'sem fase Aprender: o tempo é curto demais',
+    ],
+  };
+}
 
 function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
   const ordered = orderNewMaterial(newMaterialCandidates(state), state);
@@ -73,6 +98,7 @@ function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
     ? ordered.filter((entry) => entry.breakdown.primeiroDaMateria === 1).slice(0, ceiling)
     : ordered.slice(0, 1);
   const shares = shareMinutes(opening, ceiling);
+  const tried = triedSkillIds(state);
   let left = ceiling - [...shares.values()].reduce((sum, minutes) => sum + minutes, 0);
 
   return ordered.flatMap((entry) => {
@@ -84,7 +110,15 @@ function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
       left -= needed;
     }
     const partial = minutes < needed ? [`estudo parcial: ${minutes} de ${needed} min`] : [];
-    return [{ ...entry, minutes, reason: [...entry.reason, ...partial] }];
+    const learning = planLearning(entry.skill.hasStudy, tried.has(entry.skill.id), minutes);
+    return [
+      {
+        ...entry,
+        minutes,
+        learnMinutes: learning.learnMinutes,
+        reason: [...entry.reason, ...partial, ...learning.reason],
+      },
+    ];
   });
 }
 
@@ -123,6 +157,7 @@ function planPractice(
         skillId: skill.id,
         itemIds: shuffled(chosen, rng),
         minutes: Math.ceil(placed * minutesEach) - before,
+        learnMinutes: 0,
         reason: [...reason, ...cut],
         breakdown,
       },
@@ -190,10 +225,11 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   );
   const study = makeBlock(
     'materia_nova',
-    newMaterial.map(({ skill, minutes, reason, breakdown }) => ({
+    newMaterial.map(({ skill, minutes, learnMinutes, reason, breakdown }) => ({
       skillId: skill.id,
       itemIds: [],
       minutes,
+      learnMinutes,
       reason,
       breakdown,
     })),

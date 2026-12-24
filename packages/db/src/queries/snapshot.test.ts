@@ -53,10 +53,29 @@ test('conteúdo sem histórico: Ofício sem prova nem erro, item sem cartão', a
       proofs: [],
       errors: [],
       estimatedMinutes: 20,
+      hasStudy: false,
     },
   ]);
   expect(memory).toMatchObject([{ itemId: 'item-1', card: null }]);
   expect(attempts).toEqual([]);
+});
+
+test.each([
+  ['explicação', { study_explanation: 'Texto.' }, true],
+  ['orientações', { study_guidance: 'Comece por aqui.' }, true],
+  ['recomendação', { study_recommendations_json: '[{"material_id":"m"}]' }, true],
+  ['dúvida', { study_faq_json: '[{"question":"P?","answer":"R."}]' }, true],
+  [
+    'só espaços e quebras de linha',
+    { study_explanation: ' \n\t\r\n ', study_guidance: '  ' },
+    false,
+  ],
+  ['listas vazias', { study_recommendations_json: '[]', study_faq_json: '[]' }, false],
+])('texto de estudo: %s', async (_name, study: Row, expected) => {
+  await insertRow(db.$client, 'programs', baseRows.programs);
+  await insertRow(db.$client, 'subjects', baseRows.subjects);
+  await insertRow(db.$client, 'skills', { ...baseRows.skills, ...study });
+  expect((await snapshot()).skills.map((skill) => skill.hasStudy)).toEqual([expected]);
 });
 
 test('só exercício válido errado entra em errors', async () => {

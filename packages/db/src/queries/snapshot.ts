@@ -9,7 +9,7 @@ import type {
   SkillState,
   StateSnapshot,
 } from '@atelie/core';
-import { asc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { asc, eq, getTableColumns, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import type { Db } from '../client';
 import { items, memoryStates, proofs, reviewLogs, skillPrereqs, skills, subjects } from '../schema';
 
@@ -48,6 +48,16 @@ function toCard(row: typeof memoryStates.$inferSelect | null): MemoryCard | null
   };
 }
 
+// Espaço, tab e quebras de linha: o trim do SQLite, sozinho, só tira espaço.
+const hasText = (column: AnyColumn) =>
+  sql`trim(coalesce(${column}, ''), char(32, 9, 10, 13)) <> ''`;
+const hasEntries = (column: AnyColumn) => sql`json_array_length(coalesce(${column}, '[]')) > 0`;
+// Só o sim ou não sai do banco: o texto é grande e o Gregor não o lê.
+const hasStudy = sql`(${hasText(skills.studyExplanation)} OR ${hasText(skills.studyGuidance)}
+  OR ${hasEntries(skills.studyRecommendationsJson)} OR ${hasEntries(skills.studyFaqJson)})`.mapWith(
+  Boolean,
+);
+
 /**
  * O estado que o Gregor recebe (docs/03-gregor.md, "Entrada e saída"). Tudo em
  * ordem de ID, e as tentativas por data e ID. `now` e `timezone` vêm de quem chama.
@@ -74,6 +84,7 @@ export async function getStateSnapshot(
         depth: skills.depth,
         notApplicable: skills.notApplicableJson,
         estimatedMinutes: skills.estimatedMinutes,
+        hasStudy,
       })
       .from(skills)
       .orderBy(asc(skills.id)),

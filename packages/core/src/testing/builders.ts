@@ -35,6 +35,7 @@ export function makeSkill(
     notApplicable: [],
     errors: [],
     estimatedMinutes: 20,
+    hasStudy: false,
     ...rest,
     proofs: proofs.map((kind) => ({ kind, at: '2026-12-01T15:00:00.000Z', itemId: 'item' })),
   };

@@ -96,7 +96,9 @@ Aprender do Ofício sem nenhuma tentativa. Ler esse texto **não grava
 tentativa** (nenhuma linha em `review_logs`): não dá XP, não conta para a
 ofensiva e não sobe domínio (D-013). As recomendações apontam para `materials`
 pelo `material_id`, resolvido na importação a partir do nome ou do link; não
-são copiadas para `material_skills`. Limites de tamanho no
+são copiadas para `material_skills`. O snapshot do Gregor leva só `hasStudy`: há
+explicação ou orientações (só espaços não conta), ou ao menos uma recomendação ou
+dúvida (D-094). Limites de tamanho no
 `docs/09-schema-importacao.md`.
 
 **"Não se aplica"** (`not_applicable_json`, D-043, D-057): Compreensão

@@ -1,6 +1,6 @@
 # ATL-139 · Fase Aprender no Gregor: quando aparece e quanto dura
 
-Estado: em revisão
+Estado: aprovado em 2026-12-24 pela regra da rodada automática (D-089); o Márcio ainda não leu
 
 As escolhas abaixo são da esteira (D-089): **decididas pela esteira, revisar**.
 
@@ -27,9 +27,8 @@ os minutos do bloco não mudam; bordas e determinismo têm teste.
   (`packages/core/src/planner/session.test.ts`, "mais matérias que minutos").
 - 1.2 O texto tem até 6.000 caracteres de explicação, 2.000 de orientações e 10 dúvidas de
   até 1.200 (`packages/db/src/import/schema.ts`, `studySchema`).
-- 1.3 Nenhuma linha do `docs/02-ciencia.md` traz a duração. A C-01 (recuperar vale mais que
-  reler) sustenta que a leitura não tome a maior parte do tempo; a C-05 registra que
-  estudar exemplo ajuda o iniciante.
+- 1.3 Nenhuma linha do `docs/02-ciencia.md` traz a duração nem o limite da metade: os dois
+  são inferência, sem C-xx.
 - 2.1 `orderNewMaterial` separa só "em andamento" (tem prova) de "Ofício novo, já
   desbloqueado" (`packages/core/src/planner/order.ts:71`).
 - 2.2 `StateSnapshot.attempts` traz todas as linhas de `review_logs`, com cartão, solução
@@ -64,14 +63,14 @@ os minutos do bloco não mudam; bordas e determinismo têm teste.
   bloco não muda. O motivo passa a separar três casos: "Ofício em andamento" (tem prova),
   "Ofício já começado, ainda sem prova" e "Ofício novo, sem nenhuma tentativa" (texto do
   ticket). Quem só leu e não respondeu nada vê a fase de novo na sessão seguinte: ler não é
-  gravado (D-013). Risco baixo.
+  gravado (D-056). Risco baixo.
 - **2B:** Ofício sem prova. Repetiria a leitura para quem já praticou; contraria a D-052.
 
 ### Item 3: saber se há texto
 
 - **3A (recomendada):** `SkillState` ganha `hasStudy: boolean`, calculado na consulta do
   snapshot. É `true` se houver explicação, orientações, ao menos uma recomendação ou ao menos
-  uma dúvida; lista vazia não conta. O texto não sai do banco. Sem migration; o fixture é
+  uma dúvida; lista vazia e texto só com espaços não contam. O texto não sai do banco. Sem migration; o fixture é
   exportado de novo. Risco baixo.
 - **3B:** o app decide na tela. O Gregor reservaria tempo para uma leitura que não existe.
 
@@ -80,7 +79,7 @@ os minutos do bloco não mudam; bordas e determinismo têm teste.
 - **4A (recomendada):** `SessionItem` ganha `learnMinutes: number`, a parte de `minutes`
   que é leitura; 0 = sem a fase, e sempre 0 nos blocos 1, 3 e 4. O motivo entra no `reason`
   do Ofício: "fase Aprender: 10 min de leitura antes da prova", "sem fase Aprender: o Ofício
-  não tem texto de estudo" ou "sem fase Aprender: o tempo é curto demais". Ofício já tentado
+  não tem texto de estudo" ou "sem fase Aprender: o tempo é curto demais". Sem texto e com 1 min, vale "não tem texto". Ofício já tentado
   não ganha frase. **Risco registrado:** `plan_items` não tem coluna para o número. A rota
   devolve o valor certo, mas quem reler o plano do banco só terá a frase. O ATL-81 decide
   se cria a coluna; fica anotado lá. Risco baixo.
@@ -94,7 +93,8 @@ os minutos do bloco não mudam; bordas e determinismo têm teste.
   segue em 0 dimensões. XP e ofensiva: a única entrada deles é a tentativa, então o teste
   garante que o Ofício com a fase sai com `itemIds` vazio e que planejar não altera
   `attempts`. **Os testes diretos com `xpOf` e `streak` ficam para o ATL-99 e o ATL-100**,
-  anotados lá. O critério "um teste para cada um dos três" só fecha por completo no ATL-35.
+  anotados lá. **O critério "um teste para cada um dos três" não fica atendido por completo
+  até o ATL-99 e o ATL-100**, que vêm a seguir.
 - **5B:** criar `xpOf` e `streak` aqui. Antecipa o ATL-35.
 
 ## 4. O que não fazer
@@ -139,3 +139,15 @@ As opções A: cumprem a D-052 e o ticket sem mexer no que o ATL-34 fechou.
     blocos 1, 3 e 4; número trocado em `params` muda a fase; determinismo e entrada em outra
     ordem; `mastery` em 0 dimensões, `itemIds` vazio e `attempts` intacto; no dia seguinte,
     sem tentativa, a fase volta.
+
+## Revisão (2026-12-24)
+
+Veredito: nada bloqueia. Corrigido.
+
+| Achado | O que foi feito |
+|---|---|
+| Critério de XP e ofensiva não é testável antes do ATL-35 | Declarado como não atendido por completo na D-094, no plano e no Jira; teste direto no ATL-99 e no ATL-100 |
+| Texto só com espaços ligaria a fase | A consulta apara espaços, tabs e quebras de linha; com teste |
+| Sem texto e com 1 min, dois motivos possíveis | Vale "não tem texto de estudo"; com teste |
+| Teste "com prova" sem a tentativa da prova | A tentativa entra no teste |
+| "Ler não grava tentativa" citava a D-013; duração parecia vir da C-01 | D-056; inferência, sem C-xx |

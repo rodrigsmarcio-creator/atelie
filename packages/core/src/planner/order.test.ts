@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ALL_PROOFS, makeAttempt, makeSkill, makeState } from '../testing/builders';
+import { ALL_PROOFS, makeAttempt, makeSkill, makeState, NOW } from '../testing/builders';
 import type { ProofKind, SkillState, StateSnapshot } from '../types';
 import {
   newMaterialCandidates,
@@ -81,10 +81,25 @@ describe('orderNewMaterial', () => {
     const [first] = order([makeSkill({ id: 'P' }), makeSkill({ id: 'F', prereqIds: ['P'] })]);
     expect(first?.breakdown).toEqual({ emAndamento: 0, peso: 60, unlocks: 1, depth: 1 });
     expect(first?.reason).toEqual([
-      'Ofício novo, já desbloqueado',
+      'Ofício novo, sem nenhuma tentativa',
       'peso da matéria: 60',
       'pré-requisito de 1 Ofício',
     ]);
+  });
+
+  test('o motivo separa o novo, o já começado e o em andamento', () => {
+    const skills = [
+      makeSkill({ id: 'novo' }),
+      makeSkill({ id: 'começado' }),
+      makeSkill({ id: 'provado', proofs: ['autonomia'] }),
+    ];
+    const attempts = ['começado', 'provado'].map((skillId) => makeAttempt('x', NOW, { skillId }));
+    const ordered = orderNewMaterial(skills, { ...withHistory(skills), attempts });
+    expect(Object.fromEntries(ordered.map((e) => [e.skill.id, e.reason[0]]))).toEqual({
+      novo: 'Ofício novo, sem nenhuma tentativa',
+      começado: 'Ofício já começado, ainda sem prova',
+      provado: 'Ofício em andamento',
+    });
   });
 
   test('usuário novo: o melhor de cada matéria antes dos demais', () => {

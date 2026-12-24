@@ -9,6 +9,7 @@
       "depth": 1,
       "notApplicable": [],
       "estimatedMinutes": 30,
+      "hasStudy": false,
       "prereqIds": [],
       "proofs": [
         {
@@ -48,6 +49,7 @@
       "depth": 2,
       "notApplicable": [],
       "estimatedMinutes": 25,
+      "hasStudy": false,
       "prereqIds": [
         "SEEDCAL0100000000000000000"
       ],
@@ -72,6 +74,7 @@
       "depth": 2,
       "notApplicable": [],
       "estimatedMinutes": 25,
+      "hasStudy": false,
       "prereqIds": [
         "SEEDCAL0100000000000000000"
       ],
@@ -96,6 +99,7 @@
       "depth": 3,
       "notApplicable": [],
       "estimatedMinutes": 30,
+      "hasStudy": false,
       "prereqIds": [
         "SEEDCAL0200000000000000000",
         "SEEDCAL0300000000000000000"
@@ -118,6 +122,7 @@
       "depth": 4,
       "notApplicable": [],
       "estimatedMinutes": 35,
+      "hasStudy": false,
       "prereqIds": [
         "SEEDCAL0400000000000000000"
       ],
@@ -131,6 +136,7 @@
       "depth": 1,
       "notApplicable": [],
       "estimatedMinutes": 25,
+      "hasStudy": false,
       "prereqIds": [],
       "proofs": [
         {
@@ -148,6 +154,7 @@
       "depth": 1,
       "notApplicable": [],
       "estimatedMinutes": 25,
+      "hasStudy": false,
       "prereqIds": [],
       "proofs": [],
       "errors": []
@@ -159,6 +166,7 @@
       "depth": 2,
       "notApplicable": [],
       "estimatedMinutes": 30,
+      "hasStudy": false,
       "prereqIds": [
         "SEEDRED0100000000000000000"
       ],

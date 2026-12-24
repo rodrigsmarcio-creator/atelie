@@ -64,6 +64,10 @@ ligado a um Ofício. Sempre tem explicação.
 orientações e dúvidas comuns de um Ofício, lidos na fase Aprender antes da
 primeira tentativa. Ler não conta como tentativa.
 
+**Fase Aprender** (`learnMinutes`) — os minutos de leitura do texto de estudo que
+abrem, na sessão do dia, um Ofício sem nenhuma tentativa. Não dá XP, não conta para
+a ofensiva e não sobe domínio.
+
 **Cartão** (`kind: 'cartao'`) — item de frente e verso, usado em revisões.
 
 **Importação** (`import`) — o único caminho de entrada de conteúdo: JSON

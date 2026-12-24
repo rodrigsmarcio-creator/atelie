@@ -35,6 +35,15 @@ function rank<T extends RankedSkill>(entries: readonly T[], keys: (entry: T) => 
 /** Sem nenhuma tentativa: a sessão começa por um Ofício de cada matéria. */
 export const isNewUser = (state: StateSnapshot): boolean => state.attempts.length === 0;
 
+/** Ofícios com alguma tentativa, de qualquer tipo: certa, errada, cartão ou solução vista. */
+export const triedSkillIds = (state: StateSnapshot): ReadonlySet<ULID> =>
+  new Set(state.attempts.map((attempt) => attempt.skillId));
+
+function progressReason(started: boolean, tried: boolean): string {
+  if (started) return 'Ofício em andamento';
+  return tried ? 'Ofício já começado, ainda sem prova' : 'Ofício novo, sem nenhuma tentativa';
+}
+
 /**
  * Quem pode entrar no bloco 2: Ofício de matéria ativa, desbloqueado e ainda não
  * Dominado. O pré-requisito vale mesmo quando a matéria dele está arquivada.
@@ -52,6 +61,7 @@ export function orderNewMaterial(
   state: StateSnapshot,
 ): RankedSkill[] {
   const active = activeSkills(state);
+  const tried = triedSkillIds(state);
   const entries = candidates.map((skill): RankedSkill => {
     const subject = state.subjects.find((candidate) => candidate.id === skill.subjectId);
     if (subject === undefined) {
@@ -68,7 +78,7 @@ export function orderNewMaterial(
         depth: skill.depth,
       },
       reason: [
-        started ? 'Ofício em andamento' : 'Ofício novo, já desbloqueado',
+        progressReason(started, tried.has(skill.id)),
         `peso da matéria: ${subject.weight}`,
         ...(unlocks > 0 ? [`pré-requisito de ${plural(unlocks, 'Ofício', 'Ofícios')}`] : []),
       ],

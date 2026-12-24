@@ -54,6 +54,7 @@ export interface SkillState {
   proofs: Proof[]; // provas conquistadas (derivado de review_logs)
   errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
   estimatedMinutes: number; // 10–40, vem do conteúdo
+  hasStudy: boolean; // tem texto de estudo, lido na fase Aprender (D-056)
 }
 
 // Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
@@ -176,6 +177,8 @@ export interface SessionItem {
   skillId: ULID;
   itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
   minutes: number;
+  // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
+  learnMinutes: number;
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
@@ -360,7 +363,9 @@ Para o bloco 2 (matéria nova), os critérios são:
 4. Menor `depth` na Árvore (mais perto da raiz).
 
 `newMaterialCandidates(state)` escolhe quem concorre: tira Bloqueado, Dominado e Ofício de
-matéria arquivada. `orderNewMaterial(candidates, state)` só ordena. Para o **usuário novo**
+matéria arquivada. `orderNewMaterial(candidates, state)` só ordena. O motivo separa "Ofício em
+andamento" (tem prova), "Ofício já começado, ainda sem prova" e "Ofício novo, sem nenhuma
+tentativa"; os dois últimos ficam juntos na ordem. Para o **usuário novo**
 (nenhuma tentativa), o melhor Ofício de cada matéria vem antes dos demais (D-092).
 
 Os outros blocos (D-092):
@@ -426,6 +431,15 @@ enche até ele e termina antes se faltar o que estudar.
   minutos do bloco, e o `reason` diz que é parcial. Na sessão seguinte ele
   volta, porque a ordenação é determinística (D-038). Só o primeiro candidato
   ganha essa exceção, salvo no usuário novo (casos de borda, abaixo).
+- **Fase Aprender** (D-052, D-094): Ofício do bloco 2 **sem nenhuma tentativa** (nem errada,
+  nem de cartão, nem com solução vista) e com texto de estudo (`hasStudy`) começa pela
+  leitura. Ela dura `LEARN_MINUTES` (10), no máximo `LEARN_MAX_SHARE` (metade) do tempo do
+  Ofício na sessão, arredondado para baixo; os dois são hipótese (inferência, sem C-xx). Sai em
+  `learnMinutes`, **de dentro** de `minutes`: o bloco não cresce. Sem texto, ou com tempo
+  curto demais, não há fase, e o `reason` diz por quê.
+- Ler não grava tentativa (D-056): a fase não dá XP, não conta para a ofensiva e não sobe
+  domínio. Quem só leu vê a fase de novo na sessão seguinte. No futuro, o nivelamento
+  (ATL-125) fará quem marcar "já sei" pular a fase.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
   Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
   itens entram.
@@ -680,7 +694,8 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `PROBLEM_MIN_CORRECT`, `EXPLAIN_MIN_TOTAL`, `EXPLAIN_MIN_SCORES`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
-`BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `XP_CORRECT`,
+`BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
+`LEARN_MAX_SHARE`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.

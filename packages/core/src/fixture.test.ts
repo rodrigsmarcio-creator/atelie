@@ -65,6 +65,7 @@ const skill = shaped<SkillState>({
   proofs: listOf(proof),
   errors: listOf(iso),
   estimatedMinutes: positive,
+  hasStudy: bool,
 });
 const card = shaped<MemoryCard>({
   dueAt: iso,
