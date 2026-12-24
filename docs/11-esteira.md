@@ -40,6 +40,10 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
   `main`: passe o título e o texto ao comando de merge.
 - Dentro de um **plano aprovado** (arquivo em `planos/`, ou o plano curto no chat
   para a subtarefa), o Claude faz o commit sem perguntar (D-078).
+- **Antes de abrir o PR**, rebase da branch na `main` atual, para o CI testar o
+  código como ele vai ficar. Se a branch já estava no GitHub, o push precisa de
+  `--force-with-lease`: só na branch da própria subtarefa, nunca na `main`. O
+  merge continua squash (D-087).
 - **PR** com título `ATL-<n> Título`. Nunca commitar direto na `main`.
 - **Uma sessão por ticket.** A sessão abre com o ticket, os critérios de aceite
   e os docs a ler.
@@ -62,7 +66,9 @@ subtarefa só tem plano curto no chat.
 - **`planos/`** fica no Git, sem dado pessoal (o repositório é público). O plano
   aprovado sobe no PR da primeira subtarefa.
 - **Revisores:** 2 em banco, Gregor ou plano grande, 1 em plano médio, nenhum em
-  pequeno, todos em Sonnet (D-086; a tabela está na skill). Mudança grande de escopo só com o sim do Márcio.
+  pequeno, todos em Sonnet (D-086; a tabela está na skill). Login, serviço externo
+  ou dependência nova pede pelo menos 1. Mudança grande de escopo só com o sim do
+  Márcio.
 - **Cada prompt** é uma subtarefa, com sessão, branch, commit e PR próprios. O
   texto fica na descrição da subtarefa.
 - **Plano grande** (4 subtarefas ou mais, ou banco ou Gregor) termina com uma

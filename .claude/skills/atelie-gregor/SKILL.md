@@ -130,7 +130,8 @@ sessão).
 - **XP:** só acerto válido em exercício, prova conquistada e cartão respondido.
   No cartão de alternativas o XP vem da **tentativa** (7, 5 e 3; esgotou, 0) e
   no dissertativo é fixo (3) com o mínimo escrito; nunca da nota que o Márcio se
-  dá (D-043). Erro, solução vista e leitura não dão XP.
+  dá (D-043). Erro, solução vista e leitura não dão XP;
+  a exceção é o erro que completa uma prova, que dá só o bônus dela (D-088).
 
 ## Provas
 

@@ -454,10 +454,13 @@ caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão.
 
 Tabela inicial (**hipótese**, D-038):
 
+Quando a tentativa que completa uma prova é um erro (seção 8), ela dá só os 40 do
+bônus, sem os 10 do acerto: a prova foi ganha pelo conjunto (D-088).
+
 | Evento | XP | `params.ts` |
 |---|---|---|
 | Acerto válido em exercício | 10 | `XP_CORRECT` |
-| Prova conquistada (bônus, soma ao acerto) | 40 | `XP_PROOF_BONUS` |
+| Prova conquistada (bônus; soma ao acerto, se a tentativa foi certa) | 40 | `XP_PROOF_BONUS` |
 | Cartão de alternativas, acerto na 1ª tentativa | 7 | `XP_CARD_TRY_1` |
 | Cartão de alternativas, acerto na 2ª tentativa | 5 | `XP_CARD_TRY_2` |
 | Cartão de alternativas, acerto na 3ª tentativa | 3 | `XP_CARD_TRY_3` |

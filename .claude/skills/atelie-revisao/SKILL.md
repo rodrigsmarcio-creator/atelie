@@ -13,11 +13,11 @@ escreva código. "Não achei nada grave" vale, desde que diga o que foi conferid
 | Plano | Revisores |
 |---|---|
 | Mexe em banco ou Gregor, ou tem 4 subtarefas ou mais | 2 |
-| 2 ou 3 subtarefas, ou mexe em mais de um pacote, ou muda algo que o Márcio vê na tela | 1 |
+| 2 ou 3 subtarefas, ou mexe em mais de um pacote, ou muda algo que o Márcio vê na tela, ou mexe com login, serviço externo ou dependência nova | 1 |
 | 1 subtarefa, só docs ou texto, ou um pacote só sem alterar regra nem dado | nenhum: confira você mesmo |
 
-Todos em Sonnet (D-086). Vale a primeira linha que servir. Esta tabela é a autorização para abrir os
-agentes; fora dela, não abra.
+Todos em Sonnet (D-086). Vale a primeira linha que servir. Esta tabela é a
+autorização para abrir os agentes; fora dela, não abra.
 
 ## As quatro frentes
 

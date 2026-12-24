@@ -162,5 +162,6 @@ abrir a sessão.
 - Não escrever UPDATE/DELETE em `review_logs`.
 - Não simplificar de novo o domínio por 5 dimensões nem a confiança sem uma
   decisão nova (D-022).
-- Não dar XP por tentativa errada nem por leitura; não perder prova conquistada
+- Não dar XP por tentativa errada (salvo o bônus da prova que ela completar,
+  D-088) nem por leitura; não perder prova conquistada
   (o decaimento é a revisão, não a perda de prova).

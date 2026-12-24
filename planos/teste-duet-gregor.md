@@ -48,7 +48,8 @@ Estão em `docs/06-decisoes.md`, da D-082 à D-085. As que mais mudam o uso:
 | `d5a6dc4` | ATL-93: as 5 provas |
 | `f2edca0` | ATL-32: ajustes da validação |
 
-Depois vêm este resumo e a regra nova de revisores (D-086).
+Depois vêm este resumo e as regras novas: revisores (D-086), rebase antes do PR
+(D-087) e XP (D-088). As duas últimas foram aprovadas pelo Claude Duet; confira.
 
 ## Testes
 
@@ -65,8 +66,8 @@ Depois vêm este resumo e a regra nova de revisores (D-086).
 
 ## Dúvidas abertas
 
-1. **XP (ATL-100):** a tentativa errada que completa uma prova ganha os 40 XP?
-   Recomendo dar só os 40 da prova, sem os 10 do acerto.
+1. **XP (ATL-100): respondida pelo Claude Duet.** A tentativa errada que completa uma
+   prova dá só os 40 XP da prova, sem os 10 do acerto (D-088).
 2. **Quantos revisores usar: resolvida.** O Márcio aprovou 2, 1 ou nenhum, conforme o
    plano, todos com Sonnet (D-086). A ATL-32 ainda foi revisada por 4.
 3. **Recalcular provas (ATL-95):** recomendo que o recálculo só acrescente provas,

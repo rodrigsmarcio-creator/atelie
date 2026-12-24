@@ -135,7 +135,8 @@ usuário. Soma 100.
 certa ou errada (antes "sequência"). Ler não conta. Fuso de São Paulo.
 
 **XP** — pontos por acerto válido, prova conquistada e cartão respondido. No
-cartão, vem da tentativa ou do texto escrito, nunca da nota. Erro não dá XP.
+cartão, vem da tentativa ou do texto escrito, nunca da nota. Erro não dá XP,
+salvo o bônus da prova que ele completar (D-088).
 
 **Nível** (`level`) — derivado do XP total. Benefícios por nível ficam para
 depois.
