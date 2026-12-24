@@ -202,7 +202,7 @@ Depois do MVP, nenhuma fase nova sem o MVP em uso real por duas semanas.
 
 | Risco | Mitigação |
 |---|---|
-| `core` vaza I/O "só para pegar a data" | ESLint `no-restricted-imports` + regra em CLAUDE.md + teste de determinismo |
+| `core` vaza I/O "só para pegar a data" | ESLint do `packages/core` barra imports de I/O, relógio, sorteio e fuso da máquina (D-082) + regra em CLAUDE.md + `expectDeterministic` nos testes |
 | Schema muda toda semana e migrations viram bagunça | Schema v1 fecha cedo; depois só migration aditiva; `review_logs` nunca muda de forma |
 | FSRS calibrado com dados ruins | `memory_states` é cache; `memory:rebuild` reconstrói dos logs quando a versão do algoritmo mudar |
 | Next.js pesado para o PC de casa | Medir no primeiro ciclo (A-005); se pesar, trocar por Vite + Hono sem tocar em `core`/`db` |

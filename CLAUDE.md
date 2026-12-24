@@ -128,6 +128,7 @@ Existem a partir do épico de fundação (ver `docs/08-roadmap.md`).
 pnpm install
 pnpm dev                 # apps/web em http://localhost:3000
 pnpm test                # vitest em todos os pacotes
+pnpm -F core test        # só os testes do Gregor, sem cobertura
 pnpm lint                # eslint + prettier --check
 pnpm db:migrate          # aplica migrations
 pnpm db:seed             # cenário de desenvolvimento

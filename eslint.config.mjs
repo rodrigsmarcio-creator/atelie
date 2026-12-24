@@ -1,3 +1,4 @@
+import { builtinModules } from 'node:module';
 import js from '@eslint/js';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import prettier from 'eslint-config-prettier/flat';
@@ -12,6 +13,90 @@ const forbidImports = (packages, message) => ({
     { patterns: [{ group: packages.flatMap((p) => [p, `${p}/*`]), message }] },
   ],
 });
+
+// Pureza do Gregor (D-082): a mesma entrada dá sempre a mesma saída.
+// Dois blocos com `no-restricted-imports` para o mesmo arquivo não se somam: o
+// segundo apaga o primeiro. Por isso as duas listas de import do core saem daqui.
+const FSRS_MESSAGE = 'Só memory/fsrs-adapter.ts importa ts-fsrs: use o adaptador.';
+const coreImports = ({ allowFsrs }) => ({
+  'no-restricted-imports': [
+    'error',
+    {
+      // Nome exato: em `patterns`, `path` ou `util` barrariam arquivos do próprio core.
+      paths: [
+        ...builtinModules.map((name) => ({
+          name,
+          message: 'O Gregor (core) não faz I/O: receba o dado por parâmetro.',
+        })),
+        ...(allowFsrs ? [] : [{ name: 'ts-fsrs', message: FSRS_MESSAGE }]),
+      ],
+      patterns: [
+        {
+          group: ['@atelie/db', '@atelie/db/*', '@atelie/web', '@atelie/web/*'],
+          message: 'O Gregor (core) não importa ninguém: web → db → core.',
+        },
+        {
+          group: ['node:*'],
+          message: 'O Gregor (core) não faz I/O: receba o dado por parâmetro.',
+        },
+        ...(allowFsrs ? [] : [{ group: ['ts-fsrs/*'], message: FSRS_MESSAGE }]),
+      ],
+    },
+  ],
+});
+
+const CLOCK_MESSAGE = 'O Gregor não olha o relógio: receba `now` por parâmetro.';
+const MACHINE_MESSAGE =
+  'Depende do fuso ou do idioma da máquina: use Intl.DateTimeFormat com o `timezone` recebido, ou getUTC*.';
+
+const corePurity = {
+  'no-restricted-globals': [
+    'error',
+    ...['process', 'crypto', 'performance', 'fetch', 'globalThis'].map((name) => ({
+      name,
+      message: 'O Gregor (core) é puro: receba o valor por parâmetro.',
+    })),
+  ],
+  'no-restricted-properties': [
+    'error',
+    { object: 'Date', property: 'now', message: CLOCK_MESSAGE },
+    {
+      object: 'Math',
+      property: 'random',
+      message: 'O Gregor não sorteia sozinho: receba um `rng` com semente.',
+    },
+    ...[
+      'getDate',
+      'getDay',
+      'getHours',
+      'getMinutes',
+      'getMonth',
+      'getFullYear',
+      'getTimezoneOffset',
+      'toLocaleString',
+      'toLocaleDateString',
+      'toLocaleTimeString',
+    ].map((property) => ({ property, message: MACHINE_MESSAGE })),
+    {
+      property: 'localeCompare',
+      message: 'Depende do idioma da máquina: compare os textos com < e >.',
+    },
+  ],
+  'no-restricted-syntax': [
+    'error',
+    { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
+    {
+      selector: "NewExpression[callee.name='Date'][arguments.length!=1]",
+      message:
+        'Use `new Date(iso)`, com um argumento só: sem ele é a hora atual, com mais é o fuso da máquina.',
+    },
+    {
+      selector:
+        'CallExpression[callee.property.name=/^(format|formatToParts)$/][arguments.length=0]',
+      message: 'Sem argumento, formata a hora atual: passe a data.',
+    },
+  ],
+};
 
 export default defineConfig([
   globalIgnores([
@@ -54,10 +139,12 @@ export default defineConfig([
   },
   {
     files: ['packages/core/**'],
-    rules: forbidImports(
-      ['@atelie/db', '@atelie/web'],
-      'O Gregor (core) não importa ninguém: web → db → core.',
-    ),
+    rules: { ...coreImports({ allowFsrs: false }), ...corePurity },
+  },
+  {
+    // O adaptador é o único que importa ts-fsrs; o resto da pureza vale igual.
+    files: ['packages/core/src/memory/fsrs-adapter.ts'],
+    rules: coreImports({ allowFsrs: true }),
   },
   {
     files: ['packages/db/**'],

@@ -7,7 +7,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "test": "vitest run --root ../.. --project core --coverage.enabled=false"
   },
   "devDependencies": {
     "typescript": "~6.0.3"
