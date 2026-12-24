@@ -305,7 +305,7 @@ describe('comando', () => {
     await db.delete(schema.proofs);
     const first = makeIo();
     expect(await runRebuildCli([], first.io)).toBe(0);
-    expect(first.out[0]).toBe('Memória refeita: 48 itens.');
+    expect(first.out[0]).toBe('Memória refeita: 47 itens.');
     expect(first.out.filter((line) => line.startsWith('Prova que falta'))).toHaveLength(11);
     expect(first.out.at(-1)).toContain('--apply');
     expect(await savedProofs()).toEqual([]);

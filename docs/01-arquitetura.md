@@ -110,7 +110,7 @@ export interface StateSnapshot {
   skills: SkillState[];        // Ofícios com nome, provas, erros e pré-requisitos
   memory: MemoryItem[];        // itens com o cartão do FSRS, ou null
   subjects: SubjectState[];    // matéria, peso e se está arquivada
-  attempts: Attempt[];         // todas as tentativas (ofensiva e XP)
+  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação
 }
 export interface DaySession {
   generatedAt: string;

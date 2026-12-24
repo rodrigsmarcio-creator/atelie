@@ -60,7 +60,9 @@ export function buildQueues(state: StateSnapshot): SkillQueue[] {
 
   const lastError = new Map<ULID, number>();
   for (const { itemId, kind, correct, viewedSolution, at } of state.attempts) {
-    if (kind !== 'exercicio' || correct || viewedSolution || !isRecentError(at, state.now)) {
+    // `null` é a Explicação: não é erro (D-100).
+    const wrong = kind === 'exercicio' && correct === false && !viewedSolution;
+    if (!wrong || !isRecentError(at, state.now)) {
       continue;
     }
     lastError.set(itemId, Math.max(Date.parse(at), lastError.get(itemId) ?? 0));

@@ -92,11 +92,13 @@ describe.each([
   ['às 00:02 em São Paulo', '2026-12-15T03:02:00.000Z', 6],
 ])('cenário com referência %s', (_name, reference, streak) => {
   let history: History;
+  let corrected: History; // sem a Explicação, que o app não corrige (D-100)
   let skills: SkillState[];
   let memory: MemoryItem[];
   beforeEach(async () => {
     expect(await seedDatabase(db, reference)).toMatchObject({ status: 'criado', items: 95 });
     history = await loadHistory();
+    corrected = history.filter((log) => log.item.dimension !== 'explicacao');
     ({ skills, memory } = await getStateSnapshot(db, reference, TIMEZONE));
   });
 
@@ -167,13 +169,24 @@ describe.each([
 
   test('só o Redes 1 tem itens vencidos, e todos os vistos dele', async () => {
     const states = await db.select().from(schema.memoryStates);
-    expect(new Set(states.map((s) => s.itemId))).toEqual(new Set(history.map((l) => l.itemId)));
+    expect(new Set(states.map((s) => s.itemId))).toEqual(new Set(corrected.map((l) => l.itemId)));
     for (const state of states) {
       const overdue = (state.dueAt ?? '') <= reference;
       expect(overdue, state.itemId).toBe(state.itemId.startsWith('SEEDRED01'));
     }
     const redes = history.filter((log) => log.skillId === skillId('SEEDRED01'));
     expect(new Set(redes.map((log) => log.item.kind === 'cartao'))).toEqual(new Set([true, false]));
+  });
+
+  test('Explicação: grava 0, sem erro, sem revisão e com a prova dada pela nota', async () => {
+    const explanations = history.filter((log) => log.item.dimension === 'explicacao');
+    expect(explanations.map((log) => log.correct)).toEqual([false, false]);
+    const { attempts } = await getStateSnapshot(db, reference, TIMEZONE);
+    const seen = attempts.filter((a) => a.itemId === explanations[0]?.itemId);
+    expect(seen.map((a) => [a.correct, a.proofsEarned])).toEqual([
+      [null, ['explicacao']],
+      [null, []],
+    ]);
   });
 
   test('memória: revisões, última data e vencimento seguem o histórico', async () => {
@@ -189,7 +202,7 @@ describe.each([
   });
 
   test('fora do Redes 1, todo item visto tem 2 acertos em dias diferentes', () => {
-    for (const itemId of new Set(history.map((log) => log.itemId))) {
+    for (const itemId of new Set(corrected.map((log) => log.itemId))) {
       if (itemId.startsWith('SEEDRED01')) continue;
       const days = history
         .filter((log) => log.itemId === itemId && log.correct)
@@ -200,7 +213,7 @@ describe.each([
 
   test('erro recente só no Cálculo 4, seguido de acerto', () => {
     const windowStart = new Date(Date.parse(reference) - 14 * 86_400_000).toISOString();
-    const errors = history.filter((log) => !log.correct && log.reviewedAt >= windowStart);
+    const errors = corrected.filter((log) => !log.correct && log.reviewedAt >= windowStart);
     expect(errors.map((log) => log.skillId)).toEqual([skillId('SEEDCAL04')]);
     const after = history.filter(
       (log) => log.itemId === errors[0]?.itemId && log.reviewedAt > errors[0].reviewedAt,

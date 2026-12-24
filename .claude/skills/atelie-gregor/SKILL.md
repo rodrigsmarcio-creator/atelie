@@ -18,7 +18,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
-problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { itemIds: ULID[]; reason: string[] }   // os 5 IDs são a rodada
+problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
@@ -112,6 +112,8 @@ erro recente.
   reforço (bloco 3). Só exercício errado conta; cartão "Errei" não (D-038).
 - Prova conquistada **nunca é removida**. O decaimento é o marcador "Precisa
   revisar", vindo do FSRS.
+- `correct: null` é a Explicação, que o app não corrige: nem acerto nem erro. Compare
+  com `=== false` para achar erro; `!correct` a trataria como erro (D-100).
 - Tentativas com `viewed_solution = true` nunca entram em domínio, em XP nem em
   erro (C-05). Elas contam para a ofensiva.
 - Não simplifique isso de novo sem decisão nova em `docs/06-decisoes.md` (D-022).

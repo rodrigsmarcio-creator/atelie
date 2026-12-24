@@ -139,3 +139,26 @@ test('matéria arquivada fica no snapshot, marcada, com os Ofícios dela', async
   expect(subjects).toEqual([{ id: 'subject-1', weight: 0, archived: true }]);
   expect(skills).toHaveLength(1);
 });
+
+test('Explicação: `correct` sai null, mesmo com 1 gravado, e não vira erro; a rodada sai junto', async () => {
+  await addContent();
+  await insertRow(db.$client, 'items', {
+    ...baseRows.items,
+    id: 'texto',
+    kind: 'aberta',
+    options_json: null,
+    dimension: 'explicacao',
+    followup: 'E se...?',
+    rubric_json: '{}',
+  });
+  await addLog('log-1', { item_id: 'texto', correct: 0 });
+  await addLog('log-2', { item_id: 'texto', correct: 1 });
+  await addLog('log-3', { correct: 0, round_id: 'rodada' });
+  const { skills, attempts } = await snapshot();
+  expect(attempts.map((a) => [a.correct, a.roundId])).toEqual([
+    [null, null],
+    [null, null],
+    [false, 'rodada'],
+  ]);
+  expect(skills[0]?.errors).toHaveLength(1);
+});

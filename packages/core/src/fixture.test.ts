@@ -91,12 +91,13 @@ const attempt = shaped<Attempt>({
   skillId: text,
   itemId: text,
   at: iso,
-  correct: bool,
+  correct: nullOr(bool),
   viewedSolution: bool,
   kind: oneOf('exercicio', 'cartao'),
   grade: nullOr(oneOf(1, 2, 3, 4)),
   cardTry: nullOr(oneOf(1, 2, 3)),
   writtenChars: count,
+  roundId: nullOr(text),
   proofsEarned: listOf(proofKind),
 });
 const snapshotShape: Shape<StateSnapshot> = {

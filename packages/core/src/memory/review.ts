@@ -24,11 +24,12 @@ function gradeCap({ correct, cardTry }: GradedAttempt): Grade {
 
 /**
  * A nota que a tentativa vale para o FSRS; `null` é "não agenda revisão": solução
- * vista (C-05) ou cartão sem nota (D-090).
+ * vista (C-05), cartão sem nota (D-090) ou Explicação, que o app não corrige (D-100).
  */
 export function gradeOf(attempt: GradedAttempt): Grade | null {
   if (attempt.viewedSolution) return null;
   if (attempt.kind === 'exercicio') {
+    if (attempt.correct === null) return null;
     return attempt.correct ? QUESTION_GRADE_CORRECT : QUESTION_GRADE_WRONG;
   }
   if (attempt.grade === null) return null;

@@ -28,7 +28,7 @@ function cardXp({ cardTry, correct, writtenChars }: ScoredAttempt): number {
 
 /**
  * O XP de uma tentativa. Solução vista não dá nada (C-05). O erro que completa uma prova dá
- * só o bônus dela (D-088).
+ * só o bônus dela (D-088), e a Explicação aprovada também, porque o app não a corrige (D-100).
  */
 export function xpOf(attempt: ScoredAttempt): number {
   if (attempt.viewedSolution) return 0;

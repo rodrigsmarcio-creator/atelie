@@ -118,12 +118,13 @@ export interface Attempt {
   skillId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação: o app não corrige, então não é acerto nem erro
   viewedSolution: boolean;
   kind: 'exercicio' | 'cartao';
   grade: Grade | null; // só em cartão
   cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
 }
 
@@ -145,7 +146,7 @@ export interface ReviewHistoryEntry {
   reviewLogId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação, como em Attempt
   viewedSolution: boolean;
   answerMs: number;
   reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu
@@ -254,6 +255,7 @@ errosRecentes    = exercícios válidos errados até `now`, há menos de ERROR_W
   Ofício com erro recente entra na fila de reforço (seção 5, bloco 3).
 - Tentativas com `viewed_solution = true` não são válidas e nunca entram em
   domínio nem em `errors` (C-05).
+- A Explicação também não entra em `errors`: o app não a corrige (seção 9, D-100).
 - Cartão "Errei" não entra em `errors`: esquecer cartão é o fluxo normal do
   FSRS, tratado pela revisão e pelo "Precisa revisar" (D-038).
 - `ERROR_WINDOW_DAYS = 14`, `ERROR_PENALTY_EACH = 0.10`, `ERROR_PENALTY_MAX =
@@ -338,7 +340,7 @@ retrievability(card: MemoryCard, now: ISODate) -> 0..1
   `QUESTION_GRADE_CORRECT`, hipótese). Quem dá a nota é
   `gradeOf(attempt) -> Grade | null`, que também aplica o teto do cartão (seção 7);
   o `review_logs` guarda a nota como foi dada. `null` é "não agenda revisão":
-  solução vista ou cartão sem nota (D-090).
+  solução vista, cartão sem nota (D-090) ou Explicação (seção 9, D-100).
 
 **Revisão de Ofício, inclusive dominado.** A revisão do Ofício vem dos
 itens dele:
@@ -530,7 +532,8 @@ dissertativo com o mínimo escrito dá os 3 XP **mesmo com a nota Errei**.
 Tabela inicial (**hipótese**, D-038):
 
 Quando a tentativa que completa uma prova é um erro (seção 8), ela dá só os 40 do
-bônus, sem os 10 do acerto: a prova foi ganha pelo conjunto (D-088).
+bônus, sem os 10 do acerto: a prova foi ganha pelo conjunto (D-088). A Explicação
+aprovada também dá só os 40, porque o app não a corrige (D-100).
 
 | Evento | XP | `params.ts` |
 |---|---|---|
@@ -669,12 +672,19 @@ Pontos de desenho:
   respondidos. As 5 tentativas levam o mesmo `review_logs.round_id`, gerado
   pelo app quando o conjunto é montado (D-057). Quantos itens o Ofício precisa
   ter está em `docs/09-schema-importacao.md` (ATL-165).
-  Quem monta é `problemRound(skill, state, rng?) -> { itemIds, reason }` (D-093), chamada
-  quando o Márcio começa os problemas do Ofício, e não pela sessão: os 5 IDs devolvidos
-  são a rodada, e lista vazia traz o motivo (já provada, não se aplica, faltam inéditos).
-  **Risco:** a rodada só fica gravada nas tentativas. Se o app fechar no meio, os itens que
-  faltavam não estão em lugar nenhum, e chamar de novo dá outros 5. Quem grava as
-  respostas (ATL-82) decide como retomar.
+  Quem monta é `problemRound(skill, state, rng?) -> { roundId, itemIds, answered, reason }`
+  (D-093), chamada quando o Márcio começa os problemas do Ofício, e não pela sessão. Lista
+  vazia traz o motivo (já provada, não se aplica, faltam inéditos).
+- **Rodada interrompida** (D-100): não é preciso guardar os itens. `problemRound` olha a
+  rodada mais recente do Ofício (`Attempt.roundId`): com menos de 5 itens respondidos e
+  nenhuma solução vista, devolve o `roundId` dela e só o que falta em cada categoria. Como a
+  escolha é sempre a do menor ID, são os mesmos problemas que faltavam, a não ser que um
+  tenha sido respondido fora da rodada ou que tenha entrado conteúdo novo; a prova vale do
+  mesmo jeito. Conta a primeira tentativa em cada item. `roundId: null` é rodada nova.
+- **O app não corrige a Explicação** (D-100): `correct` dela é sempre `null`, nem acerto nem
+  erro, antes e depois da nota. Ela não dá os 10 XP, não baixa a confiança, não entra no
+  reforço, não agenda revisão e não conquista a Autonomia; conta para a ofensiva. Aprovada
+  pela Jane, dá a prova e os 40 XP dela. Reprovada, a dimensão só continua faltando.
 - **Explicação sem IA no Gregor:** o core recebe as notas da rubrica já
   prontas (`rubric` com os 5 valores, ou `null` sem avaliação). O app exporta as
   explicações pendentes, a Jane avalia fora dele e o JSON de notas entra pela importação.

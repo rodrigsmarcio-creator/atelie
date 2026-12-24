@@ -11,6 +11,7 @@ import type {
 } from '@atelie/core';
 import { asc, eq, getTableColumns, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import type { Db } from '../client';
+import { correctOf } from '../derive-memory';
 import { items, memoryStates, proofs, reviewLogs, skillPrereqs, skills, subjects } from '../schema';
 
 // Junta as linhas do mesmo dono, mantendo a ordem em que vieram.
@@ -112,12 +113,14 @@ export async function getStateSnapshot(
         skillId: reviewLogs.skillId,
         itemId: reviewLogs.itemId,
         itemKind: items.kind,
+        dimension: items.dimension,
         at: reviewLogs.reviewedAt,
         correct: reviewLogs.correct,
         viewedSolution: reviewLogs.viewedSolution,
         grade: reviewLogs.grade,
         attempt: reviewLogs.attempt,
         response: reviewLogs.response,
+        roundId: reviewLogs.roundId,
       })
       .from(reviewLogs)
       .innerJoin(items, eq(items.id, reviewLogs.itemId))
@@ -150,9 +153,15 @@ export async function getStateSnapshot(
     (row) => row.reviewLogId,
     (row): ProofKind => row.kind,
   );
-  // Só exercício válido errado: cartão "Errei" e solução vista não contam (D-038, C-05).
+  // Só exercício válido errado: cartão "Errei" e solução vista não contam (D-038, C-05), nem
+  // a Explicação, que o app não corrige (D-100).
   const errorsBySkill = groupBy(
-    logRows.filter((log) => log.itemKind !== 'cartao' && !log.correct && !log.viewedSolution),
+    logRows.filter(
+      (log) =>
+        log.itemKind !== 'cartao' &&
+        correctOf(log.dimension, log.correct) === false &&
+        !log.viewedSolution,
+    ),
     (log) => log.skillId,
     (log) => log.at,
   );
@@ -177,12 +186,13 @@ export async function getStateSnapshot(
       skillId: log.skillId,
       itemId: log.itemId,
       at: log.at,
-      correct: log.correct,
+      correct: correctOf(log.dimension, log.correct),
       viewedSolution: log.viewedSolution,
       kind: log.itemKind === 'cartao' ? 'cartao' : 'exercicio',
       grade: log.grade as Grade | null, // CHECK review_logs_grade_range
       cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
       writtenChars: (log.response ?? '').trim().length,
+      roundId: log.roundId,
       proofsEarned: proofsByLog.get(log.id) ?? [],
     })),
   };

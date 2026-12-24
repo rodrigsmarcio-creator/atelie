@@ -86,6 +86,7 @@ export function makeAttempt(
     grade: null,
     cardTry: null,
     writtenChars: 0,
+    roundId: null,
     proofsEarned: [],
     ...overrides,
   };

@@ -124,10 +124,10 @@ test('/api/progress: XP, nível e ofensiva do seed', async () => {
   const { attempts } = await getStateSnapshot(db, AGORA, 'America/Sao_Paulo');
   expect(attempts.length).toBeGreaterThan(0);
   expect(await ler(await pedir(getProgress))).toEqual({
-    xp: 1285,
+    xp: 1265,
     level: 5,
-    xpInLevel: 285,
-    xpToNext: 215,
+    xpInLevel: 265,
+    xpToNext: 235,
     streak: { current: 7, best: 14, activeToday: true },
   });
 });

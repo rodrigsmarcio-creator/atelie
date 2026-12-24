@@ -92,12 +92,13 @@ export interface Attempt {
   skillId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação: o app não corrige, então não é acerto nem erro
   viewedSolution: boolean;
   kind: 'exercicio' | 'cartao';
   grade: Grade | null; // só em cartão
   cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
 }
 
@@ -119,7 +120,7 @@ export interface ReviewHistoryEntry {
   reviewLogId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação, como em Attempt
   viewedSolution: boolean;
   answerMs: number;
   reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu

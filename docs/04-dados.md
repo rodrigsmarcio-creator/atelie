@@ -173,7 +173,7 @@ conquista prova (D-037).
 | skill_id | text NOT NULL FK → skills ON DELETE RESTRICT | desnormalizado de propósito: consulta por Ofício sem join |
 | reviewed_at | text NOT NULL | |
 | mode | text NOT NULL | `CHECK IN ('prova','retoque','sessao','simulado')`. `sessao` = tentativa feita dentro de um bloco da sessão do dia |
-| correct | integer NOT NULL | 0/1, `CHECK (correct IN (0,1))` |
+| correct | integer NOT NULL | 0/1, `CHECK (correct IN (0,1))`. Na Explicação é sempre 0 e **não quer dizer erro**: o app não a corrige, e o Gregor recebe `null` (D-100) |
 | grade | integer | 1–4 para cartões (Errei, Difícil, Bom, Fácil), NULL para questões (o Gregor deriva a nota). `CHECK (grade IS NULL OR grade BETWEEN 1 AND 4)` |
 | answer_ms | integer NOT NULL | tempo até responder, `CHECK (answer_ms >= 0)` |
 | viewed_solution | integer NOT NULL DEFAULT 0 | C-05, `CHECK (viewed_solution IN (0,1))` |

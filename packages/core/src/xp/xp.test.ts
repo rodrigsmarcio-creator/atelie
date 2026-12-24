@@ -59,10 +59,10 @@ describe('totalXp', () => {
     expect(totalXp([attempt(), future], NOW)).toBe(10);
   });
 
-  test('com o seed: 1.285 XP, determinístico', () => {
+  test('com o seed: 1.265 XP, determinístico', () => {
     const seed = fixture as StateSnapshot;
     const run = (state: StateSnapshot) => totalXp(state.attempts, state.now);
-    expect(run(seed)).toBe(1285);
+    expect(run(seed)).toBe(1265);
     expectDeterministic(run, seed);
   });
 });
@@ -74,7 +74,7 @@ describe('level', () => {
     [100, 2, 0, 200],
     [299, 2, 199, 1],
     [300, 3, 0, 300],
-    [1285, 5, 285, 215],
+    [1265, 5, 265, 235],
   ])('%i XP: nível %i, com %i e faltando %i', (total, expected, xpInLevel, xpToNext) => {
     expect(level(total)).toEqual({ level: expected, xpInLevel, xpToNext });
   });

@@ -56,6 +56,15 @@ export type History = {
 type MemoryRow = typeof memoryStates.$inferInsert;
 type ProofRow = typeof proofs.$inferInsert;
 
+/**
+ * O acerto que o Gregor vê. Na Explicação é sempre `null`: o app não corrige, e quem diz se
+ * ela vale é a nota da Jane (D-100). O banco guarda 0, porque a coluna é obrigatória.
+ */
+export const correctOf = (
+  dimension: (typeof items.$inferSelect)['dimension'],
+  stored: boolean,
+): boolean | null => (dimension === 'explicacao' ? null : stored);
+
 const isUpTo = (at: string, moment: string) => Date.parse(at) <= Date.parse(moment);
 
 // Por data e, no empate, por ID: a ordem que o Gregor espera.
@@ -68,7 +77,7 @@ function chronological(logs: readonly HistoryLog[]): HistoryLog[] {
 function toAttempt(log: HistoryLog) {
   return {
     kind: log.item.kind === 'cartao' ? 'cartao' : 'exercicio',
-    correct: log.correct,
+    correct: correctOf(log.item.dimension, log.correct),
     viewedSolution: log.viewedSolution,
     grade: log.grade as Grade | null, // CHECK review_logs_grade_range
     cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
@@ -87,7 +96,7 @@ function toEntry(log: HistoryLog, grade: HistoryGrade | undefined): ReviewHistor
     reviewLogId: log.id,
     itemId: log.itemId,
     at: log.reviewedAt,
-    correct: log.correct,
+    correct: correctOf(log.item.dimension, log.correct),
     viewedSolution: log.viewedSolution,
     answerMs: log.answerMs,
     reasoningChars: (log.reasoning ?? '').trim().length,

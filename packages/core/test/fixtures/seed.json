@@ -559,17 +559,7 @@
       "kind": "aberta",
       "dimension": "explicacao",
       "category": null,
-      "card": {
-        "dueAt": "2027-01-01T15:03:00.000Z",
-        "stability": 26.13257878,
-        "difficulty": 2.11121424,
-        "scheduledDays": 26,
-        "learningSteps": 0,
-        "reps": 2,
-        "lapses": 0,
-        "state": 2,
-        "lastReviewAt": "2026-12-06T15:03:00.000Z"
-      }
+      "card": null
     },
     {
       "itemId": "SEEDCAL0100000000000000I23",
@@ -1439,6 +1429,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "autonomia"
       ]
@@ -1453,6 +1444,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1465,6 +1457,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 11,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1477,6 +1470,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 12,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1489,6 +1483,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 9,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1501,6 +1496,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1513,6 +1509,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 21,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1525,6 +1522,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 17,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1537,6 +1535,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1549,6 +1548,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "conceitual"
       ]
@@ -1563,6 +1563,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1575,6 +1576,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1587,6 +1589,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1599,6 +1602,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "fluencia"
       ]
@@ -1613,6 +1617,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 15,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1625,6 +1630,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 1,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1637,6 +1643,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 10,
+      "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": []
     },
     {
@@ -1649,6 +1656,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 17,
+      "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": []
     },
     {
@@ -1661,6 +1669,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 30,
+      "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": []
     },
     {
@@ -1673,6 +1682,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 66,
+      "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": []
     },
     {
@@ -1685,6 +1695,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": [
         "problemas"
       ]
@@ -1693,12 +1704,13 @@
       "skillId": "SEEDCAL0100000000000000000",
       "itemId": "SEEDCAL0100000000000000I22",
       "at": "2026-11-25T15:39:00.000Z",
-      "correct": true,
+      "correct": null,
       "viewedSolution": false,
       "kind": "exercicio",
       "grade": null,
       "cardTry": null,
       "writtenChars": 413,
+      "roundId": null,
       "proofsEarned": [
         "explicacao"
       ]
@@ -1713,6 +1725,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1725,6 +1738,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 73,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1737,6 +1751,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1749,6 +1764,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "autonomia"
       ]
@@ -1763,6 +1779,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1775,6 +1792,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 34,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1787,6 +1805,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "autonomia"
       ]
@@ -1801,6 +1820,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1813,6 +1833,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 19,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1825,6 +1846,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1837,6 +1859,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "conceitual"
       ]
@@ -1851,6 +1874,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1863,6 +1887,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "conceitual"
       ]
@@ -1877,6 +1902,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1889,6 +1915,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 116,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1901,6 +1928,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 83,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1913,6 +1941,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1925,6 +1954,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 3,
+      "roundId": null,
       "proofsEarned": [
         "autonomia"
       ]
@@ -1939,6 +1969,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1951,6 +1982,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1963,6 +1995,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 12,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1975,6 +2008,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 81,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -1987,6 +2021,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": [
         "autonomia"
       ]
@@ -2001,6 +2036,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 37,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2013,6 +2049,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2025,6 +2062,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2037,6 +2075,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2049,6 +2088,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2061,6 +2101,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2073,6 +2114,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2085,6 +2127,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 11,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2097,6 +2140,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 12,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2109,6 +2153,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 9,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2121,6 +2166,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2133,6 +2179,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 21,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2145,6 +2192,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 17,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2157,6 +2205,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2169,6 +2218,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2181,6 +2231,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2193,6 +2244,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2205,6 +2257,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 15,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2217,6 +2270,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 1,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2229,6 +2283,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 10,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2241,6 +2296,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 17,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2253,6 +2309,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 13,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2265,6 +2322,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 66,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2277,18 +2335,20 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 14,
+      "roundId": null,
       "proofsEarned": []
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
       "itemId": "SEEDCAL0100000000000000I22",
       "at": "2026-12-06T15:03:00.000Z",
-      "correct": true,
+      "correct": null,
       "viewedSolution": false,
       "kind": "exercicio",
       "grade": null,
       "cardTry": null,
       "writtenChars": 413,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2301,6 +2361,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2313,6 +2374,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 73,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2325,6 +2387,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2337,6 +2400,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2349,6 +2413,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2361,6 +2426,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 34,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2373,6 +2439,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2385,6 +2452,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2397,6 +2465,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2409,6 +2478,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2421,6 +2491,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 19,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2433,6 +2504,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 37,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2445,6 +2517,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2457,6 +2530,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2469,6 +2543,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 83,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2481,6 +2556,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2493,6 +2569,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 13,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2505,6 +2582,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2517,6 +2595,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2529,6 +2608,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 30,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2541,6 +2621,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2553,6 +2634,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2565,6 +2647,7 @@
       "grade": 3,
       "cardTry": null,
       "writtenChars": 116,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2577,6 +2660,7 @@
       "grade": null,
       "cardTry": null,
       "writtenChars": 37,
+      "roundId": null,
       "proofsEarned": []
     },
     {
@@ -2589,6 +2673,7 @@
       "grade": 3,
       "cardTry": 1,
       "writtenChars": 0,
+      "roundId": null,
       "proofsEarned": []
     }
   ]
