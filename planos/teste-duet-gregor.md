@@ -240,3 +240,29 @@ Testes: de 1.194 para 1.259.
 
 - **D-103:** se duas respostas chegam juntas, a segunda é gravada com a hora logo depois da
   primeira; texto com caractere que o banco não guarda é recusado.
+- **D-104 (notas da Jane):** comentário diferente numa nota já importada é ignorado sem
+  aviso; se duas importações caem juntas, uma responde "tente de novo"; se o conteúdo for
+  reimportado antes da avaliação, a nota vale para o texto novo.
+
+## Ticket novo: ATL-180, importar as notas da Jane
+
+Feito. A resposta por escrito agora pode virar a prova de Explicação:
+
+1. `pnpm grades:export` cria, na pasta `imports/`, o arquivo com as respostas esperando nota.
+2. A Jane (o Claude) lê, avalia e escreve o arquivo de notas.
+3. `pnpm import:run <arquivo de notas>` grava a nota; se aprovar, a prova aparece (+40 XP).
+
+Como passou pela esteira: plano em `planos/ATL-180-notas-da-jane.md`, 2 revisores (nada
+bloqueou), ajudante Opus implementou e um outro validou do começo ao fim num banco de
+teste. A validação achou 2 falhas pequenas, já corrigidas.
+
+**Não existe ainda:** tela para importar e para ler o comentário da Jane.
+
+## Situação final da rodada 3
+
+- Lint, montagem e 1.293 testes passando (eram 1.194 no começo da rodada).
+- **Não verificado:** os testes no Docker de verdade, o CI e o SonarCloud (só rodam com PR).
+  Os testes rodaram no Node 22; o projeto pede o 24. Eu só simulei o Docker copiando os
+  mesmos arquivos.
+- Branch `teste-duet-gregor` no GitHub. Sem PR, sem merge, sem mexer na `main`. Nada
+  marcado como Concluído no Jira.
