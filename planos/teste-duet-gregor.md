@@ -104,6 +104,7 @@ Márcio** (são de tela).
 | ATL-34 | Sessão do dia: o Gregor monta o que estudar hoje, em 4 blocos, nos modos Completa e Curta, com o motivo de cada escolha | Pronto para revisar |
 | ATL-139 | Fase Aprender: um Ofício nunca tentado, com texto de estudo, começa com até 10 minutos de leitura | Pronto para revisar |
 | ATL-35 | Ofensiva (dias seguidos), XP e nível | Pronto para revisar |
+| ATL-27 | Os "bastidores" do app (rotas da API): ler matérias e configurações, importar, montar a sessão do dia e gravar respostas | Pronto para revisar |
 
 ## Commits
 
@@ -119,6 +120,11 @@ Márcio** (são de tela).
 | `926a316` | ATL-147: testes dos casos de borda |
 | `ec381cf` | ATL-99: ofensiva |
 | `989ca22` | ATL-100: XP e nível |
+| `ce4b9db` | ATL-83: rotas de leitura e configurações |
+| `20949e0` | ATL-84: rota de importação |
+| `fdc7719` | ATL-81: rota da sessão do dia |
+| `879fa03`, `92757ea`, `4f7409b` | ATL-82: gravação das respostas |
+| `fecf860`, `5c4c59b`, `4480d5b` | correções da validação (segurança e tamanhos) |
 
 ## Decisões para o Márcio conferir
 
@@ -135,14 +141,22 @@ Márcio** (são de tela).
   inicial.
 - **D-095 e D-096:** resposta com data no futuro (erro de relógio) não conta
   na ofensiva nem no XP; a tela mostra quanto falta para o próximo nível.
+- **D-097 (mexe no seu uso):** até existir login, o app só abre no próprio
+  computador; **o celular na rede de casa não acessa**. Para voltar atrás, tire
+  `-H 127.0.0.1` de `apps/web/package.json` e libere o endereço em
+  `ATELIE_HOSTS`. Na publicação (ATL-29) essa variável é obrigatória.
+- **D-098:** um item já respondido não pode mudar de tipo ao reimportar; o texto
+  dos materiais fica no banco.
+- **D-099:** o plano de estudo vale para o dia inteiro.
+- **D-100:** resposta por escrito sem nota da Jane não conta como certa nem como
+  errada; aprovada, vale 40 XP.
+- **D-101 e D-102:** quem corrige as alternativas é o servidor; reenviar não
+  duplica; há limites de tamanho para os textos.
 
 ## A lembrar
 
 - Importar as notas da Jane ainda não existe e não achei ticket para isso: falta
   criar.
-- No ATL-82, definir como a resposta por escrito é gravada antes da nota da Jane
-  (senão a revisão a trata como erro).
-- A rodada de 5 problemas se perde se o app fechar no meio (anotado no ATL-82).
 - Pequeno: um Ofício sem nenhum item (só se todos forem arquivados) ainda entra
   na sessão.
 - Pequeno: no reforço, revisões atrasadas de um Ofício podem passar na frente do
@@ -153,6 +167,3 @@ Márcio** (são de tela).
   aparece neles.
 - Reimportar uma matéria trocando o tipo de um item muda o XP antigo (anotado no
   ATL-84).
-- Antes de gravar a resposta por escrito (ATL-82), decidir se ela conta como
-  certa ou errada enquanto a Jane não dá a nota: muda o XP (40 ou 50) e a
-  confiança.
