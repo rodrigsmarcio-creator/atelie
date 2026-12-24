@@ -177,8 +177,13 @@ describe('Fluência procedimental', () => {
       [],
     ],
     [
+      'solução vista não conta como acerto',
+      [...on(DAY_1, 5), ...on(DAY_2, 4, { viewedSolution: true })],
+      [],
+    ],
+    [
       'solução vista não ocupa lugar na janela',
-      [...on(DAY_1, 5), ...on(DAY_1, 5, { viewedSolution: true }), ...on(DAY_2, 4)],
+      [...on(DAY_1, 5), ...on(DAY_1, 5, { viewedSolution: true, ...wrong }), ...on(DAY_2, 4)],
       ['fluencia:t14'],
     ],
   ])('%s', (_name, attempts, expected) => {
@@ -223,7 +228,17 @@ describe('Resolução de problemas', () => {
       [...round().slice(0, 3), problem('transferencia'), problem('nao_rotineira', wrong)],
       ['problemas:t5'],
     ],
-    ['solução vista no 5º, com 4 certos', round({ 0: { viewedSolution: true } }), []],
+    ['solução vista no 1º, com 4 certos', round({ 0: { viewedSolution: true } }), []],
+    [
+      'solução vista no 5º, com 4 certos',
+      [...round().slice(1), problem('rotineira', { viewedSolution: true })],
+      [],
+    ],
+    [
+      'duas rodadas intercaladas: vale só a que passou',
+      round({ 4: wrong }).flatMap((a, i) => [a, { ...round({}, 'r2')[i] }]),
+      ['problemas:t10'],
+    ],
     [
       'solução vista e item reposto na mesma rodada',
       [problem('rotineira', { viewedSolution: true }), ...round()],

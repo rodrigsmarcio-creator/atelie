@@ -53,6 +53,17 @@ describe('motivo', () => {
     expect(skillStatus(b, [ready, b]).reason[0]).toBe('pré-requisitos cumpridos');
   });
 
+  test('com só 2 dimensões que se aplicam, o próximo passo é dominar', () => {
+    const skill = makeSkill({
+      proofs: ['conceitual'],
+      notApplicable: ['fluencia', 'problemas', 'explicacao'],
+    });
+    expect(skillStatus(skill, []).reason).toEqual([
+      '1 de 2 dimensões provadas',
+      'para dominar, falta chegar a 2 dimensões',
+    ]);
+  });
+
   test('Em prática diz o que falta para liberar', () => {
     const withConcept = makeSkill({ proofs: ['conceitual'] });
     const without = makeSkill({ proofs: ['autonomia'] });

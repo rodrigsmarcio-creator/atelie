@@ -25,8 +25,10 @@ export function skillStatus(skill: SkillState, all: readonly SkillState[]): Skil
   if (proven.length === applicable.length) return { status: 'dominado', reason: [progress] };
   if (opensDependents(skill)) return { status: 'liberado', reason: [progress] };
 
-  const toUnlock = proven.includes('conceitual')
-    ? `para liberar, falta chegar a ${UNLOCK_MIN_DIMENSIONS} dimensões`
-    : 'para liberar, falta a Compreensão conceitual';
-  return { status: 'em_pratica', reason: [progress, toUnlock] };
+  // Com só 2 dimensões que se aplicam, a próxima prova já leva a Dominado.
+  const goal = applicable.length > UNLOCK_MIN_DIMENSIONS ? 'liberar' : 'dominar';
+  const missing = proven.includes('conceitual')
+    ? `para ${goal}, falta chegar a ${UNLOCK_MIN_DIMENSIONS} dimensões`
+    : `para ${goal}, falta a Compreensão conceitual`;
+  return { status: 'em_pratica', reason: [progress, missing] };
 }

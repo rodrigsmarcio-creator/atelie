@@ -116,8 +116,7 @@ os dependentes), **Dominado** (todas as dimensões que se aplicam).
 média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
 
 **Desbloqueio** — um Ofício abre quando cada pré-requisito tem pelo menos 2
-dimensões diferentes provadas, uma delas a Compreensão conceitual (está Liberado
-ou Dominado).
+dimensões diferentes provadas, uma delas a Compreensão conceitual.
 
 ## Planejamento
 
