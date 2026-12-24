@@ -22,7 +22,7 @@ export function applicableDimensions(skill: Pick<SkillState, 'notApplicable'>): 
 }
 
 /** As dimensões já provadas, entre as que se aplicam. Cada uma conta uma vez. */
-export function provenDimensions(skill: SkillState): ProofKind[] {
+export function provenDimensions(skill: Pick<SkillState, 'proofs' | 'notApplicable'>): ProofKind[] {
   return applicableDimensions(skill).filter((kind) => skill.proofs.some((p) => p.kind === kind));
 }
 

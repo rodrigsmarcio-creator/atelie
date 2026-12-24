@@ -78,6 +78,15 @@ describe('needsReview', () => {
     expect(needsReview(makeSkill(), [item('a', card)], at(90))).toBe(false);
   });
 
+  test('prova de dimensão que não se aplica não conta; outra que se aplica, sim', () => {
+    const memory = [item('a', card)];
+    const notApplicable: SkillState['notApplicable'] = ['fluencia'];
+    const only = makeSkill({ proofs: ['fluencia'], notApplicable });
+    const both = makeSkill({ proofs: ['fluencia', 'autonomia'], notApplicable });
+    expect(needsReview(only, memory, at(90))).toBe(false);
+    expect(needsReview(both, memory, at(90))).toBe(true);
+  });
+
   test('nos 8 Ofícios do seed, só o Redes 1', () => {
     const skills = fixture.skills as SkillState[];
     const memory = fixture.memory as MemoryItem[];

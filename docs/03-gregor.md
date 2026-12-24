@@ -329,7 +329,7 @@ needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
 ```
 
 - Item sem cartão (`card: null`) fica fora da média. Sem nenhum item com cartão, ou
-  em Ofício sem prova, `needsReview` é `false` (D-090); os itens vencidos dele
+  em Ofício sem prova que se aplique (D-083), `needsReview` é `false` (D-090); os itens vencidos dele
   seguem indo para a revisão pela data.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.

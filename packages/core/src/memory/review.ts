@@ -5,6 +5,7 @@ import {
   QUESTION_GRADE_WRONG,
   RETENTION_TARGET,
 } from '../params';
+import { provenDimensions } from '../mastery/mastery';
 import type { Attempt, Grade, ISODate, MemoryItem, SkillState } from '../types';
 import { retrievability } from './fsrs-adapter';
 
@@ -36,14 +37,14 @@ export function gradeOf(attempt: GradedAttempt): Grade | null {
 
 /**
  * O marcador "Precisa revisar": a recuperabilidade média dos itens do Ofício com
- * cartão está abaixo da meta. Só em Ofício com prova; nunca tira prova.
+ * cartão está abaixo da meta. Só em Ofício com prova que se aplica (D-083); nunca tira prova.
  */
 export function needsReview(
-  skill: Pick<SkillState, 'id' | 'proofs'>,
+  skill: Pick<SkillState, 'id' | 'proofs' | 'notApplicable'>,
   memory: readonly MemoryItem[],
   now: ISODate,
 ): boolean {
-  if (skill.proofs.length === 0) return false;
+  if (provenDimensions(skill).length === 0) return false;
   const values = memory.flatMap((item) =>
     item.skillId === skill.id && item.card !== null ? [retrievability(item.card, now)] : [],
   );

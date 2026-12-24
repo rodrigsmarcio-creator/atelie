@@ -112,8 +112,8 @@ liberam; não olha se o próprio pré-requisito está bloqueado),
 conceitual), **Liberado** (2 ou mais, uma delas a Compreensão conceitual; abre
 os dependentes), **Dominado** (todas as dimensões que se aplicam).
 
-**Precisa revisar** — marcador de um Ofício com prova cuja recuperabilidade
-média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
+**Precisa revisar** — marcador de um Ofício com alguma prova que se aplica cuja
+recuperabilidade média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
 
 **Desbloqueio** — um Ofício abre quando cada pré-requisito tem pelo menos 2
 dimensões diferentes provadas, uma delas a Compreensão conceitual.
