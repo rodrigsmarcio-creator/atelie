@@ -1,0 +1,87 @@
+import { createEmptyCard, fsrs, FSRSVersion } from 'ts-fsrs';
+import { RETENTION_TARGET } from '../params';
+import type { Grade, ISODate, MemoryCard } from '../types';
+
+// O FSRS atrás de um adaptador (docs/03-gregor.md, seção 3; C-02, C-03, C-17). Só
+// este arquivo importa `ts-fsrs`: pesos e passos curtos são os padrões da versão.
+
+/** Vai para `memory_states.algo_version`: diz com qual versão o cartão foi calculado. */
+export const MEMORY_ALGO_VERSION = `fsrs-${FSRSVersion.replace(/^v(\S+).*$/, '$1')}`;
+
+// Sem o sorteio de intervalo (`enable_fuzz`): a mesma entrada dá sempre a mesma saída.
+const scheduler = fsrs({ request_retention: RETENTION_TARGET, enable_fuzz: false });
+
+// A biblioteca conta os dias em UTC, que vira às 21h de São Paulo. Aqui ela recebe
+// o dia de calendário do usuário, escrito como meia-noite UTC (D-090).
+function calendarDay(at: ISODate, timezone: string): Date {
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(at));
+  return new Date(`${day}T00:00:00.000Z`);
+}
+
+/** O cartão depois da revisão feita em `now`. `null` é a primeira revisão do item. */
+export function schedule(
+  card: MemoryCard | null,
+  grade: Grade,
+  now: ISODate,
+  timezone: string,
+): MemoryCard {
+  // No mesmo dia a biblioteca não perceberia: ela só compara os dias.
+  if (card !== null && Date.parse(now) < Date.parse(card.lastReviewAt)) {
+    throw new Error(`Revisão em ${now}, anterior à última (${card.lastReviewAt}).`);
+  }
+  const today = calendarDay(now, timezone);
+  const current =
+    card === null
+      ? createEmptyCard(today)
+      : {
+          due: today, // a biblioteca não usa o vencimento antigo
+          stability: card.stability,
+          difficulty: card.difficulty,
+          elapsed_days: 0, // recalculado por ela, pelas datas
+          scheduled_days: card.scheduledDays,
+          learning_steps: card.learningSteps,
+          reps: card.reps,
+          lapses: card.lapses,
+          state: card.state,
+          last_review: calendarDay(card.lastReviewAt, timezone),
+        };
+  const next = scheduler.next(current, today, grade).card;
+  // O intervalo sai da biblioteca e conta a partir da hora de verdade.
+  const interval = next.due.getTime() - today.getTime();
+  return {
+    dueAt: new Date(Date.parse(now) + interval).toISOString(),
+    stability: next.stability,
+    difficulty: next.difficulty,
+    scheduledDays: next.scheduled_days,
+    learningSteps: next.learning_steps,
+    reps: next.reps,
+    lapses: next.lapses,
+    state: next.state,
+    lastReviewAt: now,
+  };
+}
+
+/** A chance de lembrar em `now`, de 0 a 1. Nunca gravar: depende do tempo decorrido. */
+export function retrievability(card: MemoryCard, now: ISODate): number {
+  return scheduler.get_retrievability(
+    {
+      due: card.dueAt,
+      stability: card.stability,
+      difficulty: card.difficulty,
+      elapsed_days: 0,
+      scheduled_days: card.scheduledDays,
+      learning_steps: card.learningSteps,
+      reps: card.reps,
+      lapses: card.lapses,
+      state: card.state,
+      last_review: card.lastReviewAt,
+    },
+    now,
+    false,
+  );
+}

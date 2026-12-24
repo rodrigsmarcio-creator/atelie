@@ -5,5 +5,7 @@ export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';
 export { evaluateProofs } from './mastery/proof';
 export { skillStatus } from './mastery/status';
+export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
+export { gradeOf, needsReview } from './memory/review';
 export * from './params';
 export type * from './types';

@@ -23,8 +23,9 @@ isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
 skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
 findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard   // null = primeira revisão
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard   // null = primeira revisão
 retrievability(card: MemoryCard, now: ISODate) -> 0..1
+gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }

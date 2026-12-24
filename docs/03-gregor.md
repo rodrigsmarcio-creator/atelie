@@ -297,12 +297,16 @@ Base: C-02, C-03, C-17.
 Não existe v0 com intervalos fixos. O adaptador `fsrs-adapter.ts` expõe:
 
 ```ts
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard
 retrievability(card: MemoryCard, now: ISODate) -> 0..1
 ```
 
 - `schedule` com `null` é a primeira revisão: é assim que o cartão nasce. A data
-  da próxima revisão fica só em `card.dueAt`.
+  da próxima revisão fica só em `card.dueAt`. Revisão com data anterior à última
+  falha.
+- O `timezone` define o dia (D-090). O `ts-fsrs` conta os dias em UTC, que vira às
+  21h de São Paulo; o adaptador entrega a ele o dia de calendário do usuário e soma
+  o intervalo devolvido ao `now` de verdade.
 - Nunca armazenar recuperabilidade; calcular do tempo decorrido.
 - `memory_states` é cache de `review_logs` e pode ser reconstruído
   (`pnpm memory:rebuild`). Trocar a versão do algoritmo muda só este arquivo e
@@ -311,7 +315,10 @@ retrievability(card: MemoryCard, now: ISODate) -> 0..1
   quanto ao valor).
 - Nota de um item: cartão usa a nota dada (Errei=1, Difícil=2, Bom=3, Fácil=4);
   questão usa 1 se errou e 3 se acertou (`QUESTION_GRADE_WRONG` e
-  `QUESTION_GRADE_CORRECT`, hipótese).
+  `QUESTION_GRADE_CORRECT`, hipótese). Quem dá a nota é
+  `gradeOf(attempt) -> Grade | null`, que também aplica o teto do cartão (seção 7);
+  o `review_logs` guarda a nota como foi dada. `null` é "não agenda revisão":
+  solução vista ou cartão sem nota (D-090).
 
 **Revisão de Ofício, inclusive dominado.** A revisão do Ofício vem dos
 itens dele:
@@ -321,7 +328,9 @@ recuperabilidadeDoOficio        = média de retrievability(itens do Ofício com 
 needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
 ```
 
-- Item sem cartão (`card: null`) fica fora da média.
+- Item sem cartão (`card: null`) fica fora da média. Sem nenhum item com cartão, ou
+  em Ofício sem prova, `needsReview` é `false` (D-090); os itens vencidos dele
+  seguem indo para a revisão pela data.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
