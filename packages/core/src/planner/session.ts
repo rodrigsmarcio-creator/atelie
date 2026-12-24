@@ -140,7 +140,7 @@ function planPractice(
 }
 
 // Cópia de verdade: mexer na sessão não pode mexer nos números do Gregor.
-const copyParams = () => JSON.parse(JSON.stringify(params)) as Record<string, ParamValue>;
+const copyParams = () => JSON.parse(JSON.stringify({ ...params })) as Record<string, ParamValue>;
 
 /**
  * Monta a sessão do dia. `rng`, com semente, só muda a ordem dos itens dentro de um

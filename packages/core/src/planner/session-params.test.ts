@@ -1,0 +1,34 @@
+import { expect, test, vi } from 'vitest';
+import fixture from '../../test/fixtures/seed.json';
+import { expectDeterministic } from '../testing/expect-deterministic';
+import type { StateSnapshot } from '../types';
+import { planSession } from './session';
+
+// Outros números no lugar dos de `params.ts`: arquivo à parte, porque a troca vale para
+// todo ele. Janela de erro maior, e uma Curta que não comporta nenhum item de prática.
+vi.mock('../params', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  ERROR_WINDOW_DAYS: 30,
+  BLOCK_MINUTES_SHORT: { revisao_previa: 1, materia_nova: 25, reforco: 1, cartoes: 1 },
+}));
+
+const seed = fixture as StateSnapshot;
+
+test('mudar um número muda o breakdown e os params, e segue determinístico', () => {
+  const session = planSession(seed, 'completa');
+  // Com 30 dias, o erro de 25/11 também conta; com 14, só o do Máximos e mínimos.
+  expect(session.blocks[2]?.items.map((item) => item.breakdown.errosRecentes)).toEqual([1, 1]);
+  expect(session.params.ERROR_WINDOW_DAYS).toBe(30);
+  expectDeterministic((state) => planSession(state, 'completa'), seed);
+});
+
+test('bloco que não comporta nenhum item é pulado com motivo; o bloco 2, nunca', () => {
+  const { blocks } = planSession(seed, 'curta');
+  expect(blocks.map((block) => block.skipped)).toEqual([true, false, true, true]);
+  expect(blocks.map((block) => block.reason[0])).toEqual([
+    'o bloco de 1 min não comporta nenhum exercício',
+    '1 Ofício para estudar',
+    'o bloco de 1 min não comporta nenhum exercício',
+    'o bloco de 1 min não comporta nenhum cartão',
+  ]);
+});
