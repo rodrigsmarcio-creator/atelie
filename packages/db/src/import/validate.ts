@@ -9,13 +9,29 @@ import {
 } from './check';
 import { citedMaterials } from './material';
 import type { ContentFile, ParsedImportFile } from './schema';
-import { loadImportState, type ImportState } from './state';
+import { loadImportState, type ImportState, type StateExam } from './state';
 
 // Conferência do arquivo contra o banco (docs/09-schema-importacao.md). Soma o
 // que o `check.ts` já confere sozinho (ID repetido, quantidade de itens, avisos)
 // com o que só o banco sabe: pré-requisito, ciclo, `depth` e conflitos de ID e
 // nome. `validateContent` é pura sobre o estado lido; só `validateImportFile`
 // toca no banco, e só para ler.
+
+/**
+ * Os campos de prova que o arquivo mudaria num item que já existe. O XP, a revisão e as
+ * provas são refeitos do histórico com os valores atuais do item: trocar um deles mudaria o
+ * passado (D-098).
+ */
+export function changedExamFields(item: ContentFile['items'][number], exam: StateExam): string[] {
+  const pairs: [name: string, next: unknown, current: unknown][] = [
+    ['kind', item.kind, exam.kind],
+    ['dimension', item.dimension ?? null, exam.dimension],
+    ['category', item.category ?? null, exam.category],
+    ['evidence', item.evidence ?? null, exam.evidence],
+    ['expected_seconds', item.expected_seconds ?? null, exam.expectedSeconds],
+  ];
+  return pairs.filter(([, next, current]) => next !== current).map(([name]) => name);
+}
 
 function checkAgainstDatabase(file: ContentFile, state: ImportState): CheckIssue[] {
   const errors: CheckIssue[] = [];
@@ -128,6 +144,16 @@ function checkAgainstDatabase(file: ContentFile, state: ImportState): CheckIssue
         path: `items[${i}].id`,
         message: `o ID já é de um item de outro Ofício (${owner})`,
       });
+    }
+    // 26: item já respondido não muda de tipo nem de papel nas provas.
+    const exam = state.itemExams.get(item.id);
+    if (exam?.answered === true) {
+      for (const field of changedExamFields(item, exam)) {
+        errors.push({
+          path: `items[${i}].${field}`,
+          message: `o item já foi respondido, e mudar "${field}" alteraria o histórico; crie outro item, com ID novo`,
+        });
+      }
     }
     // 25: o Ofício do item existe no arquivo ou no banco.
     if (!fileSkills.has(item.skill_id) && !state.skills.has(item.skill_id)) {

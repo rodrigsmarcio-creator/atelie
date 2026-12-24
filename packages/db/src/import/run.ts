@@ -7,16 +7,18 @@ import {
   materials,
   materialSkills,
   programs,
+  reviewLogs,
   skillPrereqs,
   skills,
   subjects,
 } from '../schema';
 import type { CheckIssue } from './check';
+import { abortIf } from '../guard';
 import { newId } from './ids';
 import { citedMaterials, materialKind, materialTitle } from './material';
 import type { ContentFile, ParsedImportFile } from './schema';
 import { loadImportState } from './state';
-import { validateContent } from './validate';
+import { changedExamFields, validateContent } from './validate';
 
 // Grava o arquivo de conteúdo (docs/09-schema-importacao.md, "Idempotência"):
 // upsert por ID, tudo ou nada. O arquivo é conferido contra o banco antes; se
@@ -44,7 +46,9 @@ export type RunSummary = {
 };
 
 export type RunResult =
-  { ok: true; summary: RunSummary } | { ok: false; errors: CheckIssue[]; warnings: CheckIssue[] };
+  | { ok: true; summary: RunSummary }
+  // `conflict`: o arquivo valia, mas o banco mudou entre a conferência e a gravação.
+  | { ok: false; errors: CheckIssue[]; warnings: CheckIssue[]; conflict?: true };
 
 // Só os campos que o arquivo trouxe: o resto fica como está no banco ("campo
 // opcional omitido não apaga", docs/09).
@@ -352,29 +356,53 @@ export async function runImport(
   const itemsInserted = content.items.length - itemsExisting;
 
   // Um lote só: o libsql roda tudo numa transação e desfaz tudo se um comando
-  // falhar. As leituras acima já conferiram o arquivo; a transação é só para a
-  // gravação (um único usuário, sem outra importação ao mesmo tempo).
-  await db.batch(
-    buildStatements(
-      db,
-      content,
-      now,
-      {
-        id: importId,
-        kind: 'conteudo',
-        fileName: context.fileName,
-        fileHash: context.fileHash,
-        ranAt: now,
-        skillsInserted,
-        itemsInserted,
-        gradesInserted: 0,
-        // "Pulados" são os que já existiam, atualizados ou idênticos (D-066).
-        skipped: skillsExisting + itemsExisting,
-      },
-      newMaterials,
-      materialIdByName,
-    ),
-  );
+  // falhar. As leituras acima já conferiram o arquivo. A guarda cobre a tentativa que
+  // chega entre a conferência e a gravação num item que o arquivo muda (recusa 26).
+  const changing = content.items
+    .filter((item) => {
+      const exam = state.itemExams.get(item.id);
+      return exam !== undefined && !exam.answered && changedExamFields(item, exam).length > 0;
+    })
+    .map((item) => item.id);
+  const answeredNow = db
+    .select({ id: reviewLogs.id })
+    .from(reviewLogs)
+    .where(inArray(reviewLogs.itemId, changing))
+    .limit(1);
+  try {
+    await db.batch([
+      abortIf(db, sql`EXISTS ${answeredNow}`),
+      ...buildStatements(
+        db,
+        content,
+        now,
+        {
+          id: importId,
+          kind: 'conteudo',
+          fileName: context.fileName,
+          fileHash: context.fileHash,
+          ranAt: now,
+          skillsInserted,
+          itemsInserted,
+          gradesInserted: 0,
+          // "Pulados" são os que já existiam, atualizados ou idênticos (D-066).
+          skipped: skillsExisting + itemsExisting,
+        },
+        newMaterials,
+        materialIdByName,
+      ),
+    ]);
+  } catch (error) {
+    if ((await answeredNow).length === 0) throw error;
+    return {
+      ok: false,
+      conflict: true,
+      errors: [
+        { path: 'items', message: 'um item do arquivo foi respondido agora; tente de novo' },
+      ],
+      warnings: validation.warnings,
+    };
+  }
 
   return {
     ok: true,

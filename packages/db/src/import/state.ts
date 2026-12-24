@@ -16,6 +16,11 @@ export type StateSkill = {
   notApplicable: readonly NotApplicableDimension[];
 };
 
+export type StateExam = Pick<
+  typeof items.$inferSelect,
+  'kind' | 'dimension' | 'category' | 'evidence' | 'expectedSeconds'
+> & { answered: boolean };
+
 export type ImportState = {
   // Matéria que já tem o ID do arquivo e matéria que já tem o nome dele.
   subjectById: { id: string; name: string; programId: string | null } | undefined;
@@ -31,6 +36,8 @@ export type ImportState = {
   items: readonly ExistingItem[];
   // Dono de cada item do arquivo que já existe, arquivado ou não.
   itemOwners: ReadonlyMap<string, string>;
+  // Os campos de prova de cada um desses itens, e se ele já tem tentativa.
+  itemExams: ReadonlyMap<string, StateExam>;
   // Materiais citados por ID no arquivo que existem no banco.
   materialIds: ReadonlySet<string>;
   // Materiais citados por nome (nome exato = `path` ou `url`) que já existem, com o ID.
@@ -105,7 +112,21 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
   const ownerRows =
     fileItemIds.length > 0
       ? await db
-          .select({ id: items.id, skillId: items.skillId })
+          .select({
+            id: items.id,
+            skillId: items.skillId,
+            kind: items.kind,
+            dimension: items.dimension,
+            category: items.category,
+            evidence: items.evidence,
+            expectedSeconds: items.expectedSeconds,
+            // Nomes por extenso: num SELECT de uma tabela só, o Drizzle tira o prefixo das
+            // colunas, e `id` viraria o da tentativa.
+            answered:
+              sql`EXISTS (SELECT 1 FROM review_logs WHERE review_logs.item_id = items.id)`.mapWith(
+                Boolean,
+              ),
+          })
           .from(items)
           .where(inArray(items.id, fileItemIds))
       : [];
@@ -154,6 +175,7 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
       category: row.category ?? null,
     })),
     itemOwners: new Map(ownerRows.map((row) => [row.id, row.skillId])),
+    itemExams: new Map(ownerRows.map((row) => [row.id, row])),
     materialIds: new Set(
       materialRows.filter((row) => cited.ids.includes(row.id)).map((row) => row.id),
     ),

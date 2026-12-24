@@ -299,8 +299,9 @@ CHECKs por tipo (D-063): `(path IS NOT NULL) = (kind IN ('pdf','markdown'))`,
 `(url IS NOT NULL) = (kind IN ('video','link'))`, `body` só em `nota` e
 `markdown`, e obrigatório em `nota`. O `markdown` é o `.md` guardado até a Jane
 transformá-lo em JSON (D-028). Enviado pela tela, ele guarda o nome em `path` e
-o texto em `body` (D-036); citado por nome, só o `path`. Detalhes no ticket da
-Biblioteca. Extração de PDF e de link: fora do MVP.
+o texto em `body` (D-036); citado por nome, só o `path`. Quando o texto chega, o
+material citado é achado pelo caminho exato ou, se o nome veio sem pasta, pelo
+nome do arquivo, quando só um o usa; texto já guardado não é trocado (D-098). Extração de PDF e de link: fora do MVP.
 
 `UNIQUE (path)` e `UNIQUE (url)`. No SQLite, `NULL` não colide com `NULL`, então
 o UNIQUE só vale onde a coluna está preenchida. São a chave do **material

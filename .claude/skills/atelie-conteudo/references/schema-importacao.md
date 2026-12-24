@@ -216,6 +216,11 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
     silêncio).
 24. Item cujo ID já existe em outro Ofício.
 25. Item com `skill_id` que não existe no arquivo nem no banco.
+26. Item já respondido com `kind`, `dimension`, `category`, `evidence` ou
+    `expected_seconds` diferente do que está no banco: o XP, a revisão e as
+    provas são refeitos do histórico e mudariam. Crie outro item, com ID novo
+    (D-098). Corrigir enunciado, alternativas, resposta e explicação continua
+    valendo.
 
 Avisos (não recusam): Ofício sem `description`; `lane` repetido no mesmo
 `depth` e matéria (vai sobrepor na Árvore); item com `prompt` igual a outro;

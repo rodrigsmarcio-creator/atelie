@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { items } from '../schema';
 import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
 import {
   SKILL_A,
@@ -762,6 +764,73 @@ describe.each(REFUSALS)('recusa $number: $title', (refusal) => {
       message: expect.stringContaining(invalid.message),
     });
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe('26: item já respondido não muda de tipo nem de papel nas provas', () => {
+  const answer = (id: string) =>
+    insertRow(db.$client, 'review_logs', {
+      ...baseRows.review_logs,
+      item_id: id,
+      skill_id: SKILL_A,
+    });
+  const change = (index: number, patch: Raw, drop: string[] = []) =>
+    patchItem(file, index, patch, drop);
+  let file: Raw;
+  beforeEach(async () => {
+    file = completeFile();
+    expect((await importar(file)).ok).toBe(true);
+  });
+  const idAt = (index: number) => String((file['items'] as Raw[])[index]?.['id']);
+
+  test.each<[field: string, index: number, patch: Raw, drop: string[]]>([
+    ['kind', CARTAO, { kind: 'aberta' }, []],
+    ['dimension', FLUENCIA, {}, ['dimension', 'expected_seconds']],
+    ['category', 16, { category: 'transferencia' }, []],
+    ['evidence', ABERTO, { evidence: 'discriminacao' }, []],
+    ['expected_seconds', FLUENCIA, { expected_seconds: 77 }, []],
+  ])('%s: passa sem tentativa e é recusado depois dela', async (field, index, patch, drop) => {
+    const changed = change(index, patch, drop);
+    await answer(idAt(index));
+    const before = await snapshot();
+    const refused = await importar(changed);
+    expect(refused).toMatchObject({ ok: false });
+    if (!refused.ok) {
+      expect(refused.errors.map(({ path }) => path)).toContain(`items[${index}].${field}`);
+      expect(refused.conflict).toBeUndefined();
+    }
+    expect(await snapshot()).toEqual(before);
+
+    await db.$client.execute('DELETE FROM review_logs');
+    expect((await importar(changed)).ok).toBe(true);
+  });
+
+  test('corrigir enunciado, resposta e explicação de item respondido continua valendo', async () => {
+    await answer(idAt(MULTIPLA_ESCOLHA));
+    const fixed = change(MULTIPLA_ESCOLHA, {
+      prompt: 'Enunciado corrigido.',
+      answer: 2,
+      explanation: 'Explicação corrigida, com mais de vinte caracteres.',
+    });
+    expect((await importar(fixed)).ok).toBe(true);
+  });
+
+  test('tentativa que chega entre a conferência e a gravação: conflito, sem gravar nada', async () => {
+    const batch = db.batch.bind(db) as (...args: unknown[]) => Promise<never>;
+    const spy = vi.spyOn(db, 'batch').mockImplementation((async (...args: unknown[]) => {
+      await answer(idAt(CARTAO));
+      return batch(...args);
+    }) as never);
+    const before = await snapshot();
+    const result = await importar(change(CARTAO, { kind: 'aberta' }));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: false, conflict: true });
+    expect(await snapshot()).toEqual(before);
+    const [row] = await db
+      .select()
+      .from(items)
+      .where(eq(items.id, idAt(CARTAO)));
+    expect(row?.kind).toBe('cartao');
   });
 });
 

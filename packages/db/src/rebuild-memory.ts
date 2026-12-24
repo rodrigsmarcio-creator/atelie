@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { createDb, type Db } from './client';
 import { deriveMemory } from './derive-memory';
+import { abortIf } from './guard';
 import { readDatabaseEnv } from './migrate';
 import { parseTimezone, TIMEZONE_KEY } from './queries/settings';
 import {
@@ -111,13 +112,12 @@ export async function rebuildMemory(
     timezone: parseTimezone(timezoneRows[0]?.value),
   });
 
-  // A guarda: se entrou tentativa ou nota desde a leitura, a linha com `reps` negativo
-  // viola o CHECK e o lote inteiro é desfeito, antes do DELETE.
-  const guard = db.run(sql`
-    INSERT INTO memory_states (item_id, algo_version, reps, created_at, updated_at)
-    SELECT 'guarda', 'guarda', -1, '', ''
-    WHERE (SELECT count(*) FROM review_logs) <> ${logs.length}
-       OR (SELECT count(*) FROM explanation_grades) <> ${grades.length}`);
+  // Se entrou tentativa ou nota desde a leitura, nada é gravado nem apagado.
+  const guard = abortIf(
+    db,
+    sql`(SELECT count(*) FROM review_logs) <> ${logs.length}
+      OR (SELECT count(*) FROM explanation_grades) <> ${grades.length}`,
+  );
   const writes: BatchItem<'sqlite'>[] = [
     db.delete(memoryStates),
     ...chunks(derived.memoryStates).map((rows) => db.insert(memoryStates).values(rows)),

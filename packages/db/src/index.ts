@@ -5,6 +5,7 @@ export * from './schema';
 export * from './import';
 export { ULID_PATTERN } from './import/schema';
 export * from './queries/items';
+export * from './queries/materials';
 export * from './queries/progress';
 export * from './queries/settings';
 export * from './queries/skills';

@@ -169,6 +169,7 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
 | `GET /api/progress` | XP, nível e ofensiva |
 | `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
+| `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação; `.md` guarda o texto no banco |
 
 ### Google Agenda
 
