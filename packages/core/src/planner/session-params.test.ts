@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import fixture from '../../test/fixtures/seed.json';
 import { expectDeterministic } from '../testing/expect-deterministic';
+import { makeSkill, makeState } from '../testing/builders';
 import type { StateSnapshot } from '../types';
 import { planSession } from './session';
 
@@ -9,6 +10,7 @@ import { planSession } from './session';
 vi.mock('../params', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   ERROR_WINDOW_DAYS: 30,
+  LEARN_MINUTES: 4,
   BLOCK_MINUTES_SHORT: { revisao_previa: 1, materia_nova: 25, reforco: 1, cartoes: 1 },
 }));
 
@@ -31,4 +33,10 @@ test('bloco que não comporta nenhum item é pulado com motivo; o bloco 2, nunca
     'o bloco de 1 min não comporta nenhum exercício',
     'o bloco de 1 min não comporta nenhum cartão',
   ]);
+});
+
+test('a duração da fase Aprender vem de params', () => {
+  const session = planSession(makeState({ skills: [makeSkill({ hasStudy: true })] }), 'completa');
+  expect(session.blocks[1]?.items[0]?.learnMinutes).toBe(4);
+  expect(session.params).toMatchObject({ LEARN_MINUTES: 4, LEARN_MAX_SHARE: 0.5 });
 });

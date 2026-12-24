@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { makeAttempt, makeSkill, makeState, NOW } from '../testing/builders';
+import { mastery } from '../mastery/mastery';
+import fixture from '../../test/fixtures/seed.json';
+import { makeAttempt, makeItem, makeSkill, makeState, NOW, seededRng } from '../testing/builders';
+import { expectDeterministic } from '../testing/expect-deterministic';
 import type { Attempt, SessionMode, SkillState, StateSnapshot } from '../types';
 import { planSession } from './session';
 
@@ -46,5 +49,130 @@ describe('quando aparece', () => {
     expect(item?.learnMinutes).toBe(0);
     expect(item?.reason).toContain('Ofício em andamento');
     expect(item?.reason.join()).not.toContain('Aprender');
+  });
+});
+
+describe('quanto dura', () => {
+  test.each([
+    [40, 'completa', 40, 10],
+    [40, 'curta', 25, 10], // estudo parcial
+    [15, 'completa', 15, 7],
+    [10, 'completa', 10, 5],
+  ] as const)('Ofício de %i min na %s: %i min, %i de leitura', (needed, mode, minutes, learn) => {
+    const state = makeState({
+      skills: [newSkill({ estimatedMinutes: needed })],
+      attempts: [other],
+    });
+    expect(studyBlock(state, mode)?.items[0]).toMatchObject({ minutes, learnMinutes: learn });
+  });
+
+  test('com 1 min não há fase; sem texto, o motivo é a falta de texto', () => {
+    const short = first(newSkill({ estimatedMinutes: 1 }));
+    expect(short?.learnMinutes).toBe(0);
+    expect(short?.reason).toContain('sem fase Aprender: o tempo é curto demais');
+    const noText = first(newSkill({ estimatedMinutes: 1, hasStudy: false }));
+    expect(noText?.reason.filter((r) => r.includes('Aprender'))).toEqual([NO_TEXT]);
+  });
+
+  test('vários novos no bloco: cada um com a sua fase, e o sem texto sem ela', () => {
+    const skills = [
+      newSkill({ id: 'A', estimatedMinutes: 20 }),
+      newSkill({ id: 'B', estimatedMinutes: 15, hasStudy: false }),
+      newSkill({ id: 'C', estimatedMinutes: 15 }),
+    ];
+    const block = studyBlock(makeState({ skills, attempts: [other] }));
+    expect(block?.minutes).toBe(50);
+    expect(block?.items.map((i) => [i.skillId, i.minutes, i.learnMinutes])).toEqual([
+      ['A', 20, 10],
+      ['B', 15, 0],
+      ['C', 15, 7],
+    ]);
+  });
+});
+
+// O seed não tem texto de estudo: aqui, todos os Ofícios ganham.
+const seed = fixture as StateSnapshot;
+const withStudy = (state: StateSnapshot): StateSnapshot => ({
+  ...state,
+  skills: state.skills.map((skill) => ({ ...skill, hasStudy: true })),
+});
+const newcomer: StateSnapshot = {
+  ...seed,
+  skills: seed.skills.map((skill) => ({ ...skill, proofs: [], errors: [] })),
+  memory: seed.memory.map((item) => ({ ...item, card: null })),
+  attempts: [],
+};
+
+describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
+  const plan = (state: StateSnapshot) => planSession(state, mode);
+
+  test('usuário novo: a fase nos dois Ofícios, repartidos', () => {
+    const items = studyBlock(withStudy(newcomer), mode)?.items;
+    expect(items?.map((i) => [i.minutes, i.learnMinutes])).toEqual(
+      mode === 'completa'
+        ? [
+            [25, 10],
+            [25, 10],
+          ]
+        : [
+            [13, 6],
+            [12, 6],
+          ],
+    );
+  });
+
+  test('ter texto só muda learnMinutes e o motivo do bloco 2', () => {
+    for (const state of [seed, newcomer]) {
+      const strip = (session: ReturnType<typeof plan>) => ({
+        ...session,
+        blocks: session.blocks.map((block) => ({
+          ...block,
+          items: block.items.map((item) => ({
+            ...item,
+            learnMinutes: 0,
+            reason: item.reason.filter((r) => !r.includes('fase Aprender')),
+          })),
+        })),
+      });
+      expect(strip(plan(withStudy(state)))).toEqual(strip(plan(state)));
+    }
+  });
+
+  test('nos blocos 1, 3 e 4 não há leitura', () => {
+    const blocks = plan(withStudy(seed)).blocks.filter((block) => block.kind !== 'materia_nova');
+    const practiced = blocks.flatMap((block) => block.items);
+    expect(practiced.length).toBeGreaterThan(0);
+    expect(practiced.every((item) => item.learnMinutes === 0)).toBe(true);
+  });
+
+  test('determinístico, também com sorteio e com a entrada em outra ordem', () => {
+    const state = withStudy(newcomer);
+    expectDeterministic(plan, state);
+    expectDeterministic((s) => planSession(s, mode, seededRng(42)), state);
+    expect(plan({ ...state, skills: [...state.skills].reverse() })).toEqual(plan(state));
+  });
+});
+
+// XP e ofensiva saem só de `attempts`. O teste direto, com `xpOf` e `streak`, é do ATL-99 e
+// do ATL-100: essas contas ainda não existem.
+describe('ler não conta', () => {
+  const skill = newSkill();
+  const state = makeState({ skills: [skill], memory: [makeItem('a')] });
+
+  test('domínio: segue em 0 dimensões depois de planejar a fase', () => {
+    expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(10);
+    expect(mastery(skill, NOW)).toMatchObject({ dimensions: 0, confidence: 0 });
+  });
+
+  test('a fase não traz item a responder nem cria tentativa', () => {
+    expect(studyBlock(state)?.items[0]?.itemIds).toEqual([]);
+    expect(state.attempts).toEqual([]);
+  });
+
+  test('no dia seguinte, sem ter respondido nada, a fase volta; com uma resposta, não', () => {
+    const tomorrow = { ...state, now: '2026-12-16T15:00:00.000Z' };
+    expect(studyBlock(tomorrow)?.items[0]?.learnMinutes).toBe(10);
+    const answered = { ...tomorrow, attempts: [makeAttempt('a', NOW)] };
+    expect(studyBlock(answered)?.items[0]?.learnMinutes).toBe(0);
   });
 });
