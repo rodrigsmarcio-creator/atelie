@@ -107,25 +107,28 @@ const itemSourceSchema = z
 
 // Texto de estudo, lido na fase Aprender (D-052). Tudo opcional; limites são
 // hipótese (D-056). Ler não gera tentativa.
+// Aparado nas pontas; texto que fica vazio é recusado, para não apagar o texto bom.
+const studyText = () => z.string().trim().min(1);
+
 const recommendationSchema = z
   .strictObject({
     ...materialRef,
     page_from: page.optional(),
     page_to: page.optional(),
-    note: z.string().min(1).max(200).optional(),
+    note: studyText().max(200).optional(),
   })
   .superRefine(oneMaterial)
   .refine(pageRangeInOrder, pageOrderError);
 
 const studySchema = z.strictObject({
-  explanation: z.string().min(1).max(6000).optional(),
+  explanation: studyText().max(6000).optional(),
   recommendations: z.array(recommendationSchema).max(10).optional(),
-  guidance: z.string().min(1).max(2000).optional(),
+  guidance: studyText().max(2000).optional(),
   faq: z
     .array(
       z.strictObject({
-        question: z.string().min(1).max(200),
-        answer: z.string().min(1).max(1000),
+        question: studyText().max(200),
+        answer: studyText().max(1000),
       }),
     )
     .max(10)

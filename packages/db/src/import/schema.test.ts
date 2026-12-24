@@ -886,6 +886,24 @@ describe('study: o texto de estudo do Ofício (recusa 16)', () => {
     );
   });
 
+  test.each<[string, unknown]>([
+    ['explanation', { explanation: ' \n\t ' }],
+    ['guidance', { guidance: ' \n ' }],
+    ['recommendations[0].note', { recommendations: [{ material: 'a.pdf', note: '  ' }] }],
+    ['faq[0].question', { faq: [{ question: ' ', answer: 'x' }] }],
+    ['faq[0].answer', { faq: [{ question: 'x', answer: ' ' }] }],
+  ])('%s só com espaços é recusado', (path, study) => {
+    expect(errorsOf(studyWith(study)).map((e) => e.path)).toEqual([`skills[0].study.${path}`]);
+  });
+
+  test('as pontas saem antes de contar o tamanho', () => {
+    const result = parseImportFile(studyWith({ explanation: `  ${'a'.repeat(6000)}\n` }));
+    expect(result).toMatchObject({
+      ok: true,
+      file: { data: { skills: [{ study: { explanation: 'a'.repeat(6000) } }] } },
+    });
+  });
+
   test('campo desconhecido em study e pergunta ou resposta vazias são recusados', () => {
     expectOneError(studyWith({ resumo: 'x' }), 'skills[0].study.resumo', 'campo desconhecido');
     expect(
