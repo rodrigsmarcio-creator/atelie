@@ -74,6 +74,25 @@ subtarefa só tem plano curto no chat.
 - **Plano grande** (4 subtarefas ou mais, ou banco ou Gregor) termina com uma
   validação independente, antes de concluir a história.
 
+## Rodada automática
+
+Só quando o Márcio pede uma rodada em que a sessão trabalha sozinha, numa fila de
+tickets e numa branch só (D-089). Fora dela, vale o resto deste documento.
+
+- **Não para para perguntar.** Diante de uma dúvida, segue a própria recomendação
+  e registra "tomada pela esteira, revisar" no plano, no resumo da rodada e, se
+  afetar produto ou arquitetura, em `docs/06-decisoes.md`.
+- **Pula o ticket**, anota o motivo no resumo e vai para o próximo quando:
+  - um revisor aponta algo que bloqueia e a correção não é certa;
+  - um teste continua falhando depois de 2 tentativas;
+  - seguir contrariaria uma decisão que o Márcio já tomou.
+- **Ticket pulado** não deixa código na branch: o que não teve commit sai, e o que
+  já teve é desfeito com `git revert`. Ticket que depende dele também é pulado.
+- **Para de vez** só no limite de tickets da rodada, sem ticket que dê para fazer,
+  ou se algo puder quebrar a `main` ou dados reais.
+- **Não ganha permissão nova:** push só na branch da rodada; sem PR, merge ou
+  Concluído, a não ser que o Márcio peça.
+
 ## Pull request e checks
 
 - Checks obrigatórios: **CI** e **Testes** (D-032, D-034). O SonarCloud roda no

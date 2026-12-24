@@ -52,7 +52,8 @@ preencher. Só o conferido chega ao Márcio.
 ## Depois
 
 - **Achado que bloqueia, sem certeza da correção:** pare e registre a dúvida no
-  plano, com a sua recomendação. Não chame mais revisores.
+  plano, com a sua recomendação. Não chame mais revisores. Em rodada
+  automática, pule o ticket (`docs/11-esteira.md`).
 - **Correção menor:** aplique no plano e liste o que mudou.
 - **Mudança grande de escopo, só com o sim do Márcio:** criar ou tirar
   subtarefa, trocar a opção recomendada, passar a mexer em banco ou Gregor,

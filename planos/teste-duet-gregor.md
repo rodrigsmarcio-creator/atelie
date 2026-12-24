@@ -49,7 +49,9 @@ Estão em `docs/06-decisoes.md`, da D-082 à D-085. As que mais mudam o uso:
 | `f2edca0` | ATL-32: ajustes da validação |
 
 Depois vêm este resumo e as regras novas: revisores (D-086), rebase antes do PR
-(D-087) e XP (D-088). As duas últimas foram aprovadas pelo Claude Duet; confira.
+(D-087), XP (D-088) e rodada automática que não trava (D-089). A D-087 e a D-088
+foram aprovadas pelo Claude Duet; a D-089 foi pedida pelo Márcio e escrita pelo Duet
+e por esta sessão. Confira as três.
 
 ## Testes
 
