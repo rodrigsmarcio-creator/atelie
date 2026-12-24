@@ -18,7 +18,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
-mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 3..5; confidence: 0..1; missing: ProofKind[] }
+mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
 schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard   // null = primeira revisão

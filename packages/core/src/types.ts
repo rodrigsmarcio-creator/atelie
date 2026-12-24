@@ -30,6 +30,15 @@ export interface SkillState {
   estimatedMinutes: number; // 10–40, vem do conteúdo
 }
 
+// Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
+export interface Mastery {
+  dimensions: number; // 0 a 5, só as que se aplicam
+  applicable: number; // 2 a 5: 5 menos as que a Jane marcou "não se aplica"
+  confidence: number; // 0 a 1
+  missing: ProofKind[]; // o que falta para Dominado
+  reason: string[];
+}
+
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
 // Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
 export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';

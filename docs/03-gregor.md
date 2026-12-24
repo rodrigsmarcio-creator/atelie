@@ -56,6 +56,15 @@ export interface SkillState {
   estimatedMinutes: number; // 10–40, vem do conteúdo
 }
 
+// Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
+export interface Mastery {
+  dimensions: number; // 0 a 5, só as que se aplicam
+  applicable: number; // 2 a 5: 5 menos as que a Jane marcou "não se aplica"
+  confidence: number; // 0 a 1
+  missing: ProofKind[]; // o que falta para Dominado
+  reason: string[];
+}
+
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
 // Marcado pela Jane (D-057); null = exercício geral, só vale para a Autonomia.
 export type ItemDimension = 'conceitual' | 'fluencia' | 'problemas' | 'explicacao';
@@ -195,22 +204,25 @@ o tamanho.
 Base: C-01, C-15, C-18.
 
 ```
-mastery(skill, now) -> { dimensions: 0..5, applicable: 3..5, confidence: 0..1, missing: ProofKind[] }
+mastery(skill, now) -> { dimensions: 0..5, applicable: 2..5, confidence: 0..1, missing: ProofKind[], reason: string[] }
 
 dimensions = número de tipos de prova diferentes conquistados
 applicable = 5 - dimensões que a Jane marcou "não se aplica" no Ofício (D-043)
 confidence = (dimensions / applicable) * (1 - penalidadeDeErro)
 penalidadeDeErro = min(ERROR_PENALTY_MAX, errosRecentes * ERROR_PENALTY_EACH)
-errosRecentes    = exercícios válidos errados nos últimos ERROR_WINDOW_DAYS dias
+errosRecentes    = exercícios válidos errados até `now`, há menos de ERROR_WINDOW_DAYS × 24 horas
 ```
 
 - **Domínio é cobertura:** quantas das dimensões que se aplicam o Márcio já
   provou naquele Ofício. Cada dimensão só conta uma vez (`proofs` tem PK
   `(skill_id, kind)`). Só a Fluência procedimental, a Resolução de problemas e
   a Explicação podem ser marcadas "não se aplica"; Compreensão conceitual e
-  Autonomia sempre se aplicam (D-043).
+  Autonomia sempre se aplicam (D-043). Com as três marcadas, `applicable` é 2.
+- Prova de dimensão marcada "não se aplica" não conta: se a Jane marcar uma já
+  provada, `dimensions` baixa, mas a prova continua gravada e volta a contar se a
+  marca sair (D-083).
 - **Erro baixa a confiança, não o domínio.** O erro reduz `confidence` pela
-  penalidade, que some quando a janela passa. `dimensions` nunca diminui. O
+  penalidade, que some quando a janela passa. Erro nunca diminui `dimensions`. O
   Ofício com erro recente entra na fila de reforço (seção 5, bloco 3).
 - Tentativas com `viewed_solution = true` não são válidas e nunca entram em
   domínio nem em `errors` (C-05).
