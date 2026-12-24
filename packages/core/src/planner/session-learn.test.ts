@@ -5,6 +5,7 @@ import { streak } from '../streak/streak';
 import { makeAttempt, makeItem, makeSkill, makeState, NOW, seededRng } from '../testing/builders';
 import { expectDeterministic } from '../testing/expect-deterministic';
 import type { Attempt, SessionMode, SkillState, StateSnapshot } from '../types';
+import { level, totalXp } from '../xp/xp';
 import { planSession } from './session';
 
 // A fase Aprender no bloco 2 (docs/03-gregor.md, seção 5; D-052, D-094).
@@ -154,8 +155,7 @@ describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
   });
 });
 
-// XP e ofensiva saem só de `attempts`. O teste direto do XP é do ATL-100: a conta ainda
-// não existe.
+// XP e ofensiva saem só de `attempts`: aqui, planejar a leitura não muda nenhum dos dois.
 describe('ler não conta', () => {
   const skill = newSkill();
   const state = makeState({ skills: [skill], memory: [makeItem('a')] });
@@ -177,6 +177,19 @@ describe('ler não conta', () => {
 
     const answered = { ...state, attempts: [yesterday, makeAttempt('a', NOW)] };
     expect(count(answered)).toEqual({ current: 2, best: 2, activeToday: true });
+  });
+
+  test('XP: planejar a leitura não dá nada; acertar dá', () => {
+    const xp = ({ attempts, now }: StateSnapshot) => totalXp(attempts, now);
+    expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(10);
+    expect(xp(state)).toBe(0);
+    expect(level(xp(state))).toEqual({ level: 1, xpInLevel: 0, xpToNext: 100 });
+
+    const yesterday = makeAttempt('x', '2026-12-14T15:00:00.000Z', { skillId: 'outro' });
+    const reading = { ...state, attempts: [yesterday] };
+    expect(studyBlock(reading)?.items[0]?.learnMinutes).toBe(10);
+    expect(xp(reading)).toBe(10);
+    expect(xp({ ...state, attempts: [yesterday, makeAttempt('a', NOW)] })).toBe(20);
   });
 
   test('a fase não traz item a responder nem cria tentativa', () => {

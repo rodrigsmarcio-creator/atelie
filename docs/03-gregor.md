@@ -174,6 +174,13 @@ export interface Streak {
   activeToday: boolean;
 }
 
+// Retorno de level: a barra é xpInLevel / (xpInLevel + xpToNext).
+export interface Level {
+  level: number; // começa em 1
+  xpInLevel: number; // já ganho neste nível
+  xpToNext: number; // o que falta para o próximo, não o custo do nível
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 
@@ -494,8 +501,11 @@ Base: nenhuma (hipótese de produto; D-021).
 
 ```
 xpOf(attempt) -> number
+totalXp(attempts, now) -> number   // a soma; tentativa posterior a `now` não conta
 level(totalXp) -> { level, xpInLevel, xpToNext }
 ```
+
+`xpToNext` é o que falta para o próximo nível, não o custo dele (D-096).
 
 Dão XP: acerto **válido** em exercício, prova conquistada, cartão respondido
 (o XP vem das **tentativas** ou do texto escrito, nunca da nota que o Márcio se
@@ -514,7 +524,8 @@ FSRS, mas com um **teto** vindo do resultado: acertou na 1ª tentativa, qualquer
 nota; na 2ª ou na 3ª, no máximo Difícil; esgotou as tentativas, só Errei
 (`CARD_MAX_TRIES = 3`, `CARD_GRADE_CAP_BY_TRY` e `CARD_GRADE_CAP_EXHAUSTED`). Na
 dissertativa não há como corrigir: o XP é fixo, se escreveu o mínimo de
-caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão.
+caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão. Por isso o
+dissertativo com o mínimo escrito dá os 3 XP **mesmo com a nota Errei**.
 
 Tabela inicial (**hipótese**, D-038):
 

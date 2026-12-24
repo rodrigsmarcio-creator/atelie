@@ -12,3 +12,4 @@ export { problemRound, type ProblemRound } from './planner/round';
 export { planSession } from './planner/session';
 export { streak } from './streak/streak';
 export type * from './types';
+export { level, totalXp, xpOf } from './xp/xp';

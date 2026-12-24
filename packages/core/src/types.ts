@@ -148,6 +148,13 @@ export interface Streak {
   activeToday: boolean;
 }
 
+// Retorno de level: a barra é xpInLevel / (xpInLevel + xpToNext).
+export interface Level {
+  level: number; // começa em 1
+  xpInLevel: number; // já ganho neste nível
+  xpToNext: number; // o que falta para o próximo, não o custo do nível
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 

@@ -31,7 +31,8 @@ needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
 xpOf(attempt: Attempt) -> number
-level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }
+totalXp(attempts: Attempt[], now: ISODate) -> number   // posterior a now não conta
+level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca
@@ -131,8 +132,8 @@ sessão).
   proteção de dia perdido no MVP.
 - **XP:** só acerto válido em exercício, prova conquistada e cartão respondido.
   No cartão de alternativas o XP vem da **tentativa** (7, 5 e 3; esgotou, 0) e
-  no dissertativo é fixo (3) com o mínimo escrito; nunca da nota que o Márcio se
-  dá (D-043). Erro, solução vista e leitura não dão XP;
+  no dissertativo é fixo (3) com o mínimo escrito, mesmo com a nota Errei; nunca da
+  nota que o Márcio se dá (D-043). Erro, solução vista e leitura não dão XP;
   a exceção é o erro que completa uma prova, que dá só o bônus dela (D-088).
 
 ## Provas
