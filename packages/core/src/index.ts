@@ -3,6 +3,7 @@
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';
+export { evaluateProofs } from './mastery/proof';
 export { skillStatus } from './mastery/status';
 export * from './params';
 export type * from './types';

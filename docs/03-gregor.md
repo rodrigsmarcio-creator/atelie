@@ -525,7 +525,7 @@ Benefícios por nível ficam para depois. O XP total é derivado de
 recordReview(log: ReviewLog) ->
   1. append em review_logs
   2. se válido (não viewed_solution): memory.schedule(...) -> memory_states
-  3. se acerto e preenche critério de prova (seção 9): grava proof no skill
+  3. se o histórico preenche um critério de prova (seção 9): grava proof no skill
 ```
 
 O `core` expõe `evaluateProofs(skill, history, now, timezone) -> EarnedProof[]`
@@ -537,7 +537,21 @@ várias, em dias diferentes. O resultado continua derivado do log, então
 
 O `reviewLogId` diz qual tentativa conquistou a prova e vai para
 `proofs.review_log_id`. Se mais de uma serve, vale a primeira que completou o
-critério. O `timezone` define os dias de calendário, como na ofensiva.
+critério, e um erro posterior não a desfaz. O `timezone` define os dias de
+calendário, como na ofensiva.
+
+Quem chama precisa saber (D-085):
+
+- A tentativa que completa o critério **pode ser um erro**: o 5º problema de uma
+  rodada com os 4 anteriores certos, ou o 10º exercício da Fluência com 9 acertos.
+  A prova é do conjunto, então o passo 3 não olha se a tentativa foi certa.
+- O histórico é de um Ofício só, em ordem de data e, no empate, de ID. Tentativa
+  posterior a `now` não conta; nota da Jane posterior a `now` entra como `null`.
+- Só saem provas que o Ofício ainda não tem. Para recalcular do zero, passar
+  `proofs: []`.
+- Chamar a cada tentativa ou uma vez no fim dá o mesmo resultado, menos na
+  Explicação: a nota chega depois, e se a segunda explicação for avaliada antes da
+  primeira, o recálculo aponta a primeira. A prova é a mesma.
 
 A importação das notas da Jane também chama `evaluateProofs`, na mesma
 transação, porque a prova Explicação nasce ali e não na tentativa
@@ -559,6 +573,14 @@ Todos os números desta seção são **hipótese** (D-043, C-19), ficam em
 
 Pontos de desenho:
 
+- **Fluência por dia:** os 4 por dia são **exercícios**, certos ou não, dentro da
+  janela dos últimos 10. Com 9 feitos e 9 certos, já vale. Acerto acima do tempo
+  ocupa lugar na janela e não conta como acerto (D-085).
+- **Dias da Compreensão conceitual:** saem dos acertos das evidências cujo último
+  registro é acerto (D-085).
+- **Rodada de problemas:** só vale a primeira tentativa em item nunca tentado, e
+  item visto só com a solução já não é inédito. As categorias têm de fechar 2, 2 e
+  1. Ver a solução de qualquer item invalida a rodada inteira (D-085).
 - **A ordem de verificação deixou de existir.** Cada prova olha o próprio
   histórico; uma tentativa pode contar para mais de uma (um acerto conceitual
   também pode ser a Autonomia). A regra antiga "uma tentativa conquista no

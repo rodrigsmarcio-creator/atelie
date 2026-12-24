@@ -1,7 +1,16 @@
 import { getTableName, is } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  evaluateProofs,
+  isUnlocked,
+  skillStatus,
+  type ReviewHistoryEntry,
+  type RubricScores,
+  type SkillState,
+} from '@atelie/core';
 import { createDb } from './client';
+import { getStateSnapshot } from './queries/snapshot';
 import * as schema from './schema';
 import { seedDatabase } from './seed';
 import { isLocalFile, runSeedCli, type SeedCliIo } from './seed-cli';
@@ -10,6 +19,7 @@ import { baseRows, insertRow, openMigratedDrizzle } from './test-db';
 type TestDb = Awaited<ReturnType<typeof openMigratedDrizzle>>;
 
 const REFERENCE = '2026-12-15T18:00:00.000Z'; // 15h em São Paulo
+const TIMEZONE = 'America/Sao_Paulo';
 const skillId = (start: string) => start.padEnd(26, '0');
 
 let db: TestDb;
@@ -28,11 +38,8 @@ async function counts(): Promise<Record<string, number>> {
   return result;
 }
 
-// ---- Critérios da seção 9 do docs/03-gregor.md, conferidos sobre o histórico.
-// Provisório: o ATL-93 (evaluateProofs) passa a ser o dono destas regras.
-
 const spDay = (iso: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
+  new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date(iso));
 
 async function loadHistory() {
   const logs = await db.select().from(schema.reviewLogs);
@@ -48,78 +55,32 @@ async function loadHistory() {
 
 type History = Awaited<ReturnType<typeof loadHistory>>;
 
-function earned(all: History): Set<string> {
-  const logs = all.filter((log) => log.item.kind !== 'cartao' && !log.viewedSolution);
-  const hits = logs.filter((log) => log.correct);
-  const result = new Set<string>();
-
-  if (hits.some((log) => (log.reasoning ?? '').length >= 15)) result.add('autonomia');
-
-  const conceptual = logs.filter((log) => log.item.dimension === 'conceitual');
-  const lastByEvidence = new Map(conceptual.map((log) => [log.item.evidence, log.correct]));
-  const good = conceptual.filter((log) => log.correct && lastByEvidence.get(log.item.evidence));
-  const evidences = new Set(good.map((log) => log.item.evidence));
-  if (
-    evidences.size >= 3 &&
-    evidences.has('discriminacao') &&
-    new Set(good.map((log) => spDay(log.reviewedAt))).size >= 2
-  ) {
-    result.add('conceitual');
-  }
-
-  const fluency = logs
-    .filter((log) => log.item.dimension === 'fluencia')
-    .slice(-10)
-    .filter(
-      (log) =>
-        log.correct &&
-        (log.item.expectedSeconds === null || log.answerMs <= 2 * log.item.expectedSeconds * 1000),
-    );
-  const perDay = new Map<string, number>();
-  for (const log of fluency) {
-    const day = spDay(log.reviewedAt);
-    perDay.set(day, (perDay.get(day) ?? 0) + 1);
-  }
-  if (fluency.length >= 9 && [...perDay.values()].filter((n) => n >= 4).length >= 2) {
-    result.add('fluencia');
-  }
-
-  for (const roundId of new Set(logs.map((log) => log.roundId).filter((id) => id !== null))) {
-    const round = logs.filter((log) => log.roundId === roundId);
-    const categories = round.map((log) => log.item.category).sort();
-    const fresh = round.every((log) => logs.find((l) => l.itemId === log.itemId) === log);
-    if (
-      fresh &&
-      categories.join() === 'nao_rotineira,nao_rotineira,rotineira,rotineira,transferencia' &&
-      round.filter((log) => log.correct).length >= 4 &&
-      round.some((log) => log.correct && log.item.category === 'transferencia')
-    ) {
-      result.add('problemas');
-    }
-  }
-
-  const approved = logs.some(({ grades: g }) => {
-    if (g === undefined) return false;
-    const total = g.correcao + g.justificativa + g.coerencia + g.aplicacao + g.limitacoes;
-    return (
-      total >= 8 && g.correcao === 2 && g.justificativa === 2 && g.coerencia > 0 && g.aplicacao > 0
-    );
-  });
-  if (approved) result.add('explicacao');
-  return result;
+// O CHECK do banco garante notas de 0 a 2; o tipo da coluna é só número.
+function toRubric(grades: typeof schema.explanationGrades.$inferSelect): RubricScores {
+  const { correcao, justificativa, coerencia, aplicacao, limitacoes } = grades;
+  return { correcao, justificativa, coerencia, aplicacao, limitacoes } as RubricScores;
 }
 
-// Estado do Ofício (docs/03-gregor.md, seção 1); todas as dimensões se aplicam no seed.
-function stateOf(proofs: ReadonlySet<string>, prereqsOpen: boolean): string {
-  if (!prereqsOpen) return 'Bloqueado';
-  if (proofs.size === 0) return 'Disponível';
-  if (proofs.size === 5) return 'Dominado';
-  return proofs.size >= 2 && proofs.has('conceitual') ? 'Liberado' : 'Em prática';
+// Uma tentativa no formato do Gregor.
+function toEntry(log: History[number]): ReviewHistoryEntry {
+  const { item, grades } = log;
+  return {
+    reviewLogId: log.id,
+    itemId: log.itemId,
+    at: log.reviewedAt,
+    correct: log.correct,
+    viewedSolution: log.viewedSolution,
+    answerMs: log.answerMs,
+    reasoningChars: (log.reasoning ?? '').trim().length,
+    roundId: log.roundId,
+    kind: item.kind,
+    dimension: item.dimension,
+    evidence: item.evidence,
+    category: item.category,
+    expectedSeconds: item.expectedSeconds,
+    rubric: grades === undefined ? null : toRubric(grades),
+  };
 }
-
-const opens = (proofs: ReadonlySet<string>) => proofs.size >= 2 && proofs.has('conceitual');
-
-// ----
 
 describe.each([
   ['à tarde', REFERENCE, 7],
@@ -129,51 +90,47 @@ describe.each([
   ['às 00:02 em São Paulo', '2026-12-15T03:02:00.000Z', 6],
 ])('cenário com referência %s', (_name, reference, streak) => {
   let history: History;
+  let skills: SkillState[];
   beforeEach(async () => {
     expect(await seedDatabase(db, reference)).toMatchObject({ status: 'criado', items: 95 });
     history = await loadHistory();
+    ({ skills } = await getStateSnapshot(db, reference, TIMEZONE));
   });
 
-  test('a situação de cada Ofício, pelas provas e pelo histórico', async () => {
-    const proofs = await db.select().from(schema.proofs);
-    const prereqs = await db.select().from(schema.skillPrereqs);
-    const states = (proofsOf: (id: string) => Set<string>) =>
-      ['CAL01', 'CAL02', 'CAL03', 'CAL04', 'CAL05', 'RED01', 'RED02', 'RED03'].map((name) => {
-        const id = skillId(`SEED${name}`);
-        const open = prereqs
-          .filter((edge) => edge.skillId === id)
-          .every((edge) => opens(proofsOf(edge.prereqId)));
-        return [name, stateOf(proofsOf(id), open)];
-      });
-    const expected = [
-      ['CAL01', 'Dominado'],
-      ['CAL02', 'Liberado'],
-      ['CAL03', 'Liberado'],
-      ['CAL04', 'Em prática'],
-      ['CAL05', 'Bloqueado'],
-      ['RED01', 'Em prática'],
-      ['RED02', 'Disponível'],
-      ['RED03', 'Bloqueado'],
-    ];
-    const recorded = (id: string) =>
-      new Set<string>(proofs.filter((proof) => proof.skillId === id).map((proof) => proof.kind));
-    const computed = (id: string) => earned(history.filter((log) => log.skillId === id));
-    expect(states(recorded)).toEqual(expected);
-    expect(states(computed)).toEqual(expected);
-    for (const id of new Set(history.map((log) => log.skillId))) {
-      expect(computed(id), id).toEqual(recorded(id));
-    }
-    expect(recorded(skillId('SEEDCAL04'))).toEqual(new Set(['autonomia']));
-    expect(recorded(skillId('SEEDRED01'))).toEqual(new Set(['autonomia']));
+  test('a situação de cada Ofício', () => {
+    const states = skills.map((skill) => [skill.id.slice(4, 9), skillStatus(skill, skills).status]);
+    expect(Object.fromEntries(states)).toEqual({
+      CAL01: 'dominado',
+      CAL02: 'liberado',
+      CAL03: 'liberado',
+      CAL04: 'em_pratica',
+      CAL05: 'bloqueado',
+      RED01: 'em_pratica',
+      RED02: 'disponivel',
+      RED03: 'bloqueado',
+    });
+    const proofsOf = (id: string) =>
+      skills.find((skill) => skill.id === skillId(id))?.proofs.map((proof) => proof.kind);
+    expect(proofsOf('SEEDCAL04')).toEqual(['autonomia']);
+    expect(proofsOf('SEEDRED01')).toEqual(['autonomia']);
   });
 
-  test('cada prova nasce na tentativa que completou o critério', async () => {
-    for (const proof of await db.select().from(schema.proofs)) {
-      const own = history.filter((log) => log.skillId === proof.skillId);
-      const at = own.findIndex((log) => log.id === proof.reviewLogId);
-      const label = `${proof.skillId} ${proof.kind}`;
-      expect(earned(own.slice(0, at)).has(proof.kind), `${label}, antes`).toBe(false);
-      expect(earned(own.slice(0, at + 1)).has(proof.kind), `${label}, com ela`).toBe(true);
+  // A tabela `proofs` do seed foi escrita à mão: é a conferência independente das regras.
+  test('as regras do Gregor chegam às mesmas provas da tabela, na mesma tentativa', async () => {
+    const recorded = await db.select().from(schema.proofs);
+    for (const skill of skills) {
+      const own = history.filter((log) => log.skillId === skill.id);
+      const computed = evaluateProofs(
+        { ...skill, proofs: [] },
+        own.map(toEntry),
+        reference,
+        TIMEZONE,
+      );
+      const expected = recorded
+        .filter((proof) => proof.skillId === skill.id)
+        .map(({ kind, reviewLogId }) => ({ kind, reviewLogId }));
+      const byKind = (a: { kind: string }, b: { kind: string }) => a.kind.localeCompare(b.kind);
+      expect(computed.sort(byKind), skill.name).toEqual(expected.sort(byKind));
     }
   });
 
@@ -184,15 +141,15 @@ describe.each([
     }
   });
 
-  test('Ofício só recebe tentativa depois de os pré-requisitos abrirem', async () => {
-    const proofs = await db.select().from(schema.proofs);
-    for (const edge of await db.select().from(schema.skillPrereqs)) {
-      const first = history.find((log) => log.skillId === edge.skillId);
+  test('Ofício só recebe tentativa depois de os pré-requisitos abrirem', () => {
+    for (const skill of skills) {
+      const first = history.find((log) => log.skillId === skill.id);
       if (first === undefined) continue;
-      const before = proofs.filter(
-        (p) => p.skillId === edge.prereqId && p.earnedAt < first.reviewedAt,
-      );
-      expect(opens(new Set(before.map((p) => p.kind))), edge.skillId).toBe(true);
+      const before = skills.map((other) => ({
+        ...other,
+        proofs: other.proofs.filter((proof) => proof.at < first.reviewedAt),
+      }));
+      expect(isUnlocked(skill, before), skill.name).toBe(true);
     }
   });
 
