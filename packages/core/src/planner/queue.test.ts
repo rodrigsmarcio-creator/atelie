@@ -128,6 +128,11 @@ describe('exercícios errados', () => {
   });
 });
 
+test('erros recentes contam só os da janela de 14 dias', () => {
+  const errors = ['2026-12-01T15:00:00.000Z', YESTERDAY]; // o primeiro há 14 dias exatos
+  expect(queueOf({ skills: [makeSkill({ errors })] }).recentErrors).toBe(1);
+});
+
 test('matéria arquivada não tem fila', () => {
   const state = makeState({
     skills: [makeSkill(), makeSkill({ id: 'B', subjectId: 'velha' })],

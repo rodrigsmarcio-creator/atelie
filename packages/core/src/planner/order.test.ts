@@ -182,6 +182,11 @@ describe('reforço (bloco 3)', () => {
     expect(ids(orderReinforcement(queues, new Set()))).toEqual(['tres', 'a', 'b', 'rev9', 'rev1']);
   });
 
+  test('com erro recente, o vencido entra mesmo sem errado e sem "Precisa revisar"', () => {
+    const queues = [queue('A', { recentErrors: 1, dueExercises: [late('d', 1)] })];
+    expect(orderReinforcement(queues, new Set())[0]?.itemIds).toEqual(['d']);
+  });
+
   test('errados e depois vencidos, sem repetir nem usar o que já está no bloco 1', () => {
     const queues = [
       queue('A', {

@@ -166,6 +166,38 @@ describe('revisão, reforço e cartões', () => {
       makeItem(`i${String(i).padStart(2, '0')}`, { dueAt: YESTERDAY, ...overrides }),
     );
 
+  test('o pré-requisito do bloco 2 é revisado antes do mais atrasado', () => {
+    const state = makeState({
+      skills: [
+        makeSkill({ id: 'V', proofs: ALL_PROOFS }),
+        makeSkill({ id: 'P', proofs: ALL_PROOFS }),
+        makeSkill({ id: 'N', prereqIds: ['P'], estimatedMinutes: 40 }),
+        makeSkill({ id: 'O', prereqIds: ['V'], estimatedMinutes: 40 }),
+      ],
+      memory: [
+        makeItem('v', { skillId: 'V', dueAt: '2026-12-06T15:00:00.000Z' }),
+        makeItem('p', { skillId: 'P', dueAt: YESTERDAY }),
+      ],
+      attempts: tried,
+    });
+    const review = blockOf(planSession(state, 'completa'), 'revisao_previa');
+    expect(review.items.map((item) => item.skillId)).toEqual(['P', 'V']);
+  });
+
+  test.each<['completa' | 'curta', number, number]>([
+    ['completa', 15, 30],
+    ['curta', 7, 14],
+  ])('reforço na %s: para no teto dele', (mode, items, minutes) => {
+    const wrong = Array.from({ length: 20 }, (_, i) => `e${String(i).padStart(2, '0')}`);
+    const state = makeState({
+      skills: [makeSkill({ proofs: ALL_PROOFS, errors: [YESTERDAY] })],
+      memory: wrong.map((id) => makeItem(id)),
+      attempts: wrong.map((id) => makeAttempt(id, YESTERDAY, { correct: false })),
+    });
+    const block = blockOf(planSession(state, mode), 'reforco');
+    expect([itemIdsOf(block).length, block.minutes]).toEqual([items, minutes]);
+  });
+
   test('o que não coube no bloco 1 vai para o reforço, se "Precisa revisar", sem repetir', () => {
     const state = (proofs: 'autonomia'[]) =>
       makeState({
