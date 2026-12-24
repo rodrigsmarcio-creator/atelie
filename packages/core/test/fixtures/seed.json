@@ -1411,11 +1411,13 @@
   "subjects": [
     {
       "id": "SEEDCAL0000000000000000000",
-      "weight": 60
+      "weight": 60,
+      "archived": false
     },
     {
       "id": "SEEDRED0000000000000000000",
-      "weight": 40
+      "weight": 40,
+      "archived": false
     }
   ],
   "attempts": [

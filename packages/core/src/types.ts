@@ -82,6 +82,8 @@ export interface MemoryItem {
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
+  // Encerrada: a sessão não agenda nada dela, mas os Ofícios valem como pré-requisito.
+  archived: boolean;
 }
 
 // Uma tentativa registrada (de review_logs).

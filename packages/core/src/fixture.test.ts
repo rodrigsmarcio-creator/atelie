@@ -85,7 +85,7 @@ const memoryItem = shaped<MemoryItem>({
   category: nullOr(oneOf('rotineira', 'nao_rotineira', 'transferencia')),
   card: nullOr(card),
 });
-const subject = shaped<SubjectState>({ id: text, weight: count });
+const subject = shaped<SubjectState>({ id: text, weight: count, archived: bool });
 const attempt = shaped<Attempt>({
   skillId: text,
   itemId: text,
@@ -119,10 +119,10 @@ test('não há campo fora do StateSnapshot', () => {
 });
 
 test('o conferidor recusa campo a mais, campo a menos e valor inválido', () => {
-  const valid = { id: 'a', weight: 60 };
+  const valid = { id: 'a', weight: 60, archived: false };
   expect(subject(valid)).toBe(true);
   expect(subject({ ...valid, extra: 1 })).toBe(false);
-  expect(subject({ id: 'a' })).toBe(false);
+  expect(subject({ id: 'a', weight: 60 })).toBe(false);
   expect(subject({ ...valid, weight: 'muito' })).toBe(false);
 });
 

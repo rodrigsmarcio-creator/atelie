@@ -111,3 +111,12 @@ test('cartão incompleto no banco é "sem revisão agendada"', async () => {
   await insertRow(db.$client, 'memory_states', baseRows.memory_states);
   expect((await snapshot()).memory[0]?.card).toBeNull();
 });
+
+test('matéria arquivada fica no snapshot, marcada, com os Ofícios dela', async () => {
+  await addContent();
+  expect((await snapshot()).subjects).toEqual([{ id: 'subject-1', weight: 0, archived: false }]);
+  await db.$client.execute({ sql: 'UPDATE subjects SET archived_at = ?', args: [NOW] });
+  const { subjects, skills } = await snapshot();
+  expect(subjects).toEqual([{ id: 'subject-1', weight: 0, archived: true }]);
+  expect(skills).toHaveLength(1);
+});

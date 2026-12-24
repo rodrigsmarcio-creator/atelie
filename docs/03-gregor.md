@@ -108,6 +108,8 @@ export interface MemoryItem {
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
+  // Encerrada: a sessão não agenda nada dela, mas os Ofícios valem como pré-requisito.
+  archived: boolean;
 }
 
 // Uma tentativa registrada (de review_logs).
@@ -331,6 +333,11 @@ needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
 - Item sem cartão (`card: null`) fica fora da média. Sem nenhum item com cartão, ou
   em Ofício sem prova que se aplique (D-083), `needsReview` é `false` (D-090); os itens vencidos dele
   seguem indo para a revisão pela data.
+- **Vencido** é por **dia de calendário** no `timezone`: o dia de `dueAt` é hoje ou já
+  passou, seja qual for a hora. O atraso conta em dias (0 = vence hoje; D-092).
+- **Acerto de hoje sai da fila.** O FSRS marca a volta do primeiro acerto para 10 minutos
+  depois; o item cuja última tentativa válida de hoje foi acerto só volta amanhã, se ainda
+  vencer. Cartão com nota final Errei não é acerto.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
@@ -345,11 +352,27 @@ critério usado.
 
 Para o bloco 2 (matéria nova), os critérios são:
 
-1. Ofício **em andamento** antes de Ofício novo (já tem ao menos uma prova e
-   ainda não é Dominado).
+1. Ofício **em andamento** antes de Ofício novo (já tem ao menos uma prova que se
+   aplica e ainda não é Dominado).
 2. Maior `subject.weight`.
 3. Maior `unlocksCount`.
 4. Menor `depth` na Árvore (mais perto da raiz).
+
+`newMaterialCandidates(state)` escolhe quem concorre: tira Bloqueado, Dominado e Ofício de
+matéria arquivada. `orderNewMaterial(candidates, state)` só ordena. Para o **usuário novo**
+(nenhuma tentativa), o melhor Ofício de cada matéria vem antes dos demais (D-092).
+
+Os outros blocos (D-092):
+
+- **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2; depois, o maior
+  atraso. Dentro do Ofício, os itens mais atrasados primeiro.
+- **Reforço (bloco 3):** mais erros recentes; depois, o maior atraso. De cada Ofício, os
+  exercícios errados na janela de `ERROR_WINDOW_DAYS`, do erro mais novo para o mais
+  antigo, e depois os vencidos. Item inédito nunca entra: gastaria a rodada de problemas.
+- **Cartões (bloco 4):** o maior atraso.
+
+**Matéria arquivada** (`SubjectState.archived`): nada dela é agendado, em bloco nenhum. Os
+Ofícios dela continuam no snapshot, porque valem como pré-requisito de outros.
 
 A fórmula ponderada de prioridade (urgência, prazo de prova, lacuna, zona de
 dificuldade) fica para depois do MVP (seção 12).

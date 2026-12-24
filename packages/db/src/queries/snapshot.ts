@@ -63,7 +63,7 @@ export async function getStateSnapshot(
   // Num lote só: as consultas veem o mesmo estado, sem tentativa gravada no meio.
   const [subjectRows, skillRows, prereqRows, itemRows, logRows, proofRows] = await db.batch([
     db
-      .select({ id: subjects.id, weight: subjects.weight })
+      .select({ id: subjects.id, weight: subjects.weight, archivedAt: subjects.archivedAt })
       .from(subjects)
       .orderBy(asc(subjects.id)),
     db
@@ -156,7 +156,12 @@ export async function getStateSnapshot(
       errors: errorsBySkill.get(skill.id) ?? [],
     })),
     memory: itemRows.map(({ card, ...item }): MemoryItem => ({ ...item, card: toCard(card) })),
-    subjects: subjectRows,
+    // Matéria arquivada continua aqui: os Ofícios dela valem como pré-requisito.
+    subjects: subjectRows.map(({ id, weight, archivedAt }) => ({
+      id,
+      weight,
+      archived: archivedAt !== null,
+    })),
     attempts: logRows.map((log): Attempt => ({
       skillId: log.skillId,
       itemId: log.itemId,

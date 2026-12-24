@@ -1,4 +1,5 @@
 import { createEmptyCard, fsrs, FSRSVersion } from 'ts-fsrs';
+import { calendarDays, DAY_MS } from '../calendar';
 import { RETENTION_TARGET } from '../params';
 import type { Grade, ISODate, MemoryCard } from '../types';
 
@@ -11,18 +12,6 @@ export const MEMORY_ALGO_VERSION = `fsrs-${FSRSVersion.replace(/^v(\S+).*$/, '$1
 // Sem o sorteio de intervalo (`enable_fuzz`): a mesma entrada dá sempre a mesma saída.
 const scheduler = fsrs({ request_retention: RETENTION_TARGET, enable_fuzz: false });
 
-// A biblioteca conta os dias em UTC, que vira às 21h de São Paulo. Aqui ela recebe
-// o dia de calendário do usuário, escrito como meia-noite UTC (D-090).
-function calendarDay(at: ISODate, timezone: string): Date {
-  const day = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(at));
-  return new Date(`${day}T00:00:00.000Z`);
-}
-
 /** O cartão depois da revisão feita em `now`. `null` é a primeira revisão do item. */
 export function schedule(
   card: MemoryCard | null,
@@ -34,7 +23,11 @@ export function schedule(
   if (card !== null && Date.parse(now) < Date.parse(card.lastReviewAt)) {
     throw new Error(`Revisão em ${now}, anterior à última (${card.lastReviewAt}).`);
   }
-  const today = calendarDay(now, timezone);
+  // A biblioteca conta os dias em UTC, que vira às 21h de São Paulo. Aqui ela recebe
+  // o dia de calendário do usuário, escrito como meia-noite UTC (D-090).
+  const dayOf = calendarDays(timezone);
+  const calendarDay = (at: ISODate) => new Date(dayOf(at) * DAY_MS);
+  const today = calendarDay(now);
   const current =
     card === null
       ? createEmptyCard(today)
@@ -48,7 +41,7 @@ export function schedule(
           reps: card.reps,
           lapses: card.lapses,
           state: card.state,
-          last_review: calendarDay(card.lastReviewAt, timezone),
+          last_review: calendarDay(card.lastReviewAt),
         };
   const next = scheduler.next(current, today, grade).card;
   // O intervalo sai da biblioteca e conta a partir da hora de verdade.

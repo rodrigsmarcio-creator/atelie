@@ -60,7 +60,7 @@ mini curso (ATL-120) precisar.
 | icon | text NOT NULL | id do ícone na UI |
 | weight | integer NOT NULL DEFAULT 0 | 0–100, `CHECK (weight BETWEEN 0 AND 100)` |
 | exam_at | text | prazo de prova, se houver (não entra no cálculo do MVP) |
-| archived_at | text | soft delete com motivo claro: matéria encerrada continua na Árvore |
+| archived_at | text | soft delete com motivo claro: matéria encerrada continua na Árvore e vale como pré-requisito, mas a sessão do dia não agenda nada dela (`SubjectState.archived`, D-092) |
 | created_at, updated_at | text NOT NULL | |
 
 ### `skills` — Ofícios (nós da Árvore)
@@ -457,7 +457,7 @@ dele, que contam para a ofensiva e o XP.
 
 | Consulta | Índice |
 |---|---|
-| revisões vencidas: `memory_states WHERE due_at <= ?` | `memory_states(due_at)` |
+| revisões vencidas: `memory_states WHERE due_at < ?`, com o início de **amanhã** no fuso do usuário: vence por dia, não por hora (D-092) | `memory_states(due_at)` |
 | itens de um Ofício | `items(skill_id)` |
 | histórico de um item | `review_logs(item_id, reviewed_at)` |
 | histórico de um Ofício (domínio) | `review_logs(skill_id, reviewed_at)` |

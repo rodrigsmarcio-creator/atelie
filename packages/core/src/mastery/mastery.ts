@@ -1,3 +1,4 @@
+import { DAY_MS } from '../calendar';
 import { ERROR_PENALTY_EACH, ERROR_PENALTY_MAX, ERROR_WINDOW_DAYS } from '../params';
 import type { ISODate, Mastery, ProofKind, SkillState } from '../types';
 
@@ -13,8 +14,6 @@ const DIMENSION_NAMES: Record<ProofKind, string> = {
 };
 const ALL_DIMENSIONS = Object.keys(DIMENSION_NAMES) as ProofKind[];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /** As dimensões que contam para o Ofício: as 5, menos as marcadas "não se aplica" (D-043). */
 export function applicableDimensions(skill: Pick<SkillState, 'notApplicable'>): ProofKind[] {
   const excluded: readonly ProofKind[] = skill.notApplicable;
@@ -26,11 +25,14 @@ export function provenDimensions(skill: Pick<SkillState, 'proofs' | 'notApplicab
   return applicableDimensions(skill).filter((kind) => skill.proofs.some((p) => p.kind === kind));
 }
 
-function countRecentErrors(errors: readonly ISODate[], now: ISODate): number {
-  return errors.filter((at) => {
-    const age = Date.parse(now) - Date.parse(at);
-    return age >= 0 && age < ERROR_WINDOW_DAYS * DAY_MS;
-  }).length;
+/** Aconteceu até `now`, há menos de ERROR_WINDOW_DAYS × 24 horas (D-083). */
+export function isRecentError(at: ISODate, now: ISODate): boolean {
+  const age = Date.parse(now) - Date.parse(at);
+  return age >= 0 && age < ERROR_WINDOW_DAYS * DAY_MS;
+}
+
+export function countRecentErrors(errors: readonly ISODate[], now: ISODate): number {
+  return errors.filter((at) => isRecentError(at, now)).length;
 }
 
 /** O erro recente baixa a confiança, nunca as dimensões provadas (D-022, D-038). */

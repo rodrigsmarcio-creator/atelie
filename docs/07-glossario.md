@@ -91,7 +91,8 @@ domínio, XP e reforço. Todas contam para a ofensiva.
 que estar sem revisão agendada (`card: null`).
 
 **Retoque** (`retoque`, `memory_states.due_at`) — revisão espaçada de um item,
-agendada pelo FSRS. "Retoques vencidos" são os que passaram do `due_at`.
+agendada pelo FSRS. "Retoques vencidos" são os que têm `due_at` hoje ou
+antes, contando por dia de calendário, não por hora.
 
 **Sessão do dia** (`session`) — o plano que o Gregor monta, em 4 blocos fixos:
 Revisão pré-matéria (mini exercícios), Estudo da matéria nova, Reforço em
