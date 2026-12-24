@@ -1,0 +1,367 @@
+import {
+  CARD_MAX_TRIES,
+  isUnlocked,
+  skillStatus,
+  streak,
+  xpOf,
+  type Attempt,
+  type Grade,
+  type ProofKind,
+  type SkillState,
+} from '@atelie/core';
+import { eq, sql } from 'drizzle-orm';
+import type { Db } from '../client';
+import { correctOf, deriveMemory } from '../derive-memory';
+import { abortIf } from '../guard';
+import { items, memoryStates, proofs, reviewLogs, skills } from '../schema';
+import { selectGrades, selectLogs } from './history';
+import { fitsRound } from './round';
+import { getTimezone } from './settings';
+import { getStateSnapshot } from './snapshot';
+
+// A única porta de evidência (docs/03-gregor.md, seção 8; D-101): grava a tentativa, a
+// revisão e as provas num lote só, sem duplicar no reenvio.
+
+type Item = typeof items.$inferSelect;
+type LogRow = typeof reviewLogs.$inferSelect;
+
+export type ReviewInput = {
+  id: string; // ULID criado pelo app: é ele que reconhece o reenvio
+  itemId: string;
+  mode: LogRow['mode'];
+  answerMs: number;
+  viewedSolution: boolean;
+  timed: boolean;
+  choices?: readonly number[] | undefined; // alternativas marcadas, na ordem
+  correct?: boolean | undefined; // só na aberta, que o Márcio confere
+  grade?: Grade | undefined; // só no cartão
+  response?: string | undefined;
+  followupAnswer?: string | undefined; // só na Explicação
+  reasoning?: string | undefined;
+  roundId?: string | undefined; // só em item de problemas
+  sessionId?: string | undefined;
+};
+
+export type ReviewOutcome = {
+  id: string;
+  correct: boolean | null; // null = aguardando a nota da Jane
+  awaitingGrade: boolean;
+  proofsEarned: ProofKind[];
+  unlocked: { id: string; name: string }[]; // Ofícios que esta tentativa abriu
+  dominated: boolean;
+  xpGained: number;
+  nextDueAt: string | null;
+  streak: ReturnType<typeof streak>;
+};
+
+export type ReviewRefusal =
+  | 'item_inexistente'
+  | 'item_arquivado'
+  | 'campos_do_item' // o que veio não serve ao tipo do item
+  | 'rodada_invalida'
+  | 'tentativa_diferente' // mesmo ID, outros dados
+  | 'conflito'; // o banco não parou de mudar
+
+export type ReviewResult =
+  | { status: 'ok'; replayed: boolean; outcome: ReviewOutcome }
+  | { status: 'recusada'; code: ReviewRefusal; message: string };
+
+const refuse = (code: ReviewRefusal, message: string): ReviewResult => ({
+  status: 'recusada',
+  code,
+  message,
+});
+
+// As escolhas ficam em `response`: sem elas, o reenvio com outra alternativa passaria por igual.
+const storedResponse = ({ choices, response }: ReviewInput): string | null =>
+  choices === undefined ? (response ?? null) : JSON.stringify(choices);
+
+// Quem dá o acerto da aberta é o Márcio; nos outros tipos, `correct` não vem no pedido.
+const isSelfChecked = ({ kind, dimension }: Pick<Item, 'kind' | 'dimension'>) =>
+  kind === 'aberta' && dimension !== 'explicacao';
+
+/** Compara o que foi enviado, e não o resultado: dois erros diferentes não são o mesmo envio. */
+function isSameInput(
+  log: LogRow,
+  item: Pick<Item, 'kind' | 'dimension'>,
+  input: ReviewInput,
+): boolean {
+  const sentCorrect = isSelfChecked(item) && !log.viewedSolution ? log.correct : undefined;
+  return (
+    log.itemId === input.itemId &&
+    log.mode === input.mode &&
+    log.answerMs === input.answerMs &&
+    log.viewedSolution === input.viewedSolution &&
+    log.timed === input.timed &&
+    log.response === storedResponse(input) &&
+    log.grade === (input.grade ?? null) &&
+    log.followupAnswer === (input.followupAnswer ?? null) &&
+    log.reasoning === (input.reasoning ?? null) &&
+    log.roundId === (input.roundId ?? null) &&
+    log.sessionId === (input.sessionId ?? null) &&
+    input.correct === sentCorrect
+  );
+}
+
+const isBlank = (text: string | undefined) => text === undefined || text.trim() === '';
+
+// `right` é o índice da alternativa certa. Devolve o problema, se houver.
+function choicesProblem(item: Item, choices: readonly number[], right: number): string | undefined {
+  if (item.kind === 'multipla_escolha') {
+    return choices.length === 1 ? undefined : 'múltipla escolha leva uma alternativa só';
+  }
+  if (new Set(choices).size !== choices.length) return 'alternativa repetida no cartão';
+  const hit = choices.indexOf(right);
+  if (hit >= 0) {
+    return hit === choices.length - 1 ? undefined : 'o cartão termina na alternativa certa';
+  }
+  return choices.length === CARD_MAX_TRIES
+    ? undefined
+    : `sem acertar, o cartão leva ${CARD_MAX_TRIES} tentativas`;
+}
+
+type Judged = { correct: boolean; attempt: number | null };
+
+/** Confere os campos contra o tipo do item e corrige o que o app sabe corrigir. */
+function judge(item: Item, input: ReviewInput): Judged | string {
+  const { viewedSolution: viewed, choices, grade } = input;
+  const isCard = item.kind === 'cartao';
+  const isExplanation = item.dimension === 'explicacao';
+  const hasOptions = item.optionsJson !== null;
+
+  const extra: [sent: boolean, accepted: boolean, name: string][] = [
+    [choices !== undefined, hasOptions, 'choices'],
+    [input.response !== undefined, !hasOptions, 'response'],
+    [input.correct !== undefined, isSelfChecked(item) && !viewed, 'correct'],
+    [grade !== undefined, isCard, 'grade'],
+    [input.reasoning !== undefined, !isCard, 'reasoning'],
+    [input.followupAnswer !== undefined, isExplanation, 'followup_answer'],
+    [input.roundId !== undefined, item.dimension === 'problemas', 'round_id'],
+  ];
+  const wrong = extra.find(([sent, accepted]) => sent && !accepted);
+  if (wrong !== undefined) return `"${wrong[2]}" não serve para este item`;
+
+  // Com a solução vista a tentativa não vale: guarda o que veio, sem exigir o resto.
+  if (viewed) return { correct: false, attempt: null };
+  if (isCard && grade === undefined) return 'falta a nota do cartão ("grade")';
+  if (hasOptions) {
+    if (choices === undefined) return 'faltam as alternativas marcadas ("choices")';
+    const right = Number(item.answer);
+    const problem = choicesProblem(item, choices, right);
+    if (problem !== undefined) return problem;
+    return { correct: choices.at(-1) === right, attempt: isCard ? choices.length : null };
+  }
+  // Cartão dissertativo: Errei não é acerto.
+  if (grade !== undefined) return { correct: grade > 1, attempt: null };
+  if (isExplanation) {
+    return isBlank(input.response) || isBlank(input.followupAnswer)
+      ? 'a Explicação pede o texto e a resposta à pergunta complementar'
+      : { correct: false, attempt: null }; // 0 no banco, `null` para o Gregor (D-100)
+  }
+  if (input.correct === undefined) return 'diga se a resposta estava certa ("correct")';
+  return { correct: input.correct, attempt: null };
+}
+
+/**
+ * O resultado da tentativa, olhando o histórico até ela: serve ao envio e ao reenvio, e o
+ * que foi respondido depois não muda a resposta.
+ */
+async function outcomeOf(db: Db, log: LogRow, item: Pick<Item, 'kind' | 'dimension'>) {
+  const at = log.reviewedAt;
+  const timezone = await getTimezone(db);
+  const state = await getStateSnapshot(db, at, timezone);
+  const [logs, earned] = await db.batch([
+    selectLogs(db, log.skillId),
+    db
+      .select({ kind: proofs.kind, earnedAt: proofs.earnedAt })
+      .from(proofs)
+      .where(eq(proofs.reviewLogId, log.id))
+      .orderBy(proofs.kind),
+  ]);
+  // A prova da Explicação chega depois, com a nota da Jane.
+  const proofsEarned = earned.filter(({ earnedAt }) => earnedAt <= at).map(({ kind }) => kind);
+  const until = logs.filter(
+    (other) => other.reviewedAt < at || (other.reviewedAt === at && other.id <= log.id),
+  );
+  const card = deriveMemory({ logs: until, grades: [], skills: [], timezone }).memoryStates.find(
+    ({ itemId }) => itemId === log.itemId,
+  );
+
+  const after: SkillState[] = state.skills.map((skill) => ({
+    ...skill,
+    proofs: skill.proofs.filter((proof) => proof.at <= at),
+  }));
+  const before = after.map((skill) =>
+    skill.id === log.skillId
+      ? { ...skill, proofs: skill.proofs.filter(({ kind }) => !proofsEarned.includes(kind)) }
+      : skill,
+  );
+  const isDominated = (all: SkillState[]) =>
+    all.some((skill) => skill.id === log.skillId && skillStatus(skill, all).status === 'dominado');
+
+  const correct = correctOf(item.dimension, log.correct);
+  const outcome: ReviewOutcome = {
+    id: log.id,
+    correct: log.viewedSolution ? false : correct,
+    awaitingGrade: correct === null && !log.viewedSolution,
+    proofsEarned,
+    unlocked: after
+      .filter((skill, i) => {
+        const old = before[i];
+        return old !== undefined && isUnlocked(skill, after) && !isUnlocked(old, before);
+      })
+      .map(({ id, name }) => ({ id, name })),
+    dominated: isDominated(after) && !isDominated(before),
+    xpGained: xpOf({
+      kind: item.kind === 'cartao' ? 'cartao' : 'exercicio',
+      correct,
+      viewedSolution: log.viewedSolution,
+      cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
+      writtenChars: (log.response ?? '').trim().length,
+      proofsEarned,
+    }),
+    nextDueAt: card?.dueAt ?? null,
+    streak: streak(
+      state.attempts.filter((attempt) => attempt.at <= at),
+      at,
+      timezone,
+    ),
+  };
+  return outcome;
+}
+
+async function findReplay(db: Db, input: ReviewInput): Promise<ReviewResult | undefined> {
+  const [found] = await db
+    .select({ log: reviewLogs, item: { kind: items.kind, dimension: items.dimension } })
+    .from(reviewLogs)
+    .innerJoin(items, eq(items.id, reviewLogs.itemId))
+    .where(eq(reviewLogs.id, input.id));
+  if (found === undefined) return undefined;
+  if (!isSameInput(found.log, found.item, input)) {
+    return refuse('tentativa_diferente', 'essa tentativa já foi gravada com outros dados');
+  }
+  return { status: 'ok', replayed: true, outcome: await outcomeOf(db, found.log, found.item) };
+}
+
+const MAX_TRIES = 3;
+
+/** Grava a tentativa. `now` é a hora do servidor, e não a do aparelho. */
+export async function recordReview(db: Db, input: ReviewInput, now: string): Promise<ReviewResult> {
+  for (let i = 0; i < MAX_TRIES; i++) {
+    // Antes de qualquer recusa: o item pode ter sido arquivado depois do primeiro envio.
+    const replay = await findReplay(db, input);
+    if (replay !== undefined) return replay;
+
+    // As contagens vêm na primeira leitura: o que mudar daqui em diante derruba o lote.
+    const [[item], [counts]] = await db.batch([
+      db.select().from(items).where(eq(items.id, input.itemId)),
+      db
+        .select({
+          logs: sql<number>`(SELECT count(*) FROM review_logs)`,
+          grades: sql<number>`(SELECT count(*) FROM explanation_grades)`,
+        })
+        .from(sql`(SELECT 1)`),
+    ]);
+    if (item === undefined) return refuse('item_inexistente', 'esse item não existe');
+    if (item.archivedAt !== null) return refuse('item_arquivado', 'esse item foi arquivado');
+    const judged = judge(item, input);
+    if (typeof judged === 'string') return refuse('campos_do_item', judged);
+
+    const timezone = await getTimezone(db);
+    if (input.roundId !== undefined) {
+      const state = await getStateSnapshot(db, now, timezone);
+      const skill = state.skills.find(({ id }) => id === item.skillId);
+      const target = { roundId: input.roundId, itemId: item.id };
+      if (skill === undefined || !fitsRound(target, skill, state)) {
+        return refuse(
+          'rodada_invalida',
+          'esse item não cabe na rodada atual; peça a rodada de novo',
+        );
+      }
+    }
+
+    const [logs, grades, [skill], provenRows] = await db.batch([
+      selectLogs(db, item.skillId),
+      selectGrades(db, item.skillId),
+      db
+        .select({ notApplicable: skills.notApplicableJson })
+        .from(skills)
+        .where(eq(skills.id, item.skillId)),
+      db.select({ kind: proofs.kind }).from(proofs).where(eq(proofs.skillId, item.skillId)),
+    ]);
+    if (skill === undefined) throw new Error(`item ${item.id} sem Ofício`);
+
+    // Duas tentativas no mesmo milissegundo se ordenariam pelo ID, e não pela chegada.
+    const taken = new Set(logs.map((other) => other.reviewedAt));
+    let reviewedAt = now;
+    while (taken.has(reviewedAt)) reviewedAt = new Date(Date.parse(reviewedAt) + 1).toISOString();
+    const log = {
+      id: input.id,
+      itemId: item.id,
+      skillId: item.skillId,
+      reviewedAt,
+      mode: input.mode,
+      correct: judged.correct,
+      grade: input.grade ?? null,
+      answerMs: input.answerMs,
+      viewedSolution: input.viewedSolution,
+      reasoning: input.reasoning ?? null,
+      response: storedResponse(input),
+      followupAnswer: input.followupAnswer ?? null,
+      attempt: judged.attempt,
+      roundId: input.roundId ?? null,
+      timed: input.timed,
+      sessionId: input.sessionId ?? null,
+      createdAt: reviewedAt,
+    } satisfies LogRow;
+
+    // A mesma conta do `memory:rebuild`: rodá-lo depois não muda nada.
+    const derived = deriveMemory({
+      logs: [...logs, { ...log, item }],
+      grades,
+      skills: [
+        {
+          id: item.skillId,
+          notApplicable: skill.notApplicable,
+          provenKinds: provenRows.map(({ kind }) => kind),
+        },
+      ],
+      timezone,
+    });
+    const memory = derived.memoryStates.find(({ itemId }) => itemId === item.id);
+    // Só as provas desta tentativa: a que faltava de antes, o Márcio confere no
+    // `memory:rebuild` antes de gravar (D-091).
+    const newProofs = derived.proofs.filter(({ reviewLogId }) => reviewLogId === log.id);
+
+    const changed = sql`(SELECT count(*) FROM review_logs) <> ${counts?.logs ?? 0}
+      OR (SELECT count(*) FROM explanation_grades) <> ${counts?.grades ?? 0}
+      OR NOT EXISTS (SELECT 1 FROM items WHERE id = ${item.id}
+        AND archived_at IS NULL AND updated_at = ${item.updatedAt})`;
+    try {
+      await db.batch([
+        abortIf(db, changed),
+        db.insert(reviewLogs).values(log),
+        ...(memory === undefined || input.viewedSolution
+          ? []
+          : [
+              db
+                .insert(memoryStates)
+                .values(memory)
+                .onConflictDoUpdate({ target: memoryStates.itemId, set: memory }),
+            ]),
+        ...newProofs.map((proof) => db.insert(proofs).values(proof).onConflictDoNothing()),
+      ]);
+    } catch (error) {
+      const [check] = await db
+        .select({ changed: sql`${changed}`.mapWith(Boolean) })
+        .from(sql`(SELECT 1)`);
+      if (check?.changed !== true) throw error; // defeito, e não corrida
+      continue;
+    }
+    return { status: 'ok', replayed: false, outcome: await outcomeOf(db, log, item) };
+  }
+  return (
+    (await findReplay(db, input)) ??
+    refuse('conflito', 'outras respostas entraram ao mesmo tempo; tente de novo')
+  );
+}

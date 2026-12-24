@@ -5,17 +5,9 @@ import { createDb, type Db } from './client';
 import { deriveMemory } from './derive-memory';
 import { abortIf } from './guard';
 import { readDatabaseEnv } from './migrate';
+import { selectGrades, selectLogs } from './queries/history';
 import { parseTimezone, TIMEZONE_KEY } from './queries/settings';
-import {
-  explanationGrades,
-  imports,
-  items,
-  memoryStates,
-  proofs,
-  reviewLogs,
-  settings,
-  skills,
-} from './schema';
+import { explanationGrades, memoryStates, proofs, reviewLogs, settings, skills } from './schema';
 
 // `pnpm memory:rebuild` (docs/04-dados.md): refaz `memory_states` a partir do
 // histórico e acha as provas que faltam em `proofs`. Prova gravada nunca sai (D-091).
@@ -52,41 +44,8 @@ async function countHistory(db: Db) {
 // Todas as leituras num lote só: elas veem o mesmo estado do banco.
 function readHistory(db: Db) {
   return db.batch([
-    db
-      .select({
-        id: reviewLogs.id,
-        itemId: reviewLogs.itemId,
-        skillId: reviewLogs.skillId,
-        reviewedAt: reviewLogs.reviewedAt,
-        correct: reviewLogs.correct,
-        grade: reviewLogs.grade,
-        answerMs: reviewLogs.answerMs,
-        viewedSolution: reviewLogs.viewedSolution,
-        reasoning: reviewLogs.reasoning,
-        attempt: reviewLogs.attempt,
-        roundId: reviewLogs.roundId,
-        item: {
-          kind: items.kind,
-          dimension: items.dimension,
-          evidence: items.evidence,
-          category: items.category,
-          expectedSeconds: items.expectedSeconds,
-        },
-      })
-      .from(reviewLogs)
-      .innerJoin(items, eq(items.id, reviewLogs.itemId)),
-    db
-      .select({
-        reviewLogId: explanationGrades.reviewLogId,
-        correcao: explanationGrades.correcao,
-        justificativa: explanationGrades.justificativa,
-        coerencia: explanationGrades.coerencia,
-        aplicacao: explanationGrades.aplicacao,
-        limitacoes: explanationGrades.limitacoes,
-        importedAt: imports.ranAt,
-      })
-      .from(explanationGrades)
-      .innerJoin(imports, eq(imports.id, explanationGrades.importId)),
+    selectLogs(db),
+    selectGrades(db),
     db
       .select({ id: skills.id, name: skills.name, notApplicable: skills.notApplicableJson })
       .from(skills)

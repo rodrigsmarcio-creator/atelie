@@ -8,6 +8,8 @@ export * from './queries/items';
 export * from './queries/materials';
 export * from './queries/plans';
 export * from './queries/progress';
+export * from './queries/record-review';
+export { getProblemRound } from './queries/round';
 export * from './queries/settings';
 export * from './queries/skills';
 export * from './queries/snapshot';

@@ -617,6 +617,10 @@ várias, em dias diferentes. O resultado continua derivado do log, então o
 `pnpm memory:rebuild` chega às mesmas provas. Ele só acrescenta as que faltam, e só
 com `--apply` (D-091, `docs/04-dados.md`).
 
+Quem grava é `recordReview` (`packages/db/src/queries/record-review.ts`, D-101), com a
+mesma conta do `memory:rebuild`. Ele só grava as provas que **a tentativa enviada**
+completou; a que faltava de antes segue para o `memory:rebuild`.
+
 O `reviewLogId` diz qual tentativa conquistou a prova e vai para
 `proofs.review_log_id`. Se mais de uma serve, vale a primeira que completou o
 critério, e um erro posterior não a desfaz. O `timezone` define os dias de

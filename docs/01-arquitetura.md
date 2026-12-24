@@ -141,7 +141,10 @@ ou tentativa passa por aqui. Sem isso, domínio, XP e ofensiva não mudam.
 A rota é à prova de repetição, porque `review_logs` não permite apagar: o app
 cria um ULID para cada resposta, que vira o `review_logs.id`. O mesmo envio de
 novo não grava outra tentativa e recebe o resultado já gravado; o mesmo ID com
-conteúdo diferente é recusado.
+conteúdo diferente é recusado. A comparação é com o que foi enviado (inclusive a
+alternativa marcada), vem antes de qualquer outra recusa, e o resultado devolvido
+olha o histórico só até aquela tentativa. A gravação é um lote com guarda: se
+entrou outra tentativa ou nota, ou o item mudou, a conta é refeita (D-101).
 
 **Exceção: o seed de desenvolvimento** (D-080). Só em banco local, o `pnpm
 db:seed` grava direto em `review_logs`, `proofs`, `memory_states`,

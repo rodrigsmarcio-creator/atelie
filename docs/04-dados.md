@@ -178,10 +178,10 @@ conquista prova (D-037).
 | answer_ms | integer NOT NULL | tempo até responder, `CHECK (answer_ms >= 0)` |
 | viewed_solution | integer NOT NULL DEFAULT 0 | C-05, `CHECK (viewed_solution IN (0,1))` |
 | reasoning | text | raciocínio escrito, se houver (C-06) |
-| response | text | resposta escrita: aberta, cartão dissertativo e o texto da Explicação. O XP do cartão dissertativo depende do mínimo escrito (D-043) |
+| response | text | resposta escrita: aberta, cartão dissertativo e o texto da Explicação. O XP do cartão dissertativo depende do mínimo escrito (D-043). Em item com alternativas, a lista das marcadas em JSON, na ordem (`[0,3]`), para o reenvio com outra escolha ser recusado (D-101) |
 | followup_answer | text | resposta à pergunta complementar, só em item de explicação |
-| attempt | integer | cartão de alternativas: tentativas usadas, `CHECK (attempt IS NULL OR attempt BETWEEN 1 AND 3)`. Com `correct = 1`, acertou nessa tentativa; com `correct = 0`, esgotou. O XP vem daqui (D-043) |
-| round_id | text | ULID da **rodada** da Resolução de problemas: o app gera quando o Gregor monta o conjunto de 5 itens e grava nas 5 tentativas. Nulo fora da rodada |
+| attempt | integer | cartão de alternativas: tentativas usadas, `CHECK (attempt IS NULL OR attempt BETWEEN 1 AND 3)`. Com `correct = 1`, acertou nessa tentativa; com `correct = 0`, esgotou. O XP vem daqui (D-043). Sai da lista de escolhas, e não do pedido (D-101); nulo com a solução vista |
+| round_id | text | ULID da **rodada** da Resolução de problemas: o app o calcula do Ofício e do histórico quando o Gregor monta o conjunto de 5 itens, e grava nas 5 tentativas; pedir a rodada duas vezes dá o mesmo (D-101). Nulo fora da rodada |
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
 | session_id | text | agrupa tentativas de uma sessão do dia |
 | created_at | text NOT NULL | |
