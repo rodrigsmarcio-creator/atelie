@@ -8,5 +8,7 @@ _arquivos-originais/
 pnpm-lock.yaml
 # Gerado pelo drizzle-kit, que reescreve a cada `db:generate` (D-064).
 packages/db/drizzle/meta/
+# Gerado por `pnpm db:export-fixture`; um teste compara o arquivo com o que o seed gera.
+packages/core/test/fixtures/seed.json
 **/.next/
 **/coverage/

@@ -4,3 +4,4 @@ export { createDb, type Db } from './client';
 export * from './schema';
 export * from './import';
 export * from './queries/settings';
+export * from './queries/snapshot';

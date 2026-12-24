@@ -428,7 +428,13 @@ rode os dois comandos. O seed nunca apaga.
 
 O seed é o fixture dos testes de `core` também (exportado como JSON em
 `packages/core/test/fixtures/seed.json`), para os dois lados usarem o mesmo
-estado.
+estado. `pnpm db:export-fixture` o refaz: semeia um banco em memória com a data
+fixa `2026-12-15T15:00:00.000Z`, monta o `StateSnapshot` com a consulta
+`queries/snapshot.ts` e grava o JSON. Não abre o banco de desenvolvimento. Mudou o
+seed ou a consulta, um teste do `db` falha até o fixture ser exportado de novo.
+
+A consulta deixa de fora o item arquivado (sai da fila), mas mantém as tentativas
+dele, que contam para a ofensiva e o XP.
 
 ## Consultas previstas (e seus índices)
 

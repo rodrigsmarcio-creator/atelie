@@ -29,6 +29,8 @@ COPY --chown=node:node apps/web/lib apps/web/lib
 COPY --chown=node:node apps/web/components apps/web/components
 COPY --chown=node:node packages/core/tsconfig.json packages/core/
 COPY --chown=node:node packages/core/src packages/core/src
+# O fixture do seed: o core e o db conferem o mesmo arquivo (ATL-77).
+COPY --chown=node:node packages/core/test packages/core/test
 COPY --chown=node:node packages/db/tsconfig.json packages/db/
 COPY --chown=node:node packages/db/src packages/db/src
 # O doc dos tokens: o teste de contraste confere o globals.css contra ele (ATL-80).

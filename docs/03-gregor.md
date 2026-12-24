@@ -588,7 +588,9 @@ antigas continuam auditáveis.
 ## 11. Testes (`packages/core/src`)
 
 O teste fica ao lado do código, em `src` (D-031). Só o fixture fica fora, em
-`packages/core/test/fixtures`.
+`packages/core/test/fixtures`. A forma dele é conferida em
+`packages/core/src/fixture.test.ts`; quem o gera é o `db`
+(`pnpm db:export-fixture`, `docs/04-dados.md`).
 
 Cobertura alta nesta pasta é obrigatória no CI (`docs/11-esteira.md`). Mínimo
 para qualquer mudança de regra, com datas fixas:

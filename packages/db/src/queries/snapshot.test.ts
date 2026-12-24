@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { baseRows, insertRow, openMigratedDrizzle, type Row } from '../test-db';
+import { getStateSnapshot } from './snapshot';
+
+const NOW = '2026-01-10T12:00:00.000Z';
+const TIMEZONE = 'America/Sao_Paulo';
+
+let db: Awaited<ReturnType<typeof openMigratedDrizzle>>;
+beforeEach(async () => {
+  db = await openMigratedDrizzle();
+});
+afterEach(() => {
+  db.$client.close();
+});
+
+const snapshot = () => getStateSnapshot(db, NOW, TIMEZONE);
+
+async function addContent() {
+  await insertRow(db.$client, 'programs', baseRows.programs);
+  await insertRow(db.$client, 'subjects', baseRows.subjects);
+  await insertRow(db.$client, 'skills', baseRows.skills);
+  await insertRow(db.$client, 'items', baseRows.items);
+}
+
+const addLog = (id: string, row: Row = {}) =>
+  insertRow(db.$client, 'review_logs', { ...baseRows.review_logs, id, ...row });
+
+const addCard = () =>
+  insertRow(db.$client, 'items', { ...baseRows.items, id: 'card-1', kind: 'cartao' });
+
+test('banco vazio devolve listas vazias', async () => {
+  expect(await snapshot()).toEqual({
+    now: NOW,
+    timezone: TIMEZONE,
+    skills: [],
+    memory: [],
+    subjects: [],
+    attempts: [],
+  });
+});
+
+test('conteúdo sem histórico: Ofício sem prova nem erro, item sem cartão', async () => {
+  await addContent();
+  const { skills, memory, attempts } = await snapshot();
+  expect(skills).toEqual([
+    {
+      id: 'skill-1',
+      subjectId: 'subject-1',
+      name: 'Ofício de teste',
+      depth: 1,
+      prereqIds: [],
+      notApplicable: [],
+      proofs: [],
+      errors: [],
+      estimatedMinutes: 20,
+    },
+  ]);
+  expect(memory).toMatchObject([{ itemId: 'item-1', card: null }]);
+  expect(attempts).toEqual([]);
+});
+
+test('só exercício válido errado entra em errors', async () => {
+  await addContent();
+  await addCard();
+  await addLog('log-1', { correct: 0, reviewed_at: '2026-01-02T12:00:00.000Z' });
+  await addLog('log-2', { correct: 0, viewed_solution: 1 });
+  await addLog('log-3', { correct: 0, item_id: 'card-1', grade: 1, attempt: 3 });
+  await addLog('log-4', { correct: 1 });
+  const { skills, attempts } = await snapshot();
+  expect(skills[0]?.errors).toEqual(['2026-01-02T12:00:00.000Z']);
+  expect(attempts).toHaveLength(4);
+});
+
+test('tentativas em ordem de data e, no empate, de ID', async () => {
+  await addContent();
+  await addCard();
+  await addLog('log-c', { reviewed_at: '2026-01-03T12:00:00.000Z' });
+  await addLog('log-b', { item_id: 'card-1', grade: 2, attempt: 2 });
+  await addLog('log-a');
+  const { attempts } = await snapshot();
+  expect(attempts.map((a) => [a.kind, a.at.slice(0, 10), a.grade, a.cardTry])).toEqual([
+    ['exercicio', '2026-01-01', null, null],
+    ['cartao', '2026-01-01', 2, 2],
+    ['exercicio', '2026-01-03', null, null],
+  ]);
+});
+
+test('uma tentativa pode levar duas provas, e só o tamanho do texto sai', async () => {
+  await addContent();
+  await addLog('log-1', { response: '  resposta  ' });
+  await insertRow(db.$client, 'proofs', { ...baseRows.proofs, kind: 'autonomia' });
+  await insertRow(db.$client, 'proofs', baseRows.proofs);
+  const { skills, attempts } = await snapshot();
+  expect(attempts).toMatchObject([{ writtenChars: 8, proofsEarned: ['autonomia', 'conceitual'] }]);
+  expect(JSON.stringify(attempts)).not.toContain('resposta');
+  expect(skills[0]?.proofs.map((p) => p.itemId)).toEqual(['item-1', 'item-1']);
+});
+
+test('item arquivado sai da memória, mas a tentativa dele fica', async () => {
+  await addContent();
+  await addLog('log-1');
+  await db.$client.execute({ sql: 'UPDATE items SET archived_at = ?', args: [NOW] });
+  const { memory, attempts } = await snapshot();
+  expect(memory).toEqual([]);
+  expect(attempts).toHaveLength(1);
+});
+
+test('cartão incompleto no banco é "sem revisão agendada"', async () => {
+  await addContent();
+  // A linha de base não tem data nem estabilidade.
+  await insertRow(db.$client, 'memory_states', baseRows.memory_states);
+  expect((await snapshot()).memory[0]?.card).toBeNull();
+});

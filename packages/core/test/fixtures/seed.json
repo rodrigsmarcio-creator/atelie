@@ -1,0 +1,2585 @@
+{
+  "now": "2026-12-15T15:00:00.000Z",
+  "timezone": "America/Sao_Paulo",
+  "skills": [
+    {
+      "id": "SEEDCAL0100000000000000000",
+      "subjectId": "SEEDCAL0000000000000000000",
+      "name": "Derivada e regra da potência",
+      "depth": 1,
+      "notApplicable": [],
+      "estimatedMinutes": 30,
+      "prereqIds": [],
+      "proofs": [
+        {
+          "kind": "autonomia",
+          "at": "2026-11-24T15:00:00.000Z",
+          "itemId": "SEEDCAL0100000000000000I01"
+        },
+        {
+          "kind": "conceitual",
+          "at": "2026-11-25T15:03:00.000Z",
+          "itemId": "SEEDCAL0100000000000000I04"
+        },
+        {
+          "kind": "explicacao",
+          "at": "2026-12-06T17:00:00.000Z",
+          "itemId": "SEEDCAL0100000000000000I22"
+        },
+        {
+          "kind": "fluencia",
+          "at": "2026-11-25T15:15:00.000Z",
+          "itemId": "SEEDCAL0100000000000000I14"
+        },
+        {
+          "kind": "problemas",
+          "at": "2026-11-25T15:36:00.000Z",
+          "itemId": "SEEDCAL0100000000000000I21"
+        }
+      ],
+      "errors": [
+        "2026-11-25T15:30:00.000Z"
+      ]
+    },
+    {
+      "id": "SEEDCAL0200000000000000000",
+      "subjectId": "SEEDCAL0000000000000000000",
+      "name": "Regra do produto e do quociente",
+      "depth": 2,
+      "notApplicable": [],
+      "estimatedMinutes": 25,
+      "prereqIds": [
+        "SEEDCAL0100000000000000000"
+      ],
+      "proofs": [
+        {
+          "kind": "autonomia",
+          "at": "2026-11-26T15:00:00.000Z",
+          "itemId": "SEEDCAL0200000000000000I01"
+        },
+        {
+          "kind": "conceitual",
+          "at": "2026-11-27T15:03:00.000Z",
+          "itemId": "SEEDCAL0200000000000000I04"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "SEEDCAL0300000000000000000",
+      "subjectId": "SEEDCAL0000000000000000000",
+      "name": "Regra da cadeia",
+      "depth": 2,
+      "notApplicable": [],
+      "estimatedMinutes": 25,
+      "prereqIds": [
+        "SEEDCAL0100000000000000000"
+      ],
+      "proofs": [
+        {
+          "kind": "autonomia",
+          "at": "2026-11-26T15:09:00.000Z",
+          "itemId": "SEEDCAL0300000000000000I01"
+        },
+        {
+          "kind": "conceitual",
+          "at": "2026-11-27T15:09:00.000Z",
+          "itemId": "SEEDCAL0300000000000000I04"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "SEEDCAL0400000000000000000",
+      "subjectId": "SEEDCAL0000000000000000000",
+      "name": "Máximos e mínimos",
+      "depth": 3,
+      "notApplicable": [],
+      "estimatedMinutes": 30,
+      "prereqIds": [
+        "SEEDCAL0200000000000000000",
+        "SEEDCAL0300000000000000000"
+      ],
+      "proofs": [
+        {
+          "kind": "autonomia",
+          "at": "2026-11-29T15:06:00.000Z",
+          "itemId": "SEEDCAL0400000000000000I01"
+        }
+      ],
+      "errors": [
+        "2026-12-11T15:00:00.000Z"
+      ]
+    },
+    {
+      "id": "SEEDCAL0500000000000000000",
+      "subjectId": "SEEDCAL0000000000000000000",
+      "name": "Otimização",
+      "depth": 4,
+      "notApplicable": [],
+      "estimatedMinutes": 35,
+      "prereqIds": [
+        "SEEDCAL0400000000000000000"
+      ],
+      "proofs": [],
+      "errors": []
+    },
+    {
+      "id": "SEEDRED0100000000000000000",
+      "subjectId": "SEEDRED0000000000000000000",
+      "name": "Endereço IPv4 e máscara",
+      "depth": 1,
+      "notApplicable": [],
+      "estimatedMinutes": 25,
+      "prereqIds": [],
+      "proofs": [
+        {
+          "kind": "autonomia",
+          "at": "2026-11-28T15:12:00.000Z",
+          "itemId": "SEEDRED0100000000000000I01"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "id": "SEEDRED0200000000000000000",
+      "subjectId": "SEEDRED0000000000000000000",
+      "name": "Modelo em camadas TCP/IP",
+      "depth": 1,
+      "notApplicable": [],
+      "estimatedMinutes": 25,
+      "prereqIds": [],
+      "proofs": [],
+      "errors": []
+    },
+    {
+      "id": "SEEDRED0300000000000000000",
+      "subjectId": "SEEDRED0000000000000000000",
+      "name": "Divisão em sub-redes",
+      "depth": 2,
+      "notApplicable": [],
+      "estimatedMinutes": 30,
+      "prereqIds": [
+        "SEEDRED0100000000000000000"
+      ],
+      "proofs": [],
+      "errors": []
+    }
+  ],
+  "memory": [
+    {
+      "itemId": "SEEDCAL0100000000000000I01",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-02T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I02",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:03:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-02T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I03",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:06:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-02T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I04",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:09:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-02T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I05",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:12:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-02T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I06",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-03T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I07",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:03:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-03T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I08",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:06:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-03T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I09",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:09:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-03T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I10",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:12:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-03T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I11",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-04T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I12",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:03:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-04T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I13",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:06:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-04T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I14",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:09:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-04T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I15",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:12:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-04T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I16",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "fluencia",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-26T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-05T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I17",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "problemas",
+      "category": "rotineira",
+      "card": {
+        "dueAt": "2026-12-26T15:03:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-05T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I18",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "problemas",
+      "category": "rotineira",
+      "card": {
+        "dueAt": "2026-12-26T15:06:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-05T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I19",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "problemas",
+      "category": "nao_rotineira",
+      "card": {
+        "dueAt": "2026-12-31T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 3,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-10T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I20",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "problemas",
+      "category": "nao_rotineira",
+      "card": {
+        "dueAt": "2026-12-26T15:12:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-05T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I21",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "problemas",
+      "category": "transferencia",
+      "card": {
+        "dueAt": "2026-12-27T15:00:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I22",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "aberta",
+      "dimension": "explicacao",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-27T15:03:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I23",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2027-01-05T14:50:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 3,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-15T14:50:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I24",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-27T15:09:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0100000000000000I25",
+      "skillId": "SEEDCAL0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-27T15:12:00.000Z",
+        "stability": 21,
+        "difficulty": 5,
+        "scheduledDays": 21,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I01",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-20T15:15:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:15:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I02",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-20T15:18:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:18:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I03",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-21T15:00:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-07T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I04",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-21T15:03:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-07T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I05",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-20T15:21:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-06T15:21:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I06",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I07",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I08",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-25T15:03:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-11T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I09",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-27T15:00:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-13T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0200000000000000I10",
+      "skillId": "SEEDCAL0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I01",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-21T15:06:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-07T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I02",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-21T15:09:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-07T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I03",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:00:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-09T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I04",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:03:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-09T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I05",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-21T15:12:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-07T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I06",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I07",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I08",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:06:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-09T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I09",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:03:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-10T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0300000000000000I10",
+      "skillId": "SEEDCAL0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I01",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-23T15:09:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-09T15:09:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I02",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-17T15:00:00.000Z",
+        "stability": 3,
+        "difficulty": 5,
+        "scheduledDays": 3,
+        "learningSteps": 0,
+        "reps": 4,
+        "lapses": 1,
+        "state": 2,
+        "lastReviewAt": "2026-12-14T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I03",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-24T15:06:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-10T15:06:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I04",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I05",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I06",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I07",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I08",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-26T15:00:00.000Z",
+        "stability": 14,
+        "difficulty": 5,
+        "scheduledDays": 14,
+        "learningSteps": 0,
+        "reps": 2,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-12-12T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I09",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0400000000000000I10",
+      "skillId": "SEEDCAL0400000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I01",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I02",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I03",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I04",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I05",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I06",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I07",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I08",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I09",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDCAL0500000000000000I10",
+      "skillId": "SEEDCAL0500000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I01",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-03T15:12:00.000Z",
+        "stability": 5,
+        "difficulty": 5,
+        "scheduledDays": 5,
+        "learningSteps": 0,
+        "reps": 1,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-11-28T15:12:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I02",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-03T15:15:00.000Z",
+        "stability": 5,
+        "difficulty": 5,
+        "scheduledDays": 5,
+        "learningSteps": 0,
+        "reps": 1,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-11-28T15:15:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I03",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-04T15:00:00.000Z",
+        "stability": 5,
+        "difficulty": 5,
+        "scheduledDays": 5,
+        "learningSteps": 0,
+        "reps": 1,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-11-29T15:00:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I04",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I05",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I06",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I07",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I08",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-03T15:18:00.000Z",
+        "stability": 5,
+        "difficulty": 5,
+        "scheduledDays": 5,
+        "learningSteps": 0,
+        "reps": 1,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-11-28T15:18:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I09",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": {
+        "dueAt": "2026-12-04T15:03:00.000Z",
+        "stability": 5,
+        "difficulty": 5,
+        "scheduledDays": 5,
+        "learningSteps": 0,
+        "reps": 1,
+        "lapses": 0,
+        "state": 2,
+        "lastReviewAt": "2026-11-29T15:03:00.000Z"
+      }
+    },
+    {
+      "itemId": "SEEDRED0100000000000000I10",
+      "skillId": "SEEDRED0100000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I01",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I02",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I03",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I04",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I05",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I06",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I07",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I08",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I09",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0200000000000000I10",
+      "skillId": "SEEDRED0200000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I01",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I02",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I03",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I04",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I05",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I06",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "multipla_escolha",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I07",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "aberta",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I08",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I09",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    },
+    {
+      "itemId": "SEEDRED0300000000000000I10",
+      "skillId": "SEEDRED0300000000000000000",
+      "kind": "cartao",
+      "dimension": null,
+      "category": null,
+      "card": null
+    }
+  ],
+  "subjects": [
+    {
+      "id": "SEEDCAL0000000000000000000",
+      "weight": 60
+    },
+    {
+      "id": "SEEDRED0000000000000000000",
+      "weight": 40
+    }
+  ],
+  "attempts": [
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I01",
+      "at": "2026-11-24T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "autonomia"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I02",
+      "at": "2026-11-24T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I05",
+      "at": "2026-11-24T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 11,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I06",
+      "at": "2026-11-24T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 12,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I07",
+      "at": "2026-11-24T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 9,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I08",
+      "at": "2026-11-24T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I09",
+      "at": "2026-11-24T15:18:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 21,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I10",
+      "at": "2026-11-24T15:21:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 17,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I03",
+      "at": "2026-11-25T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I04",
+      "at": "2026-11-25T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "conceitual"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I11",
+      "at": "2026-11-25T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I12",
+      "at": "2026-11-25T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I13",
+      "at": "2026-11-25T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I14",
+      "at": "2026-11-25T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "fluencia"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I15",
+      "at": "2026-11-25T15:18:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 15,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I16",
+      "at": "2026-11-25T15:21:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 1,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I17",
+      "at": "2026-11-25T15:24:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 10,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I18",
+      "at": "2026-11-25T15:27:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 17,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I19",
+      "at": "2026-11-25T15:30:00.000Z",
+      "correct": false,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 30,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I20",
+      "at": "2026-11-25T15:33:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 66,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I21",
+      "at": "2026-11-25T15:36:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": [
+        "problemas"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I22",
+      "at": "2026-11-25T15:39:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 413,
+      "proofsEarned": [
+        "explicacao"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I23",
+      "at": "2026-11-25T15:42:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I24",
+      "at": "2026-11-25T15:45:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 73,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I25",
+      "at": "2026-11-25T15:48:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I01",
+      "at": "2026-11-26T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "autonomia"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I02",
+      "at": "2026-11-26T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I05",
+      "at": "2026-11-26T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 34,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I01",
+      "at": "2026-11-26T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "autonomia"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I02",
+      "at": "2026-11-26T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I05",
+      "at": "2026-11-26T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 19,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I03",
+      "at": "2026-11-27T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I04",
+      "at": "2026-11-27T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "conceitual"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I03",
+      "at": "2026-11-27T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I04",
+      "at": "2026-11-27T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "conceitual"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I08",
+      "at": "2026-11-28T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I09",
+      "at": "2026-11-28T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 116,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I08",
+      "at": "2026-11-28T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 83,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I09",
+      "at": "2026-11-28T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDRED0100000000000000000",
+      "itemId": "SEEDRED0100000000000000I01",
+      "at": "2026-11-28T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 3,
+      "proofsEarned": [
+        "autonomia"
+      ]
+    },
+    {
+      "skillId": "SEEDRED0100000000000000000",
+      "itemId": "SEEDRED0100000000000000I02",
+      "at": "2026-11-28T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDRED0100000000000000000",
+      "itemId": "SEEDRED0100000000000000I08",
+      "at": "2026-11-28T15:18:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDRED0100000000000000000",
+      "itemId": "SEEDRED0100000000000000I03",
+      "at": "2026-11-29T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 12,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDRED0100000000000000000",
+      "itemId": "SEEDRED0100000000000000I09",
+      "at": "2026-11-29T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 81,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I01",
+      "at": "2026-11-29T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": [
+        "autonomia"
+      ]
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I02",
+      "at": "2026-11-29T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 37,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I03",
+      "at": "2026-11-30T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I08",
+      "at": "2026-12-01T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I01",
+      "at": "2026-12-02T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I02",
+      "at": "2026-12-02T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I03",
+      "at": "2026-12-02T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I04",
+      "at": "2026-12-02T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I05",
+      "at": "2026-12-02T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 11,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I06",
+      "at": "2026-12-03T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 12,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I07",
+      "at": "2026-12-03T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 9,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I08",
+      "at": "2026-12-03T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I09",
+      "at": "2026-12-03T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 21,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I10",
+      "at": "2026-12-03T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 17,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I11",
+      "at": "2026-12-04T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I12",
+      "at": "2026-12-04T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I13",
+      "at": "2026-12-04T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I14",
+      "at": "2026-12-04T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I15",
+      "at": "2026-12-04T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 15,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I16",
+      "at": "2026-12-05T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 1,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I17",
+      "at": "2026-12-05T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 10,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I18",
+      "at": "2026-12-05T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 17,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I19",
+      "at": "2026-12-05T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 13,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I20",
+      "at": "2026-12-05T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 66,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I21",
+      "at": "2026-12-06T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 14,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I22",
+      "at": "2026-12-06T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 413,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I23",
+      "at": "2026-12-06T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I24",
+      "at": "2026-12-06T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 73,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I25",
+      "at": "2026-12-06T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I01",
+      "at": "2026-12-06T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I02",
+      "at": "2026-12-06T15:18:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I05",
+      "at": "2026-12-06T15:21:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 34,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I03",
+      "at": "2026-12-07T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I04",
+      "at": "2026-12-07T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I01",
+      "at": "2026-12-07T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I02",
+      "at": "2026-12-07T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I05",
+      "at": "2026-12-07T15:12:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 19,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I02",
+      "at": "2026-12-07T15:15:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 37,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I03",
+      "at": "2026-12-09T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I04",
+      "at": "2026-12-09T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I08",
+      "at": "2026-12-09T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 83,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I01",
+      "at": "2026-12-09T15:09:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I19",
+      "at": "2026-12-10T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 13,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0300000000000000000",
+      "itemId": "SEEDCAL0300000000000000I09",
+      "at": "2026-12-10T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I03",
+      "at": "2026-12-10T15:06:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I02",
+      "at": "2026-12-11T15:00:00.000Z",
+      "correct": false,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 30,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I08",
+      "at": "2026-12-11T15:03:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I08",
+      "at": "2026-12-12T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0200000000000000000",
+      "itemId": "SEEDCAL0200000000000000I09",
+      "at": "2026-12-13T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": null,
+      "writtenChars": 116,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0400000000000000000",
+      "itemId": "SEEDCAL0400000000000000I02",
+      "at": "2026-12-14T15:00:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "exercicio",
+      "grade": null,
+      "cardTry": null,
+      "writtenChars": 37,
+      "proofsEarned": []
+    },
+    {
+      "skillId": "SEEDCAL0100000000000000000",
+      "itemId": "SEEDCAL0100000000000000I23",
+      "at": "2026-12-15T14:50:00.000Z",
+      "correct": true,
+      "viewedSolution": false,
+      "kind": "cartao",
+      "grade": 3,
+      "cardTry": 1,
+      "writtenChars": 0,
+      "proofsEarned": []
+    }
+  ]
+}

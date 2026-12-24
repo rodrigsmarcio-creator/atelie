@@ -132,6 +132,7 @@ pnpm -F core test        # só os testes do Gregor, sem cobertura
 pnpm lint                # eslint + prettier --check
 pnpm db:migrate          # aplica migrations
 pnpm db:seed             # cenário de desenvolvimento
+pnpm db:export-fixture   # refaz o fixture dos testes do Gregor a partir do seed
 pnpm memory:rebuild      # reconstrói memory_states a partir de review_logs
 pnpm import:validate <arquivo.json>
 pnpm import:run <arquivo.json>      # conteúdo ou notas da Jane (campo type)

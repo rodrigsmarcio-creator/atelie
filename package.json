@@ -13,6 +13,7 @@
     "lint": "eslint . && prettier --check .",
     "db:migrate": "node --env-file-if-exists=.env packages/db/src/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env packages/db/src/seed-cli.ts",
+    "db:export-fixture": "tsx packages/db/src/export-fixture.ts",
     "memory:rebuild": "echo a implementar",
     "import:validate": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts validate",
     "import:run": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts run"
