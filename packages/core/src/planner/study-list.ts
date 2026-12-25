@@ -28,7 +28,31 @@ export interface StudyList {
 
 // O teto de Fluência por dia: o que um dia pode pôr na janela da prova junto com os
 // `FLUENCY_MIN_PER_DAY` de outro dia (6 de 10).
-const FLUENCY_PER_DAY = FLUENCY_WINDOW - FLUENCY_MIN_PER_DAY;
+export const FLUENCY_PER_DAY = FLUENCY_WINDOW - FLUENCY_MIN_PER_DAY;
+
+/**
+ * Os exercícios válidos de Fluência do Ofício hoje (dia de calendário do fuso), até `now`:
+ * o que já conta para o teto de `FLUENCY_PER_DAY`.
+ */
+export function fluencyDoneToday(skillId: ULID, state: StateSnapshot): number {
+  const dayOf = calendarDays(state.timezone);
+  const today = dayOf(state.now);
+  const now = Date.parse(state.now);
+  const fluencyIds = new Set(
+    state.memory
+      .filter((item) => item.skillId === skillId && item.dimension === 'fluencia')
+      .map((item) => item.itemId),
+  );
+  return state.attempts.filter(
+    (attempt) =>
+      attempt.skillId === skillId &&
+      attempt.kind === 'exercicio' &&
+      !attempt.viewedSolution &&
+      fluencyIds.has(attempt.itemId) &&
+      Date.parse(attempt.at) <= now &&
+      dayOf(attempt.at) === today,
+  ).length;
+}
 
 const minutesOf = (item: Pick<MemoryItem, 'dimension'> | undefined): number =>
   ITEM_MINUTES[item?.dimension ?? 'geral'];
@@ -114,7 +138,8 @@ export function studyList(
     }
     // O sorteio vem depois do corte e só troca de lugar os nunca feitos (o empate).
     const fresh = placed.filter((exercise) => !lastAt.has(exercise.itemId));
-    exercises.push(...shuffled(fresh, rng), ...placed.slice(fresh.length));
+    const seen = placed.filter((exercise) => lastAt.has(exercise.itemId));
+    exercises.push(...shuffled(fresh, rng), ...seen);
     return placed.length;
   };
 
@@ -122,9 +147,7 @@ export function studyList(
   const stalled = stalledDimensions(skill, state);
   const active = missing.filter((kind) => stalled[kind] === undefined);
 
-  const fluencyToday = doneToday.filter(
-    (attempt) => memoryById.get(attempt.itemId)?.dimension === 'fluencia',
-  ).length;
+  const fluencyToday = fluencyDoneToday(skill.id, state);
   const fluency = activeFluencyItems(skill, state)
     .filter((item) => !settled.has(item.itemId))
     .sort(freshFirst);

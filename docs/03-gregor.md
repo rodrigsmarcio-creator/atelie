@@ -492,9 +492,12 @@ enche até ele e termina antes se faltar o que estudar.
   minutos do bloco, e o `reason` diz que é parcial. Na sessão seguinte ele
   volta, porque a ordenação é determinística (D-038). Só o primeiro candidato
   ganha essa exceção, salvo no usuário novo (casos de borda, abaixo).
-- **Fase Aprender** (D-052, D-094): Ofício do bloco 2 **sem nenhuma tentativa** (nem errada,
-  nem de cartão, nem com solução vista) e com texto de estudo (`hasStudy`) começa pela
-  leitura. Ela dura `LEARN_MINUTES` (10), no máximo `LEARN_MAX_SHARE` (metade) do tempo do
+- **Fase Aprender** (D-052, D-094, D-122): Ofício do bloco 2 **sem nenhuma tentativa antes de
+  hoje** (nem errada, nem de cartão, nem com solução vista; dia de calendário do fuso) e com
+  texto de estudo (`hasStudy`) começa pela leitura. No dia da primeira tentativa a fase continua
+  contada, com o motivo "contados no dia da primeira resposta": assim o plano refeito (D-099) não
+  dá à lista os minutos da leitura já feita, e leitura, lista e o já feito hoje nunca passam dos
+  minutos do Ofício. No dia seguinte, quem já tentou não vê a leitura de novo. Ela dura `LEARN_MINUTES` (10), no máximo `LEARN_MAX_SHARE` (metade) do tempo do
   Ofício na sessão, arredondado para baixo; os dois são hipótese (inferência, sem C-xx). Sai em
   `learnMinutes`, **de dentro** de `minutes`: o bloco não cresce. Sem texto, ou com tempo
   curto demais, não há fase, e o `reason` diz por quê.
@@ -556,8 +559,9 @@ enche até ele e termina antes se faltar o que estudar.
   canônica: Compreensão conceitual, Fluência procedimental, Resolução de problemas,
   Autonomia, Explicação. Exceção: com a Compreensão conceitual já provada, a Explicação vem
   primeiro, para a nota da Jane chegar enquanto o aluno pratica o resto, se depois dela ainda
-  cabem `FLUENCY_MIN_PER_DAY` (4) exercícios de Fluência (ou a Fluência não está na lista);
-  o `reason` diz "Explicação primeiro".
+  cabem `min(FLUENCY_MIN_PER_DAY, teto de Fluência que sobra hoje, itens de Fluência)`
+  exercícios de Fluência (ou a Fluência não está na lista); o `reason` diz "Explicação
+  primeiro".
 - Dentro da dimensão, o item **nunca feito** antes do já feito; entre os feitos, o de
   tentativa mais antiga; empate pelo ID. Item acertado hoje não entra (D-092,
   `settledToday`), e cada item entra uma vez só.
@@ -590,6 +594,11 @@ enche até ele e termina antes se faltar o que estudar.
   que faltam" e a prática enche o tempo.
 - **Blocos 1 e 3 sem os itens do bloco 2:** o que está na lista sai dos vencidos do bloco 1 e
   do reforço, e é feito no bloco 2.
+- **O teto da Fluência vale para o dia todo:** num Ofício que ainda não provou a Fluência, os
+  blocos 1 e 3 só trazem de Fluência o que falta para os 6 de hoje, contados os feitos hoje, a
+  lista do bloco 2 e, para o reforço, o que o bloco 1 já traz: o 7º tiraria da janela o mínimo
+  de outro dia e impediria a prova. O resto volta amanhã, e o motivo do bloco diz "Ofício X: N
+  exercícios de Fluência para amanhã, pelo teto de 6 por dia".
 - **Limites conhecidos:** num Ofício de 10 min, a Explicação (10) ocupa o dia inteiro e fica
   para depois das outras dimensões, que sempre cabem antes; quem decide a fatia mínima é a
   divisão do bloco 2. Ofício com

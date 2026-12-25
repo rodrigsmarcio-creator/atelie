@@ -169,6 +169,15 @@ describe('dentro da dimensão', () => {
     expect(result.reason).toContain('4 min já feitos hoje');
   });
 
+  test('o desconto vale no fuso: 23h de ontem em São Paulo (02:00 UTC de hoje) não conta hoje', () => {
+    const skill = makeSkill({ proofs: ['conceitual'], notApplicable: ['problemas', 'explicacao'] });
+    const lateYesterday = '2026-12-15T02:00:00.000Z';
+    const attempts = ['f1', 'f2'].map((id) => makeAttempt(id, lateYesterday));
+    const result = list(stateOf(skill, bank(8), attempts), 60);
+    expect(result.exercises.filter((e) => e.goal === 'fluencia')).toHaveLength(6);
+    expect(result.reason.join()).not.toContain('já feitos hoje');
+  });
+
   test('Fluência com os 6 do dia feitos: nenhuma, com o motivo', () => {
     const skill = makeSkill({ proofs: ['conceitual'], notApplicable: ['problemas', 'explicacao'] });
     const attempts = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((id) =>
@@ -345,6 +354,65 @@ describe('na sessão', () => {
         due,
       ).toHaveLength(1);
     }
+  });
+
+  test('Fluência no teto do dia: os blocos 1 e 3 não trazem a 7ª; ela volta amanhã', () => {
+    // 4 de Fluência feitas hoje e a lista com mais 2: f7, errado ontem, iria ao reforço, e
+    // f8, vencido hoje, à revisão.
+    const skill = makeSkill({
+      errors: [YESTERDAY],
+      proofs: ['conceitual'],
+      notApplicable: ['problemas', 'explicacao'],
+    });
+    const memory = bank(8).map((item) =>
+      item.itemId === 'f8' ? makeItem('f8', { dimension: 'fluencia', dueAt: NOW }) : item,
+    );
+    const attempts = [
+      ...['f1', 'f2', 'f3', 'f4'].map((id) => makeAttempt(id, EARLIER_TODAY)),
+      makeAttempt('f7', YESTERDAY, { correct: false }),
+      makeAttempt('f8', daysAgo(6)),
+    ];
+    const state = stateOf(skill, memory, attempts);
+    const fluencyIds = memory.filter((m) => m.dimension === 'fluencia').map((m) => m.itemId);
+    const [review, study, reinforcement] = planSession(state, 'completa').blocks;
+    const ids = (block: typeof review) => (block?.items ?? []).flatMap((item) => item.itemIds);
+    const fluencyIn = (block: typeof review) => ids(block).filter((id) => fluencyIds.includes(id));
+    expect(fluencyIn(study)).toEqual(['f5', 'f6']);
+    expect(fluencyIn(review)).toEqual([]);
+    expect(fluencyIn(reinforcement)).toEqual([]);
+    expect(review?.reason).toContain(
+      'Ofício A: 1 exercício de Fluência para amanhã, pelo teto de 6 por dia',
+    );
+    expect(reinforcement?.reason).toContain(
+      'Ofício A: 1 exercício de Fluência para amanhã, pelo teto de 6 por dia',
+    );
+
+    const tomorrow = planSession({ ...state, now: '2026-12-16T15:00:00.000Z' }, 'completa');
+    const all = tomorrow.blocks.flatMap((block) => ids(block));
+    expect(all).toEqual(expect.arrayContaining(['f7', 'f8']));
+  });
+
+  test('Fluência perto do teto: o reforço traz só o que falta para os 6 do dia', () => {
+    // 4 de Fluência hoje; a lista de 4 min só tem lugar para a conceitual. f5, f6 e f7,
+    // errados ontem, iriam ao reforço: entram 2.
+    const skill = makeSkill({
+      estimatedMinutes: 4,
+      errors: [YESTERDAY],
+      notApplicable: ['problemas', 'explicacao'],
+    });
+    const attempts = [
+      ...['f1', 'f2', 'f3', 'f4'].map((id) => makeAttempt(id, EARLIER_TODAY)),
+      ...['f5', 'f6', 'f7'].map((id) => makeAttempt(id, YESTERDAY, { correct: false })),
+    ];
+    const session = planSession(stateOf(skill, bank(8), attempts), 'completa');
+    const [, study, reinforcement] = session.blocks;
+    const fluency = (block: typeof study) =>
+      (block?.items ?? []).flatMap((item) => item.itemIds).filter((id) => id.startsWith('f'));
+    expect(fluency(study)).toEqual([]);
+    expect(fluency(reinforcement)).toHaveLength(2);
+    expect(reinforcement?.reason).toContain(
+      'Ofício A: 1 exercício de Fluência para amanhã, pelo teto de 6 por dia',
+    );
   });
 
   test('itemIds do bloco 2 são os da lista, na mesma ordem; nos outros, a lista é vazia', () => {

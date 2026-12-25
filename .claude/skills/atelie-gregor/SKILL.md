@@ -137,10 +137,12 @@ hipótese, sem C-xx). A prova de Fluência pede 6 itens diferentes entre os 10 (
 Depois dos cartões vencidos, o bloco 4 traz até `NEW_CARDS_PER_DAY` (5) cartões novos por dia,
 de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120).
 Cada Ofício do bloco 2 traz a lista de exercícios (`exercises`, D-122): o que falta provar, na
-ordem das dimensões (a Explicação vem primeiro quando a conceitual já está provada e ainda cabem 4
-de Fluência), o nunca feito antes, até 6 de Fluência por dia, a rodada do `problemRound` com o
+ordem das dimensões (a Explicação vem primeiro quando a conceitual já está provada e depois dela
+ainda cabe o mínimo do dia da Fluência), o nunca feito antes, até 6 de Fluência por dia (os blocos
+1 e 3 não passam desse teto), a rodada do `problemRound` com o
 `roundId` dela, nada acertado hoje, cortada pelos `ITEM_MINUTES` e descontado o já feito hoje;
-sobra vira prática do já provado. Esses itens saem dos blocos 1 e 3. Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
+sobra vira prática do já provado. Esses itens saem dos blocos 1 e 3. No dia da primeira
+tentativa a fase Aprender continua contada, para o plano refeito não passar dos minutos. Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

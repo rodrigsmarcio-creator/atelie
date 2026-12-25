@@ -1,3 +1,5 @@
+import { calendarDays } from '../calendar';
+import { provenDimensions } from '../mastery/mastery';
 import * as params from '../params';
 import type {
   BlockKind,
@@ -20,14 +22,13 @@ import {
   orderReinforcement,
   orderReview,
   plural,
-  triedSkillIds,
   type RankedPractice,
   type RankedSkill,
 } from './order';
 import { orderNewCards } from './new-cards';
 import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
-import { studyList } from './study-list';
+import { FLUENCY_PER_DAY, fluencyDoneToday, studyList } from './study-list';
 import { checkWaiting } from './waiting';
 
 // A sessão do dia (docs/03-gregor.md, seção 5): sempre 4 blocos, na ordem fixa (D-024).
@@ -75,16 +76,28 @@ type StudyEntry = RankedSkill & {
   exercises: PlannedExercise[];
 };
 
+// Ofícios com alguma tentativa antes de hoje, no dia de calendário do fuso.
+function triedBeforeToday(state: StateSnapshot): ReadonlySet<ULID> {
+  const dayOf = calendarDays(state.timezone);
+  const today = dayOf(state.now);
+  return new Set(
+    state.attempts.filter((attempt) => dayOf(attempt.at) < today).map((attempt) => attempt.skillId),
+  );
+}
+
 /**
- * A fase Aprender (D-052): leitura antes da prova, só no Ofício sem nenhuma tentativa. Sai
- * de dentro dos minutos do Ofício, no máximo a metade deles, para sobrar prática.
+ * A fase Aprender (D-052, D-094): leitura antes da prova, no Ofício sem nenhuma tentativa
+ * antes de hoje. No dia da primeira tentativa ela continua contada, para o plano refeito
+ * (D-099) não dar à lista os minutos da leitura já feita (D-122). Sai de dentro dos minutos
+ * do Ofício, no máximo a metade deles, para sobrar prática.
  */
 function planLearning(
   hasStudy: boolean,
-  tried: boolean,
+  triedBefore: boolean,
+  triedToday: boolean,
   minutes: number,
 ): { learnMinutes: number; reason: string[] } {
-  if (tried) return { learnMinutes: 0, reason: [] };
+  if (triedBefore) return { learnMinutes: 0, reason: [] };
   if (!hasStudy) {
     return { learnMinutes: 0, reason: ['sem fase Aprender: o Ofício não tem texto de estudo'] };
   }
@@ -92,9 +105,11 @@ function planLearning(
   return {
     learnMinutes,
     reason: [
-      learnMinutes > 0
-        ? `fase Aprender: ${learnMinutes} min de leitura antes da prova`
-        : 'sem fase Aprender: o tempo é curto demais',
+      learnMinutes === 0
+        ? 'sem fase Aprender: o tempo é curto demais'
+        : triedToday
+          ? `fase Aprender: ${learnMinutes} min de leitura, contados no dia da primeira resposta`
+          : `fase Aprender: ${learnMinutes} min de leitura antes da prova`,
     ],
   };
 }
@@ -130,7 +145,8 @@ function planNewMaterial(
     ? ordered.filter((entry) => entry.breakdown.primeiroDaMateria === 1).slice(0, ceiling)
     : ordered.slice(0, 1);
   const shares = shareMinutes(opening, ceiling);
-  const tried = triedSkillIds(state);
+  const triedBefore = triedBeforeToday(state);
+  const tried = new Set(state.attempts.map((attempt) => attempt.skillId));
   let left = ceiling - [...shares.values()].reduce((sum, minutes) => sum + minutes, 0);
 
   const study = ordered.flatMap((entry) => {
@@ -142,7 +158,12 @@ function planNewMaterial(
       left -= needed;
     }
     const partial = minutes < needed ? [`estudo parcial: ${minutes} de ${needed} min`] : [];
-    const learning = planLearning(entry.skill.hasStudy, tried.has(entry.skill.id), minutes);
+    const learning = planLearning(
+      entry.skill.hasStudy,
+      triedBefore.has(entry.skill.id),
+      tried.has(entry.skill.id),
+      minutes,
+    );
     const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
     return [
       {
@@ -221,6 +242,66 @@ function planPractice(
   ]);
 }
 
+/**
+ * Os itens de Fluência que passariam do teto do dia (D-122), entre os `candidates` de um bloco,
+ * na ordem dele: para cada Ofício que ainda não provou a Fluência, cabem `FLUENCY_PER_DAY`
+ * menos o feito hoje e o que os blocos anteriores (`ahead`) já trazem. O resto volta amanhã:
+ * mais um tiraria da janela de 10 o mínimo de outro dia e impediria a prova.
+ */
+function overFluencyCap(
+  state: StateSnapshot,
+  ahead: ReadonlySet<ULID>,
+  candidates: readonly ULID[],
+): Set<ULID> {
+  const open = new Set(
+    state.skills
+      .filter((skill) => !provenDimensions(skill).includes('fluencia'))
+      .map((skill) => skill.id),
+  );
+  const skillOf = new Map(
+    state.memory
+      .filter((item) => item.dimension === 'fluencia' && open.has(item.skillId))
+      .map((item) => [item.itemId, item.skillId]),
+  );
+  const room = new Map<ULID, number>();
+  const roomOf = (skillId: ULID) =>
+    room.get(skillId) ??
+    FLUENCY_PER_DAY -
+      fluencyDoneToday(skillId, state) -
+      [...ahead].filter((id) => skillOf.get(id) === skillId).length;
+  const held = new Set<ULID>();
+  for (const id of candidates) {
+    const skillId = skillOf.get(id);
+    if (skillId === undefined || held.has(id)) continue;
+    const left = roomOf(skillId);
+    if (left > 0) room.set(skillId, left - 1);
+    else {
+      room.set(skillId, left);
+      held.add(id);
+    }
+  }
+  return held;
+}
+
+// O motivo do bloco para os itens de Fluência que o teto do dia tirou dele, por Ofício.
+function heldReason(state: StateSnapshot, held: readonly ULID[]): string[] {
+  return state.skills.flatMap((skill) => {
+    const count = new Set(
+      held.filter((id) =>
+        state.memory.some((item) => item.itemId === id && item.skillId === skill.id),
+      ),
+    ).size;
+    return count === 0
+      ? []
+      : [
+          `${skill.name}: ${plural(count, 'exercício', 'exercícios')} de Fluência para amanhã, pelo teto de ${FLUENCY_PER_DAY} por dia`,
+        ];
+  });
+}
+
+const withReason = (block: SessionBlock, lines: string[]): SessionBlock =>
+  lines.length === 0 ? block : { ...block, reason: [...block.reason, ...lines] };
+
 // Cópia de verdade: mexer na sessão não pode mexer nos números do Gregor.
 const copyParams = () => JSON.parse(JSON.stringify({ ...params })) as Record<string, ParamValue>;
 
@@ -245,33 +326,57 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   const planned = new Set(
     newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
   );
-  const review = planPractice(
-    orderReview(
-      withoutDue(queues, planned),
-      newMaterial.map((entry) => entry.skill),
-    ),
-    {
-      kind: 'revisao_previa',
-      ceiling: ceilings.revisao_previa,
-      minutesEach: params.MIN_PER_MINI,
-      names: ['exercício', 'exercícios'],
-      empty: 'nenhum exercício com revisão vencida hoje',
-    },
-    rng,
+  // A Fluência no teto do dia não volta pelos blocos 1 e 3 (D-122).
+  const dueHeld = overFluencyCap(
+    state,
+    planned,
+    queues
+      .flatMap((queue) => queue.dueExercises.map(({ itemId }) => itemId))
+      .filter((id) => !planned.has(id)),
   );
-  const reinforcement = planPractice(
-    orderReinforcement(
-      queues,
-      new Set([...planned, ...review.items.flatMap((item) => item.itemIds)]),
+  const review = withReason(
+    planPractice(
+      orderReview(
+        withoutDue(queues, new Set([...planned, ...dueHeld])),
+        newMaterial.map((entry) => entry.skill),
+      ),
+      {
+        kind: 'revisao_previa',
+        ceiling: ceilings.revisao_previa,
+        minutesEach: params.MIN_PER_MINI,
+        names: ['exercício', 'exercícios'],
+        empty: 'nenhum exercício com revisão vencida hoje',
+      },
+      rng,
     ),
-    {
-      kind: 'reforco',
-      ceiling: ceilings.reforco,
-      minutesEach: params.MIN_PER_MINI,
-      names: ['exercício', 'exercícios'],
-      empty: 'nenhum ponto fraco para reforçar hoje',
-    },
-    rng,
+    heldReason(state, [...dueHeld]),
+  );
+  const used = new Set([...planned, ...review.items.flatMap((item) => item.itemIds)]);
+  // Na ordem do reforço: só Ofício com erro recente ou "precisa revisar", errados antes.
+  const weak = new Set(
+    queues
+      .filter((queue) => queue.recentErrors > 0 || queue.needsReview)
+      .flatMap((queue) => [...queue.wrongItems, ...queue.dueExercises.map(({ itemId }) => itemId)])
+      .filter((id) => !used.has(id)),
+  );
+  const weakHeld = overFluencyCap(state, used, [...weak]);
+  const reinforcement = withReason(
+    planPractice(
+      orderReinforcement(queues, new Set([...used, ...weakHeld])),
+      {
+        kind: 'reforco',
+        ceiling: ceilings.reforco,
+        minutesEach: params.MIN_PER_MINI,
+        names: ['exercício', 'exercícios'],
+        empty: 'nenhum ponto fraco para reforçar hoje',
+      },
+      rng,
+    ),
+    // O vencido que o teto já tirou do bloco 1 tem o motivo lá.
+    heldReason(
+      state,
+      [...weakHeld].filter((id) => !dueHeld.has(id)),
+    ),
   );
   // Vencidos antes, depois os novos: o corte pelo teto tira os novos primeiro.
   const cardEntries = [
