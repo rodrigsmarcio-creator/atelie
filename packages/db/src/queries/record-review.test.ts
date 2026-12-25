@@ -4,6 +4,7 @@ import { rebuildMemory } from '../rebuild-memory';
 import { items, memoryStates, proofs, reviewLogs, skills } from '../schema';
 import { seedDatabase } from '../seed';
 import { baseRows, insertRow, openMigratedDrizzle, type Row } from '../test-db';
+import { openItem } from './openings';
 import { recordReview, type ReviewInput, type ReviewOutcome } from './record-review';
 import { getProblemRound } from './round';
 import { getStateSnapshot } from './snapshot';
@@ -389,6 +390,111 @@ describe('reenvio', () => {
   });
 });
 
+// O `id` da abertura registrada às `at` (hora do servidor).
+async function openedAt(item: string, at: string): Promise<string> {
+  const result = await openItem(db, item, at);
+  if (result.status !== 'ok') throw new Error(result.code);
+  return result.opening.id;
+}
+
+describe('abertura da questão (D-116, D-125)', () => {
+  // 23h50 de 15/12 e 00h05 de 16/12 em São Paulo.
+  const OPENED = '2026-12-16T02:50:00.000Z';
+  const SENT = '2026-12-16T03:05:00.000Z';
+
+  test('aberta às 23h50 e enviada às 00h05: a tentativa guarda as duas horas', async () => {
+    const opening = await openedAt(ME, OPENED);
+    const data = input(ME, { choices: [1], openingId: opening });
+    expect(await ok(data, SENT)).toMatchObject({ correct: true });
+    expect(await savedLog(data.id)).toMatchObject({
+      openingId: opening,
+      openedAt: OPENED,
+      reviewedAt: SENT,
+    });
+    const { attempts } = await getStateSnapshot(db, SENT, 'America/Sao_Paulo');
+    expect(attempts.at(-1)).toMatchObject({ at: SENT, openedAt: OPENED });
+  });
+
+  test('sem abertura, grava como sempre, com as duas colunas nulas', async () => {
+    const data = input(ME, { choices: [1] });
+    await ok(data);
+    expect(await savedLog(data.id)).toMatchObject({ openingId: null, openedAt: null });
+  });
+
+  test('abertura antiga vale: quem decide o dia é o Gregor', async () => {
+    const opening = await openedAt(ME, day(-3));
+    const data = input(ME, { choices: [1], openingId: opening });
+    await ok(data);
+    expect(await savedLog(data.id)).toMatchObject({ openedAt: day(-3), reviewedAt: NOW });
+  });
+
+  test('reenvio igual devolve o mesmo; com outra abertura ou sem ela, é outra tentativa', async () => {
+    const opening = await openedAt(ME, OPENED);
+    const data = input(ME, { choices: [1], openingId: opening });
+    const first = await recordReview(db, data, SENT);
+    expect(await recordReview(db, data, SENT)).toEqual({ ...first, replayed: true });
+    const other = await openedAt(ME, OPENED);
+    expect(await refusal({ ...data, openingId: other }, SENT)).toBe('tentativa_diferente');
+    expect(await refusal({ ...data, openingId: undefined }, SENT)).toBe('tentativa_diferente');
+    const logs = await db.select().from(reviewLogs).where(eq(reviewLogs.id, data.id));
+    expect(logs).toHaveLength(1);
+  });
+
+  test('a mesma abertura não serve a outra resposta', async () => {
+    const opening = await openedAt(ME, OPENED);
+    await ok(input(ME, { choices: [1], openingId: opening }), SENT);
+    const before = await dump();
+    expect(await refusal(input(ME, { choices: [0], openingId: opening }), SENT)).toBe(
+      'abertura_invalida',
+    );
+    expect(await dump()).toEqual(before);
+  });
+
+  test('abertura inventada, de outro item ou depois do envio é recusada, sem gravar', async () => {
+    const mine = await openedAt(ME, OPENED);
+    const others = await openedAt(OPEN, OPENED);
+    const before = await dump();
+    const cases: [string, string][] = [
+      ['01KABERTURA000000000000000', SENT], // nunca registrada
+      [others, SENT],
+      [mine, '2026-12-16T02:49:59.999Z'], // o relógio do servidor voltou
+    ];
+    for (const [openingId, now] of cases) {
+      expect(await refusal(input(ME, { choices: [1], openingId }), now)).toBe('abertura_invalida');
+    }
+    expect(await dump()).toEqual(before);
+  });
+
+  test('as recusas do item vêm antes da abertura', async () => {
+    expect(await refusal(input(ME, { choices: [0, 1], openingId: 'X'.repeat(26) }))).toBe(
+      'campos_do_item',
+    );
+  });
+
+  test('duas respostas com a mesma abertura ao mesmo tempo: uma grava, a outra é recusada', async () => {
+    const opening = await openedAt(ME, OPENED);
+    const results = await Promise.all([
+      recordReview(db, input(ME, { choices: [1], openingId: opening }), SENT),
+      recordReview(db, input(ME, { choices: [0], openingId: opening }), SENT),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['ok', 'recusada']);
+    expect(results.find((result) => result.status === 'recusada')).toMatchObject({
+      code: 'abertura_invalida',
+    });
+    const used = await db.select().from(reviewLogs).where(eq(reviewLogs.openingId, opening));
+    expect(used).toHaveLength(1);
+  });
+
+  test('abrir: item inexistente ou arquivado é recusado; abrir de novo é outra abertura', async () => {
+    expect(await openItem(db, 'Z'.repeat(26), NOW)).toMatchObject({ code: 'item_inexistente' });
+    const first = await openedAt(ME, NOW);
+    const second = await openedAt(ME, NOW);
+    expect(second).not.toBe(first);
+    await db.update(items).set({ archivedAt: NOW }).where(eq(items.id, ME));
+    expect(await openItem(db, ME, NOW)).toMatchObject({ code: 'item_arquivado' });
+  });
+});
+
 describe('dois pedidos juntos e falha no meio', () => {
   // Roda `work` logo antes do lote que grava, e só na primeira vez. A gravação é o único
   // lote que começa pela guarda; os outros só leem.
@@ -435,6 +541,15 @@ describe('dois pedidos juntos e falha no meio', () => {
     const results = await Promise.all([ok(both), ok(both)]);
     expect(results[0]).toEqual(results[1]);
     expect(await db.select().from(reviewLogs).where(eq(reviewLogs.id, both.id))).toHaveLength(1);
+  });
+
+  test('outra resposta usa a mesma abertura no meio: recusa, sem gravar', async () => {
+    const opening = await openedAt(ME, NOW);
+    const count = beforeWrite(() => ok(input(ME, { choices: [1], openingId: opening })));
+    const late = input(ME, { choices: [0], openingId: opening });
+    expect(await refusal(late)).toBe('abertura_invalida');
+    expect(count.writes).toBe(2); // a outra e a que caiu
+    expect(await savedLog(late.id)).toBeUndefined();
   });
 
   test('item reimportado no meio: refaz a conta com ele', async () => {

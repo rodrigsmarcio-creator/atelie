@@ -14,7 +14,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { correctOf, deriveMemory } from '../derive-memory';
 import { abortIf } from '../guard';
-import { items, memoryStates, proofs, reviewLogs, skills } from '../schema';
+import { itemOpenings, items, memoryStates, proofs, reviewLogs, skills } from '../schema';
 import { selectGrades, selectLogs } from './history';
 import { fitsRound } from './round';
 import { getTimezone } from './settings';
@@ -41,6 +41,7 @@ export type ReviewInput = {
   reasoning?: string | undefined;
   roundId?: string | undefined; // só em item de problemas
   sessionId?: string | undefined;
+  openingId?: string | undefined; // abertura registrada em `POST /api/openings` (D-125)
 };
 
 export type ReviewOutcome = {
@@ -61,6 +62,7 @@ export type ReviewRefusal =
   | 'campos_do_item' // o que veio não serve ao tipo do item
   | 'rodada_invalida'
   | 'tentativa_diferente' // mesmo ID, outros dados
+  | 'abertura_invalida' // abertura que não existe, de outro item, já usada ou futura
   | 'conflito'; // o banco não parou de mudar
 
 export type ReviewResult =
@@ -100,8 +102,21 @@ function isSameInput(
     log.reasoning === (input.reasoning ?? null) &&
     log.roundId === (input.roundId ?? null) &&
     log.sessionId === (input.sessionId ?? null) &&
+    log.openingId === (input.openingId ?? null) &&
     input.correct === sentCorrect
   );
+}
+
+type OpeningRow = { itemId: string; openedAt: string; used: boolean };
+
+/** O que impede a abertura de valer para esta resposta, se houver. */
+function openingProblem(opening: OpeningRow | undefined, itemId: string, now: string) {
+  if (opening === undefined) return 'essa abertura não existe';
+  if (opening.itemId !== itemId) return 'essa abertura é de outro item';
+  if (opening.used) return 'essa abertura já está em outra resposta';
+  // Só se o relógio do servidor voltou: a abertura nunca fica depois do envio.
+  if (opening.openedAt > now) return 'essa abertura está depois do envio';
+  return undefined;
 }
 
 const isBlank = (text: string | undefined) => text === undefined || text.trim() === '';
@@ -266,8 +281,10 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
     const replay = await findReplay(db, input);
     if (replay !== undefined) return replay;
 
-    // As contagens vêm na primeira leitura: o que mudar daqui em diante derruba o lote.
-    const [[item], [counts]] = await db.batch([
+    // As contagens vêm na primeira leitura: o que mudar daqui em diante derruba o lote. A
+    // abertura vem junto: a que outra resposta usar depois muda a contagem. Sem abertura, a
+    // busca dela não acha nada.
+    const [[item], [counts], [opening]] = await db.batch([
       db.select().from(items).where(eq(items.id, input.itemId)),
       db
         .select({
@@ -275,11 +292,32 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
           grades: sql<number>`(SELECT count(*) FROM explanation_grades)`,
         })
         .from(sql`(SELECT 1)`),
+      db
+        .select({
+          itemId: itemOpenings.itemId,
+          openedAt: itemOpenings.openedAt,
+          // A coluna escrita por extenso: o drizzle a poria sem a tabela, e no subselect ela
+          // seria `review_logs.id`.
+          used: sql`EXISTS (SELECT 1 FROM review_logs r WHERE r.opening_id = item_openings.id)`.mapWith(
+            Boolean,
+          ),
+        })
+        .from(itemOpenings)
+        .where(eq(itemOpenings.id, input.openingId ?? '')),
     ]);
     if (item === undefined) return refuse('item_inexistente', 'esse item não existe');
     if (item.archivedAt !== null) return refuse('item_arquivado', 'esse item foi arquivado');
     const judged = judge(item, input);
     if (typeof judged === 'string') return refuse('campos_do_item', judged);
+    if (input.openingId !== undefined) {
+      const problem = openingProblem(opening, item.id, now);
+      if (problem !== undefined) {
+        return refuse(
+          'abertura_invalida',
+          `${problem}; envie a resposta sem a abertura ou abra a questão de novo`,
+        );
+      }
+    }
 
     const timezone = await getTimezone(db);
     if (input.roundId !== undefined) {
@@ -333,8 +371,9 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
       roundId: input.roundId ?? null,
       timed: input.timed,
       sessionId: input.sessionId ?? null,
-      openingId: null,
-      openedAt: null,
+      openingId: input.openingId ?? null,
+      // Cópia da abertura: o gatilho `review_logs_opening_match` confere que é a mesma hora.
+      openedAt: opening?.openedAt ?? null,
       createdAt: reviewedAt,
     } satisfies LogRow;
 
