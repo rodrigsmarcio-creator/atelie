@@ -1,7 +1,7 @@
 import { calendarDays, touchesDay } from '../calendar';
-import { countRecentErrors, isRecentError } from '../mastery/mastery';
 import { gradeOf, needsReview } from '../memory/review';
 import type { SkillState, StateSnapshot, ULID } from '../types';
+import { fixationHeld, fixationStates, type FixationState } from './fixation';
 
 // O que cada Ofício tem para revisar ou reforçar hoje (docs/03-gregor.md, seções 3 a 5).
 
@@ -14,8 +14,9 @@ export interface SkillQueue {
   skill: SkillState;
   dueExercises: DueItem[]; // do mais atrasado para o menos
   dueCards: DueItem[]; // idem
-  wrongItems: ULID[]; // exercícios errados na janela, do erro mais novo para o mais antigo
-  recentErrors: number;
+  wrongItems: ULID[]; // exercícios no reforço (D-130), do erro mais novo para o mais antigo
+  recentErrors: number; // quantos exercícios estão no reforço: abre e ordena o bloco 3
+  testErrors: number; // quantos deles voltaram por erro no teste de fixação
   needsReview: boolean;
 }
 
@@ -52,23 +53,25 @@ export function settledToday({ attempts, now, timezone }: StateSnapshot): Set<UL
   return new Set([...last].filter(([, { settled }]) => settled).map(([itemId]) => itemId));
 }
 
-/** Uma fila por Ofício de matéria ativa. O vencimento é por dia de calendário (D-092). */
-export function buildQueues(state: StateSnapshot): SkillQueue[] {
+/**
+ * Uma fila por Ofício de matéria ativa. O vencimento é por dia de calendário (D-092). Os errados
+ * são os exercícios no reforço; o exercício em fixação e o item do teste dele saem dos vencidos,
+ * porque o bloco 4 os traz (D-130). `fixation` é o de `fixationStates(state)`, calculado uma vez
+ * por sessão.
+ */
+export function buildQueues(
+  state: StateSnapshot,
+  fixation: readonly FixationState[] = fixationStates(state),
+): SkillQueue[] {
   const dayOf = calendarDays(state.timezone);
   const today = dayOf(state.now);
   const settled = settledToday(state);
+  const held = fixationHeld(fixation);
   // `memory` não traz item arquivado, mas `attempts` pode citar um.
-  const pending = state.memory.filter((item) => !settled.has(item.itemId));
-
-  const lastError = new Map<ULID, number>();
-  for (const { itemId, kind, correct, viewedSolution, at } of state.attempts) {
-    // `null` é a Explicação: não é erro (D-100).
-    const wrong = kind === 'exercicio' && correct === false && !viewedSolution;
-    if (!wrong || !isRecentError(at, state.now)) {
-      continue;
-    }
-    lastError.set(itemId, Math.max(Date.parse(at), lastError.get(itemId) ?? 0));
-  }
+  const pending = state.memory.filter(
+    (item) => !settled.has(item.itemId) && !held.has(item.itemId),
+  );
+  const reinforced = fixation.filter((entry) => entry.phase === 'reforco');
 
   return activeSkills(state).map((skill) => {
     const items = pending.filter((item) => item.skillId === skill.id);
@@ -85,14 +88,14 @@ export function buildQueues(state: StateSnapshot): SkillQueue[] {
       skill,
       dueExercises: dueOf(false),
       dueCards: dueOf(true),
-      wrongItems: items
-        .flatMap(({ itemId }) => {
-          const at = lastError.get(itemId);
-          return at === undefined ? [] : [{ itemId, at }];
-        })
+      wrongItems: reinforced
+        .filter((entry) => items.some((item) => item.itemId === entry.itemId))
+        .map(({ itemId, lastErrorAt }) => ({ itemId, at: Date.parse(lastErrorAt ?? '') }))
         .sort((a, b) => b.at - a.at || compareText(a.itemId, b.itemId))
         .map(({ itemId }) => itemId),
-      recentErrors: countRecentErrors(skill.errors, state.now),
+      recentErrors: reinforced.filter((entry) => entry.skillId === skill.id).length,
+      testErrors: reinforced.filter((entry) => entry.skillId === skill.id && entry.testError)
+        .length,
       needsReview: needsReview(skill, state.memory, state.now, state.timezone),
     };
   });

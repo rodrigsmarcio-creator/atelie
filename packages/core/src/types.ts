@@ -81,12 +81,14 @@ export interface MemoryItem {
 }
 
 // Armadilha: cartão de alternativas ligado a um exercício do mesmo Ofício (D-113, D-124).
-// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão.
+// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão. É o teste de
+// fixação do exercício de origem, na data do cartão dela (D-130).
 export interface TrapItem {
   itemId: ULID;
   skillId: ULID;
   trapOf: ULID; // exercício de origem, nunca arquivado
   archived: boolean; // armadilha arquivada: sai do uso, mas liga as tentativas dela à origem
+  card: MemoryCard | null; // o FSRS da armadilha; null = sem revisão agendada
 }
 
 export interface SubjectState {

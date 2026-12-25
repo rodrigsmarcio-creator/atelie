@@ -92,7 +92,13 @@ const memoryItem = shaped<MemoryItem>({
   category: nullOr(oneOf('rotineira', 'nao_rotineira', 'transferencia')),
   card: nullOr(card),
 });
-const trap = shaped<TrapItem>({ itemId: text, skillId: text, trapOf: text, archived: bool });
+const trap = shaped<TrapItem>({
+  itemId: text,
+  skillId: text,
+  trapOf: text,
+  archived: bool,
+  card: nullOr(card),
+});
 const subject = shaped<SubjectState>({ id: text, weight: count, archived: bool });
 const attempt = shaped<Attempt>({
   skillId: text,

@@ -104,12 +104,13 @@ describe('o exemplo do Márcio: 30 min de Cálculo e História, 15 de leitura e 
 });
 
 test('plano sem revisões gera o aviso, com quantas ficaram e os minutos que bastam', () => {
-  const session = planSession(seed, { methods: { exercicios: 50, cartoes: 11 } });
+  // Os minutos de exercícios e cartões do recomendado: só as revisões ficam de fora.
+  const session = planSession(seed, { methods: { exercicios: 50, cartoes: 12 } });
   expect(block(session, 'revisao_previa').reason).toEqual([
     'fora do plano escolhido: 0 min de revisões',
   ]);
   expect(session.notices).toEqual([
-    '4 exercícios de revisão ficaram de fora: com 8 min de revisões eles entram',
+    '3 exercícios de revisão ficaram de fora: com 6 min de revisões eles entram',
   ]);
 });
 

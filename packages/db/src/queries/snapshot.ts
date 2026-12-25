@@ -125,16 +125,18 @@ export async function getStateSnapshot(
         .where(and(isNull(items.archivedAt), isNull(items.trapOf)))
         .orderBy(asc(items.id)),
       // Armadilha de origem arquivada sai; a arquivada fica, marcada, para as tentativas
-      // dela continuarem ligadas à origem.
+      // dela continuarem ligadas à origem. O cartão dela é o teste de fixação (D-130).
       db
         .select({
           itemId: items.id,
           skillId: items.skillId,
           trapOf: trapOrigins.id,
           archivedAt: items.archivedAt,
+          card: getTableColumns(memoryStates),
         })
         .from(items)
         .innerJoin(trapOrigins, eq(trapOrigins.id, items.trapOf))
+        .leftJoin(memoryStates, eq(memoryStates.itemId, items.id))
         .where(isNull(trapOrigins.archivedAt))
         .orderBy(asc(items.id)),
       db
@@ -220,9 +222,10 @@ export async function getStateSnapshot(
       errors: errorsBySkill.get(skill.id) ?? [],
     })),
     memory: itemRows.map(({ card, ...item }): MemoryItem => ({ ...item, card: toCard(card) })),
-    traps: trapRows.map(({ archivedAt, ...trap }): TrapItem => ({
+    traps: trapRows.map(({ archivedAt, card, ...trap }): TrapItem => ({
       ...trap,
       archived: archivedAt !== null,
+      card: toCard(card),
     })),
     // Matéria arquivada continua aqui: os Ofícios dela valem como pré-requisito.
     subjects: subjectRows.map(({ id, weight, archivedAt }) => ({

@@ -34,16 +34,21 @@ function todayAttempts(state: StateSnapshot): TodayAttempts {
 /**
  * Os cartões novos que já gastaram o limite de hoje: cartão com tentativa hoje (dia de
  * calendário do fuso, até `now`) e sem tentativa com nota antes de hoje. Cartão visto só
- * com a solução, ou sem nota, também gasta.
+ * com a solução, ou sem nota, também gasta; armadilha não.
  */
 export function newCardsTriedToday(state: StateSnapshot): ReadonlySet<ULID> {
   const { today, gradedBefore } = todayAttempts(state);
   // Cartão de matéria arquivada respondido hoje (pela rota livre) não gasta o limite das ativas.
+  // A armadilha é teste de fixação, não cartão novo: nunca gasta o limite (D-130).
   const active = new Set(activeSkills(state).map((skill) => skill.id));
   const archived = new Set(state.skills.filter((s) => !active.has(s.id)).map((s) => s.id));
+  const traps = new Set(state.traps.map((trap) => trap.itemId));
   const cards = new Set(
     state.attempts
-      .filter((attempt) => attempt.kind === 'cartao' && !archived.has(attempt.skillId))
+      .filter(
+        (attempt) =>
+          attempt.kind === 'cartao' && !archived.has(attempt.skillId) && !traps.has(attempt.itemId),
+      )
       .map((a) => a.itemId),
   );
   return new Set([...today].filter((itemId) => cards.has(itemId) && !gradedBefore.has(itemId)));

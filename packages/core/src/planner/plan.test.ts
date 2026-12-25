@@ -51,12 +51,17 @@ describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
 
 test('Completa do seed: os minutos reais, não os tetos', () => {
   const plan = recommendPlan(seed, 'completa');
-  expect(plan.minutes).toBe(69);
+  // O I02 de Máximos e mínimos, acertado depois do erro, saiu do reforço para a fixação, e o
+  // teste dele está nos cartões (D-130).
+  expect(plan.minutes).toBe(68);
   expect(plan.methods).toEqual({
     leitura: { minutes: 0, reason: ['nenhum Ofício da matéria nova com fase Aprender hoje'] },
     exercicios: { minutes: 50, reason: ['50 min de exercícios em 2 Ofícios da matéria nova'] },
-    revisoes: { minutes: 8, reason: ['6 min de revisão pré-matéria', '2 min de reforço'] },
-    cartoes: { minutes: 11, reason: ['11 min de cartões: 7 cartões em 4 Ofícios'] },
+    revisoes: {
+      minutes: 6,
+      reason: ['6 min de revisão pré-matéria', 'reforço: nenhum ponto fraco para reforçar hoje'],
+    },
+    cartoes: { minutes: 12, reason: ['12 min de cartões: 8 cartões em 4 Ofícios'] },
   });
   // A fatia de Cálculo é 30, mas o Ofício precisa de 25: os outros 5 vão para Redes.
   expect(plan.subjects).toEqual([
@@ -71,7 +76,7 @@ test('Completa do seed: os minutos reais, não os tetos', () => {
       reason: ['20 min pelo peso 40 da matéria', 'no bloco: 25 min, pelos Ofícios que couberam'],
     },
   ]);
-  expect(plan.reason).toEqual(['plano recomendado da sessão Completa: 69 min']);
+  expect(plan.reason).toEqual(['plano recomendado da sessão Completa: 68 min']);
 });
 
 test('Curta do seed: 15 e 10 pelo peso', () => {
@@ -80,7 +85,7 @@ test('Curta do seed: 15 e 10 pelo peso', () => {
     [CAL, 15],
     [RED, 10],
   ]);
-  expect(plan.minutes).toBe(42);
+  expect(plan.minutes).toBe(40);
 });
 
 test('usuário novo com texto: a fase Aprender é a leitura', () => {

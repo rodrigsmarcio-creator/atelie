@@ -12,6 +12,7 @@ import type {
   StateSnapshot,
   ULID,
 } from '../types';
+import { fixationHeld, fixationStates, type FixationState } from './fixation';
 import { plural } from './order';
 import { buildQueues, compareText, settledToday } from './queue';
 import { problemRound } from './round';
@@ -71,13 +72,15 @@ interface Group {
  * A lista de exercícios do Ofício para hoje, dentro de `minutes` (os minutos de exercício,
  * já sem a fase Aprender: quem chama decide a leitura). Mesma entrada, mesma lista; `rng`
  * só embaralha, depois do corte, os itens nunca feitos de uma mesma dimensão e a rodada de
- * problemas.
+ * problemas. O exercício em fixação e o item do teste dele ficam fora, salvo na rodada de
+ * problemas, que é fixa (D-093, D-130); `fixation` é o da sessão.
  */
 export function studyList(
   skill: SkillState,
   state: StateSnapshot,
   minutes: number,
   rng?: Rng,
+  fixation: readonly FixationState[] = fixationStates(state),
 ): StudyList {
   const today = calendarDays(state.timezone)(state.now);
   const dayOf = attemptDays(state.timezone);
@@ -114,9 +117,10 @@ export function studyList(
   const freshFirst = (a: MemoryItem, b: MemoryItem) =>
     (lastAt.get(a.itemId) ?? -1) - (lastAt.get(b.itemId) ?? -1) || compareText(a.itemId, b.itemId);
   const settled = settledToday(state);
+  const held = fixationHeld(fixation);
   const own = state.memory
     .filter((item) => item.skillId === skill.id && item.kind !== 'cartao')
-    .filter((item) => !settled.has(item.itemId))
+    .filter((item) => !settled.has(item.itemId) && !held.has(item.itemId))
     .sort(freshFirst);
   const ofDimension = (dimension: ItemDimension | null) =>
     own.filter((item) => item.dimension === dimension);
@@ -156,7 +160,7 @@ export function studyList(
 
   const fluencyToday = fluencyDoneToday(skill.id, state);
   const fluency = activeFluencyItems(skill, state)
-    .filter((item) => !settled.has(item.itemId))
+    .filter((item) => !settled.has(item.itemId) && !held.has(item.itemId))
     .sort(freshFirst);
   const fluencyLimit = Math.max(0, FLUENCY_PER_DAY - fluencyToday);
   const explanationLimit = Math.max(0, EXPLANATIONS_PER_DAY - explanationsToday);
@@ -251,7 +255,7 @@ export function studyList(
 
   // Sobra: prática do que já foi provado e dos gerais, pela mesma ordem. Nunca problema
   // inédito, Explicação ou cartão; nem o que os blocos 1 e 3 já trazem (vencido ou errado).
-  const queue = buildQueues(state).find((entry) => entry.skill.id === skill.id);
+  const queue = buildQueues(state, fixation).find((entry) => entry.skill.id === skill.id);
   const taken = new Set([
     ...(queue?.dueExercises.map(({ itemId }) => itemId) ?? []),
     ...(queue?.wrongItems ?? []),

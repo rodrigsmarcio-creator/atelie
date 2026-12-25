@@ -40,22 +40,27 @@ const table = (session: DaySession) =>
 describe('com o seed', () => {
   const practice = {
     review: ['revisao_previa', 6, [['Endereço IPv4 e máscara', 6, ['I01', 'I02', 'I03']]]],
-    reinforcement: ['reforco', 2, [['Máximos e mínimos', 2, ['I02']]]],
+    // O I02 de Máximos e mínimos, errado em 11/12 e acertado em 14/12, saiu do reforço para a
+    // fixação (D-130): o reforço fica vazio e o teste vem no bloco 4.
+    reinforcement: ['reforco', 0, []],
   };
   // Só falta a Explicação, sem item: a lista é a prática, o conceitual primeiro (D-122).
   const list = ['I01', 'I02', 'I03', 'I04', 'I06', 'I07', 'I05'];
   // Redes entra pela fatia dela (D-123); os vencidos I01-I03 ficam no bloco 1.
   const ipv4 = ['I04', 'I05', 'I06', 'I07'];
-  // Os 2 vencidos e, depois, os 5 cartões novos: bloco 2, depois pela primeira tentativa.
-  const cards = (minutes: number, last: string[]) => [
+  // Primeiro o 1º teste de fixação do I02 (dia seguinte ao acerto), no I01, o outro exercício
+  // tentado da mesma dimensão (sem armadilha no seed); depois os 2 vencidos e os 5 cartões
+  // novos: bloco 2, depois pela primeira tentativa.
+  const cards = (minutes: number, last: (string | number | string[])[][]) => [
     'cartoes',
     minutes,
     [
+      ['Máximos e mínimos', 2, ['I01']],
       ['Endereço IPv4 e máscara', 3, ['I08', 'I09']],
-      ['Regra do produto e do quociente', 2, ['I10']],
-      ['Endereço IPv4 e máscara', 1, ['I10']],
-      ['Regra da cadeia', 2, ['I10']],
-      ['Máximos e mínimos', last.length === 2 ? 3 : 1, last],
+      ['Regra do produto e do quociente', 1, ['I10']],
+      ['Endereço IPv4 e máscara', 2, ['I10']],
+      ['Regra da cadeia', 1, ['I10']],
+      ...last,
     ],
   ];
 
@@ -73,12 +78,12 @@ describe('com o seed', () => {
         ],
       ],
       practice.reinforcement,
-      cards(11, ['I09', 'I10']),
+      cards(12, [['Máximos e mínimos', 3, ['I09', 'I10']]]),
     ]);
     expect(session).toMatchObject({
       generatedAt: seed.now,
       mode: 'completa',
-      reason: ['69 min em 4 blocos'],
+      reason: ['68 min em 3 blocos'],
     });
     expect(blockOf(session, 'revisao_previa')).toMatchObject({
       reason: ['3 exercícios em 1 Ofício'],
@@ -103,7 +108,7 @@ describe('com o seed', () => {
         ],
       ],
       practice.reinforcement,
-      cards(9, ['I09']), // 6 cabem nos 10 min: o corte tira um novo
+      cards(9, []), // 6 cabem nos 10 min: o corte tira os 2 novos de Máximos e mínimos
     ]);
   });
 });

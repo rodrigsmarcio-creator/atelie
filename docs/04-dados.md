@@ -174,7 +174,11 @@ escrito pela Jane para provar que o acerto no reforço fixou. `trap_of` aponta a
 origem, `trap_lure` diz qual alternativa errada parece certa, e a `explanation`
 diz por que ela engana e por que está errada. Cada exercício tem de 0 a 3
 armadilhas ativas (a importação confere). A tentativa numa armadilha é uma linha
-comum de `review_logs`, de cartão: nunca prova e nunca erro do reforço.
+comum de `review_logs`, de cartão: nunca prova e nunca erro em `skills.errors` da
+confiança. O `memory_states` dela é refeito pelo rebuild como o de qualquer cartão, e o
+snapshot o traz em `traps[].card` (left join), fora de `memory`: é a data do teste de
+fixação do exercício de origem (D-130). O estado da fixação não tem tabela nem coluna: o
+Gregor o refaz do histórico.
 
 Três gatilhos da migration 0001 guardam o que o CHECK não alcança, porque olha
 outra linha (mensagem com o nome do gatilho):

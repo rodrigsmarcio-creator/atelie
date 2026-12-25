@@ -117,6 +117,7 @@ const queue = (id: string, overrides: Partial<SkillQueue> = {}): SkillQueue => (
   dueCards: [],
   wrongItems: [],
   recentErrors: 0,
+  testErrors: 0,
   needsReview: false,
   ...overrides,
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { rebuildMemory } from '../rebuild-memory';
 import { baseRows, insertRow, openMigratedDrizzle, type Row } from '../test-db';
 import { getStateSnapshot } from './snapshot';
 
@@ -166,7 +167,7 @@ describe('armadilhas (D-124)', () => {
     const { memory, traps, attempts, skills } = await snapshot();
     expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
     expect(traps).toEqual([
-      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false },
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false, card: null },
     ]);
     expect(attempts).toMatchObject([{ itemId: 'trap-1', kind: 'cartao' }]);
     // Erro na armadilha não vai para o reforço: é cartão.
@@ -185,9 +186,21 @@ describe('armadilhas (D-124)', () => {
     const { memory, traps } = await snapshot();
     expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
     expect(traps).toEqual([
-      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false },
-      { itemId: 'trap-2', skillId: 'skill-1', trapOf: 'item-1', archived: true },
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false, card: null },
+      { itemId: 'trap-2', skillId: 'skill-1', trapOf: 'item-1', archived: true, card: null },
     ]);
+  });
+
+  test('o cartão da armadilha vem do memory_states refeito pelo rebuild (D-130)', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await addLog('log-trap', { item_id: 'trap-1', correct: 1, grade: 3, attempt: 1 });
+    await rebuildMemory(db, { saveProofs: false });
+    const [found] = (await snapshot()).traps;
+    expect(found?.card).toMatchObject({ reps: 1, lastReviewAt: baseRows.review_logs.reviewed_at });
+    expect(Date.parse(found?.card?.dueAt ?? '')).toBeGreaterThan(
+      Date.parse(String(baseRows.review_logs.reviewed_at)),
+    );
   });
 });
 

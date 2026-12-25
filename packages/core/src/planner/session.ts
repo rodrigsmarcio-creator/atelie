@@ -28,6 +28,7 @@ import {
   type RankedPractice,
   type RankedSkill,
 } from './order';
+import { fixationOf, orderFixation, type Fixation, type FixationState } from './fixation';
 import { orderNewCards } from './new-cards';
 import { customNotices, customPlanOf, normalizePlan, type NormalizedPlan } from './custom-plan';
 import { recommendedPlanOf } from './plan';
@@ -229,6 +230,7 @@ function planNewMaterial(
   ceiling: number,
   rng: Rng | undefined,
   custom: NormalizedPlan | null,
+  fixation: readonly FixationState[],
 ): { study: StudyEntry[]; waiting: WaitingSkill[]; resting: string[]; slices: SubjectSlice[] } {
   const inScope = scopeOf(custom);
   const checked = newMaterialCandidates(state)
@@ -284,7 +286,7 @@ function planNewMaterial(
             tried.has(entry.skill.id),
             reading.get(entry.skill.id) ?? 0,
           );
-    const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
+    const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng, fixation);
     return {
       ...entry,
       learnMinutes: learning.learnMinutes,
@@ -459,7 +461,9 @@ function buildSession(
   rng: Rng | undefined,
 ): Built {
   const inScope = scopeOf(custom);
-  const allQueues = buildQueues(state);
+  // O reforço e a fixação saem do histórico uma vez por sessão (D-130).
+  const fixation: Fixation = fixationOf(state);
+  const allQueues = buildQueues(state, fixation.states);
   const queues = allQueues.filter((queue) => inScope(queue.skill));
 
   // O bloco 2 vem primeiro na conta: a revisão começa pelos pré-requisitos dele.
@@ -469,7 +473,7 @@ function buildSession(
     waiting,
     resting,
     slices,
-  } = planNewMaterial(state, ceilings.materia_nova, rng, custom);
+  } = planNewMaterial(state, ceilings.materia_nova, rng, custom, fixation.states);
   const planned = new Set(
     newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
   );
@@ -547,8 +551,20 @@ function buildSession(
       [...weakHeld].filter((id) => !dueHeld.has(id)),
     ),
   );
-  // Vencidos antes, depois os novos: o corte pelo teto tira os novos primeiro.
+  // Os testes de fixação das matérias da sessão, sem o que os blocos 1 a 3 já trazem; o de
+  // Fluência no teto do dia fica para amanhã (D-122, D-130).
+  const taken = new Set([...used, ...reinforcement.items.flatMap((item) => item.itemIds)]);
+  const scoped = fixation.states.filter((entry) =>
+    queues.some((queue) => queue.skill.id === entry.skillId),
+  );
+  const testHeld = overFluencyCap(
+    state,
+    taken,
+    orderFixation(state, scoped, taken).flatMap((entry) => entry.itemIds),
+  );
+  // Fixação, vencidos, novos: o corte pelo teto tira os novos primeiro e a fixação por último.
   const cardEntries = [
+    ...orderFixation(state, scoped, new Set([...taken, ...testHeld])),
     ...orderCards(queues),
     ...orderNewCards(
       state,
@@ -557,7 +573,7 @@ function buildSession(
       inScope,
     ),
   ];
-  const cards = planPractice(
+  const cardsBlock = planPractice(
     cardEntries,
     {
       kind: 'cartoes',
@@ -570,6 +586,17 @@ function buildSession(
     },
     rng,
   );
+  const fixedToday = fixation.fixedToday.filter((itemId) =>
+    queues.some((queue) =>
+      state.memory.some((i) => i.itemId === itemId && i.skillId === queue.skill.id),
+    ),
+  ).length;
+  const cards = withReason(cardsBlock, [
+    ...heldReason(state, [...testHeld]),
+    ...(fixedToday > 0
+      ? [`${plural(fixedToday, 'exercício fixado', 'exercícios fixados')} hoje`]
+      : []),
+  ]);
   const study = makeBlock(
     'materia_nova',
     newMaterial.map(({ skill, minutes, learnMinutes, exercises, reason, breakdown }) => ({

@@ -66,10 +66,21 @@ test('no mesmo dia e sem mudança, devolve o mesmo plano, com a leitura e os mot
 });
 
 test('o plano vale para o dia: o erro que sai da janela no meio dele não o muda', async () => {
-  // Erro de 01/12 às 18h: ainda pesa ao meio-dia do dia 15, e não mais às 23h59.
-  await db.$client.execute(
-    "UPDATE review_logs SET reviewed_at = '2026-12-01T21:00:00.000Z' WHERE id IN (SELECT id FROM review_logs WHERE correct = 0 ORDER BY reviewed_at DESC LIMIT 1)",
+  // Erro de 01/12 às 18h: ainda pesa ao meio-dia do dia 15, e não mais às 23h59. Os acertos
+  // que viriam depois dele vão para antes: acertado, o exercício sairia do reforço para a
+  // fixação nas duas horas (D-130).
+  const { rows } = await db.$client.execute(
+    'SELECT id, item_id FROM review_logs WHERE correct = 0 ORDER BY reviewed_at DESC LIMIT 1',
   );
+  const [error] = rows;
+  await db.$client.execute({
+    sql: "UPDATE review_logs SET reviewed_at = '2026-11-30T15:00:00.000Z' WHERE item_id = ? AND id <> ? AND reviewed_at > '2026-12-01T21:00:00.000Z'",
+    args: [String(error?.item_id), String(error?.id)],
+  });
+  await db.$client.execute({
+    sql: "UPDATE review_logs SET reviewed_at = '2026-12-01T21:00:00.000Z' WHERE id = ?",
+    args: [String(error?.id)],
+  });
   const state = await getStateSnapshot(db, LATER, 'America/Sao_Paulo');
   const first = await getDaySession(db, NOW, 'completa');
   expect(planSession(state, 'completa').blocks).not.toEqual(first.blocks);

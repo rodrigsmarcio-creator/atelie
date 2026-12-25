@@ -67,10 +67,10 @@ describe('ajustes, nunca recusa', () => {
   });
 
   test('só o total: os métodos do recomendado na proporção do tempo escolhido', () => {
-    const recommended = recommendPlan(seed, 'completa'); // 0 / 50 / 8 / 11
-    const { minutes } = methodsOf({ minutes: 138 });
-    expect(recommended.minutes).toBe(69);
-    expect(minutes).toEqual({ leitura: 0, exercicios: 100, revisoes: 16, cartoes: 22 });
+    const recommended = recommendPlan(seed, 'completa'); // 0 / 50 / 6 / 12
+    const { minutes } = methodsOf({ minutes: 136 });
+    expect(recommended.minutes).toBe(68);
+    expect(minutes).toEqual({ leitura: 0, exercicios: 100, revisoes: 12, cartoes: 24 });
   });
 
   test('matéria repetida, inexistente ou arquivada sai, com motivo', () => {

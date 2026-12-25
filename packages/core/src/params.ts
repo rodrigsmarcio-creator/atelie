@@ -114,6 +114,11 @@ export const MIN_PER_CARD = 1.5;
 export const LEARN_MINUTES = 10;
 /** HIPÓTESE (D-094): parte do tempo do Ofício que a fase Aprender pode ocupar. Inferência, sem C-xx. */
 export const LEARN_MAX_SHARE = 0.5;
+/**
+ * HIPÓTESE (D-113, escolha do Márcio): acertos seguidos nos testes de fixação, um por dia, para
+ * o exercício acertado no reforço fixar (D-130). Sem C-xx. As datas dos testes vêm do FSRS.
+ */
+export const FIXATION_HITS = 3;
 /** HIPÓTESE (D-111): cartões novos (sem revisão agendada) por dia de calendário no bloco 4. Sem C-xx. */
 export const NEW_CARDS_PER_DAY = 5;
 /**

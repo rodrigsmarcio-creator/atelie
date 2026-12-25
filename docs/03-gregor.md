@@ -107,12 +107,14 @@ export interface MemoryItem {
 }
 
 // Armadilha: cartão de alternativas ligado a um exercício do mesmo Ofício (D-113, D-124).
-// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão.
+// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão. É o teste de
+// fixação do exercício de origem, na data do cartão dela (D-130).
 export interface TrapItem {
   itemId: ULID;
   skillId: ULID;
   trapOf: ULID; // exercício de origem, nunca arquivado
   archived: boolean; // armadilha arquivada: sai do uso, mas liga as tentativas dela à origem
+  card: MemoryCard | null; // o FSRS da armadilha; null = sem revisão agendada
 }
 
 export interface SubjectState {
@@ -360,7 +362,9 @@ errosRecentes    = exercícios válidos errados até `now`, há menos de ERROR_W
   marca sair (D-083).
 - **Erro baixa a confiança, não o domínio.** O erro reduz `confidence` pela
   penalidade, que some quando a janela passa. Erro nunca diminui `dimensions`. O
-  Ofício com erro recente entra na fila de reforço (seção 5, bloco 3).
+  exercício errado entra no reforço (seção 5, bloco 3) e sai dele no acerto, para a fixação
+  (D-130); a penalidade continua contando o erro pela janela, mesmo com o exercício em
+  fixação ou já fixado: ela sai de `skill.errors`, que só serve à confiança.
 - Tentativas com `viewed_solution = true` não são válidas e nunca entram em
   domínio nem em `errors` (C-05).
 - A Explicação também não entra em `errors`: o app não a corrige (seção 9, D-100).
@@ -480,6 +484,11 @@ needsReview(skill, memory, now, timezone) = recuperabilidadeDoOficio < RETENTION
   a sessão o traz pelo limite de cartões novos do bloco 4 (seção 5). Na primeira resposta com
   nota, `schedule(null, …)` cria o cartão, e daí em diante ele vence pela regra de sempre. Nada
   muda no FSRS nem na nota.
+- **Armadilha** (D-124, D-130): o FSRS agenda cada tentativa nela, como cartão, e o snapshot
+  traz o cartão em `traps[].card`, fora de `memory`. Ela não entra nos vencidos, no "Precisa
+  revisar" nem nos cartões novos: só aparece como teste de fixação do exercício de origem, na
+  data do cartão dela (seção 5, "Fixação"). Fora da fixação o cartão dela só espera o próximo
+  ciclo.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
   conquistadas ficam (princípio 7).
 
@@ -512,12 +521,16 @@ Os outros blocos (D-092):
 
 - **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2 (o aguardando não
   conta, porque não está no bloco); depois, o maior atraso. Dentro do Ofício, os itens mais atrasados primeiro.
-- **Reforço (bloco 3):** primeiro os exercícios errados na janela de `ERROR_WINDOW_DAYS`
-  de todos os Ofícios, do erro mais novo para o mais antigo dentro de cada um; só depois os
-  vencidos (D-107). Em cada parte, mais erros recentes antes e depois o maior atraso; o
-  mesmo Ofício pode aparecer nas duas. Item inédito nunca entra: gastaria a rodada de
-  problemas.
-- **Cartões (bloco 4):** os vencidos, pelo maior atraso; depois os **cartões novos**
+- **Reforço (bloco 3):** primeiro os exercícios **no reforço** (`fixationStates`, D-130) de
+  todos os Ofícios, do último erro para o mais antigo dentro de cada um; só depois os vencidos
+  (D-107). Está no reforço o exercício com erro válido ainda não acertado, enquanto o último
+  erro tem menos de `ERROR_WINDOW_DAYS`, e o que errou o teste de fixação ("N exercícios
+  erraram o teste de fixação"). Abre o bloco o Ofício com exercício no reforço ou "Precisa
+  revisar"; em cada parte, mais exercícios no reforço antes (`errosRecentes`) e depois o
+  maior atraso; o mesmo Ofício pode aparecer nas duas. Item inédito nunca entra: gastaria a
+  rodada de problemas.
+- **Cartões (bloco 4):** primeiro os **testes de fixação** que vencem hoje (seção 5,
+  "Fixação"), pelo maior atraso; depois os vencidos, pelo maior atraso; depois os **cartões novos**
   (`planner/new-cards.ts`, D-120). Ordem dos Ofícios dos novos: (1) os do bloco 2 de hoje, na
   ordem do bloco; (2) os aguardando, na ordem de `DaySession.waiting`; (3) os outros já
   tentados (inclusive Dominado), pela primeira tentativa, da mais antiga para a mais nova, com
@@ -543,8 +556,8 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 |---|---|---|---|
 | 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
 | 2 | Estudo da matéria nova | 40 a 50 min | Um Ofício de cada matéria do dia, na fatia dela pelo peso, sem os aguardando; no que sobra, Ofícios inteiros pela ordem da seção 4 |
-| 3 | Reforço em pontos fracos | 20 a 30 min | Ofícios com erro recente (fila de reforço) e, depois, os "Precisa revisar" que não couberam no bloco 1 |
-| 4 | Revisão com flashcards | 15 a 20 min | Cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
+| 3 | Reforço em pontos fracos | 20 a 30 min | Exercícios no reforço (erro ainda não acertado ou teste de fixação errado) e, depois, os vencidos dos "Precisa revisar" que não couberam no bloco 1 |
+| 4 | Revisão com flashcards | 15 a 20 min | Testes de fixação que vencem hoje, cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
 
 Total de 85 a 115 minutos.
 
@@ -657,6 +670,54 @@ enche até ele e termina antes se faltar o que estudar.
   `cartoesNovos` e `origem` (1, 2 ou 3), e a tela distingue os novos por ele.
 - Bloco 4 sem vencido nem novo é pulado com "nenhum cartão vencido nem novo hoje"; no usuário
   novo, com "nenhum cartão vencido; cartões novos aparecem depois da primeira resposta".
+- **Fixação** (`planner/fixation.ts`, D-113, D-130): o exercício (X) acertado no reforço vai
+  para a fixação e prova que fixou por testes no bloco 4, um por dia, nas datas do FSRS do item
+  de teste. Não há prazo nem intervalo fixo (D-023). `fixationStates(state)` repassa as
+  tentativas até `now`, em ordem, uma vez por sessão:
+  - nada → **reforço**: erro válido em X. Reforço → **fixação**: acerto válido em X (entrada no
+    dia contado do acerto, D-126). Reforço → nada quando o último erro tem `ERROR_WINDOW_DAYS`
+    ou mais: o erro nunca corrigido sai, como antes.
+  - Fixação → reforço: erro válido em X ou erro no teste contado. Fixação → nada com
+    `FIXATION_HITS` (3) acertos seguidos; o motivo do bloco 4 diz "N exercícios fixados hoje"
+    no dia do último.
+  - **Itens de teste de X:** as armadilhas dele (as arquivadas contam para o histórico)
+    enquanto alguma está ativa; sem armadilha ativa, os exercícios ativos do mesmo Ofício e
+    `dimension` tentados antes da entrada, que não sejam outro X em reforço ou fixação, e o
+    próprio X. A tentativa num item comum a dois X conta para o que entrou em fixação primeiro,
+    empate por `itemId`. Os testes passados são recontados pelo conjunto de hoje.
+  - **Teste contado:** a 1ª tentativa válida do dia num item de teste, num dia depois da
+    entrada e do último teste contado (`touchesDay`). Acerto é o exercício certo, ou a
+    armadilha certa na 1ª tentativa sem a nota Errei; o acerto na 2ª ou 3ª tentativa é erro do
+    teste (o FSRS dela recebe Difícil). Solução vista, Explicação e cartão sem nota não contam
+    nem gastam o dia.
+  - **Vencimento:** o 1º teste no dia seguinte à entrada, com ou sem cartão no item (o mesmo
+    amanhã do acerto de hoje, D-092, e do cartão novo, D-120); depois, o dia do `dueAt` do
+    cartão do item do último teste, já com esse teste, nunca o mesmo dia. Atrasado continua
+    vencido. Se o item do último teste deixou de servir (arquivado, virou outro X, armadilha
+    nova importada), vale o cartão do item novo, ou o dia seguinte ao último teste sem cartão.
+  - **Item mostrado:** o do último teste, enquanto serve; senão a armadilha ativa nunca
+    tentada, depois a tentada que o FSRS pede antes (a sem cartão primeiro); sem armadilha, o
+    substituto que o FSRS pede antes (o sem cartão primeiro) e, sem substituto, o próprio X.
+    Empate por `itemId`. Um item só por ciclo, e nunca o tentado hoje: sem outro, o teste fica
+    para amanhã.
+  - **No bloco 4:** antes dos vencidos e dos novos, um item da sessão por Ofício, Ofícios pelo
+    maior atraso do teste e `id`; `reason` "N testes de fixação para hoje" (ou "há até N dias")
+    e o tipo ("com armadilha", "com outro exercício do mesmo Ofício e dimensão, sem armadilha",
+    "com o próprio exercício, sem armadilha nem outro exercício"); `breakdown` `{ fixacao,
+    diasDeAtraso }`. O corte pelo teto tira os novos, depois os vencidos, e a fixação por
+    último. O teste de Fluência num Ofício que ainda não a provou respeita o teto do dia e
+    espera amanhã com o motivo dele. Só as matérias da sessão (plano personalizado, D-128);
+    plano com 0 min de cartões deixa o teste esperando, sem prazo.
+  - **Fora dos blocos 1 a 3 e da lista do bloco 2:** X em fixação e o item do teste dele (salvo
+    na rodada de problemas, que é fixa). O domínio continua contando o erro recente de X.
+  - A armadilha nunca gasta o limite de cartões novos (`newCardsTriedToday` a ignora). XP: a
+    armadilha dá o de cartão (seção 7) e nunca prova; o substituto e o próprio X são exercício
+    comum.
+  - **Custos aceitos:** o substituto e o próprio X custam `MIN_PER_CARD` no bloco 4, e o bloco
+    pode trazer um exercício (a tela busca o tipo pelo ID); com bloco de cartões pequeno, a
+    fixação pode deixar vencidos de fora; o item já bem sabido espaça muito (a armadilha nova respondida
+    sempre com Fácil fixa por volta do dia 76 depois da entrada; o substituto acertado 20 dias
+    antes, por volta do dia 160).
 - **Ofício aguardando** (`planner/waiting.ts`, D-119, D-121): uma dimensão que falta está
   **parada** em três casos. A Fluência procedimental, quando o Ofício tem menos de
   `FLUENCY_MIN_DISTINCT_ITEMS` (6) itens de fluência ativos, porque a prova pede 6 diferentes
@@ -732,7 +793,8 @@ enche até ele e termina antes se faltar o que estudar.
   Ofício não mudam. Sem nada para as provas, o motivo diz "nenhum exercício para as provas
   que faltam" e a prática enche o tempo.
 - **Blocos 1 e 3 sem os itens do bloco 2:** o que está na lista sai dos vencidos do bloco 1 e
-  do reforço, e é feito no bloco 2.
+  do reforço, e é feito no bloco 2. O exercício em fixação e o item do teste dele não entram
+  na lista (D-130).
 - **O teto da Fluência vale para o dia todo:** num Ofício que ainda não provou a Fluência, os
   blocos 1 e 3 só trazem de Fluência o que falta para os 6 de hoje, contados os feitos hoje, a
   lista do bloco 2 e, para o reforço, o que o bloco 1 já traz: o 7º tiraria da janela o mínimo
@@ -941,6 +1003,10 @@ aprovada também dá só os 40, porque o app não a corrige (D-100).
 trocou a base pela tentativa. Os valores são os mesmos, então o XP total
 estimado não muda.)
 
+A armadilha, teste de fixação (seção 5, D-130), é cartão de alternativas: dá 7, 5 ou 3 pela
+tentativa, nada se esgotou, e nunca prova (D-037, D-124). O teste com outro exercício ou com o
+próprio exercício é exercício comum (10 XP no primeiro acerto do dia, provas como sempre).
+
 Curva de níveis: subir do nível `n` para `n + 1` custa `LEVEL_COST_STEP * n`
 XP, com `LEVEL_COST_STEP = 100` (hipótese, D-038): nível 1 → 2 custa 100,
 2 → 3 custa 200, e assim por diante. Chegar ao nível `N` custa, no total,
@@ -1130,7 +1196,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `PLAN_MAX_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `FIXATION_HITS`, `SUBJECT_MIN_MINUTES`, `PLAN_MAX_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`,
 `OPENING_TOLERANCE_MINUTES`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
