@@ -459,10 +459,11 @@ function buildSession(
   ceilings: Ceilings,
   custom: NormalizedPlan | null,
   rng: Rng | undefined,
+  // O reforço e a fixação saem do histórico uma vez por `planSession` (D-130), mesmo quando o
+  // plano personalizado refaz os blocos várias vezes.
+  fixation: Fixation,
 ): Built {
   const inScope = scopeOf(custom);
-  // O reforço e a fixação saem do histórico uma vez por sessão (D-130).
-  const fixation: Fixation = fixationOf(state);
   const allQueues = buildQueues(state, fixation.states);
   const queues = allQueues.filter((queue) => inScope(queue.skill));
 
@@ -652,9 +653,14 @@ function daySession(
 }
 
 // A sessão do modo, com o plano recomendado lido dela (D-127).
-function recommendedSession(state: StateSnapshot, mode: SessionMode, rng?: Rng): DaySession {
+function recommendedSession(
+  state: StateSnapshot,
+  mode: SessionMode,
+  rng?: Rng,
+  fixation: Fixation = fixationOf(state),
+): DaySession {
   const ceilings = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
-  const built = buildSession(state, ceilings, null, rng);
+  const built = buildSession(state, ceilings, null, rng, fixation);
   return daySession(
     state,
     mode,
@@ -683,11 +689,12 @@ const customCeilings = ({ methods }: NormalizedPlan): Ceilings => ({
  */
 function customSession(state: StateSnapshot, custom: CustomPlan, rng?: Rng): DaySession {
   const mode: SessionMode = custom.mode === 'curta' ? 'curta' : 'completa';
-  const base = recommendedSession(state, mode);
+  const fixation = fixationOf(state);
+  const base = recommendedSession(state, mode, undefined, fixation);
   const plan = normalizePlan(state, custom, mode, base.plan);
-  if (plan.sameAsRecommended) return recommendedSession(state, mode, rng);
+  if (plan.sameAsRecommended) return recommendedSession(state, mode, rng, fixation);
 
-  const built = buildSession(state, customCeilings(plan), plan, rng);
+  const built = buildSession(state, customCeilings(plan), plan, rng, fixation);
   const session = daySession(state, mode, built, customPlanOf(state, plan, built), []);
   // Os avisos refazem os blocos com outros minutos de um método para dizer com quantos tudo entra.
   // Sem `rng`: ele só muda a ordem dentro de um Ofício, nunca quem entra.
@@ -696,7 +703,7 @@ function customSession(state: StateSnapshot, custom: CustomPlan, rng?: Rng): Day
       ...plan,
       methods: { ...plan.methods, [method]: { ...plan.methods[method], minutes } },
     };
-    return buildSession(state, customCeilings(changed), changed, undefined).blocks;
+    return buildSession(state, customCeilings(changed), changed, undefined, fixation).blocks;
   };
   return {
     ...session,

@@ -121,6 +121,8 @@ export function fixationOf(state: StateSnapshot): Fixation {
   const triedToday = new Set(attempts.filter((a) => isOn(a, today)).map((a) => a.itemId));
 
   const tracks = new Map<ULID, Track>();
+  // Os em reforço ou fixação: o repasse só olha estes a cada tentativa, não todos os exercícios.
+  const live = new Set<Track>();
   const trackOf = (item: MemoryItem): Track => {
     const found = tracks.get(item.itemId);
     if (found !== undefined) return found;
@@ -142,9 +144,10 @@ export function fixationOf(state: StateSnapshot): Fixation {
   };
   // O reforço acaba quando o último erro deixa de ser recente (D-083): o erro nunca corrigido.
   const expire = (at: ISODate) => {
-    for (const track of tracks.values()) {
+    for (const track of live) {
       if (track.phase === 'reforco' && !isRecentError(track.lastErrorAt ?? '', at)) {
         track.phase = 'nada';
+        live.delete(track);
       }
     }
   };
@@ -154,6 +157,7 @@ export function fixationOf(state: StateSnapshot): Fixation {
     track.hits = 0;
     track.lastErrorAt = a.at;
     track.testError = byTest;
+    live.add(track);
   };
   const busy = (itemId: ULID) => {
     const track = tracks.get(itemId);
@@ -184,7 +188,7 @@ export function fixationOf(state: StateSnapshot): Fixation {
     const own = tracks.get(itemId);
     if (own !== undefined && own.phase !== 'nada')
       return own.phase === 'fixacao' && servesAsTest(own, itemId) ? own : undefined;
-    return [...tracks.values()]
+    return [...live]
       .filter((track) => track.phase === 'fixacao' && servesAsTest(track, itemId))
       .sort(byEntry)[0];
   };
@@ -226,6 +230,7 @@ export function fixationOf(state: StateSnapshot): Fixation {
     if (target.hits >= FIXATION_HITS) {
       target.phase = 'nada';
       target.fixedBy = a;
+      live.delete(target);
     }
   }
   expire(state.now);
