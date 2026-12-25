@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
   explanationGrades,
   imports,
+  itemOpenings,
   items,
   materials,
   materialSkills,
@@ -93,10 +94,11 @@ test('skill_prereqs aponta duas vezes para skills com ON DELETE CASCADE', () => 
   ]);
 });
 
-test('items aponta para skills (CASCADE) e para materials (SET NULL)', () => {
+test('items aponta para skills (CASCADE), materials (SET NULL) e a origem da armadilha (CASCADE)', () => {
   expect(foreignKeys(items)).toEqual([
     { columns: ['skill_id'], target: 'skills(id)', onDelete: 'cascade' },
     { columns: ['source_material_id'], target: 'materials(id)', onDelete: 'set null' },
+    { columns: ['trap_of'], target: 'items(id)', onDelete: 'cascade' },
   ]);
 });
 
@@ -197,11 +199,22 @@ function indexes(table: SQLiteTable) {
   }));
 }
 
-test('review_logs aponta para items e skills com ON DELETE RESTRICT', () => {
+test('review_logs aponta para items, skills e a abertura com ON DELETE RESTRICT', () => {
   expect(foreignKeys(reviewLogs)).toEqual([
     { columns: ['item_id'], target: 'items(id)', onDelete: 'restrict' },
     { columns: ['skill_id'], target: 'skills(id)', onDelete: 'restrict' },
+    { columns: ['opening_id'], target: 'item_openings(id)', onDelete: 'restrict' },
   ]);
+  expect(column(reviewLogs, 'opening_id').notNull).toBe(false);
+  expect(column(reviewLogs, 'opened_at').notNull).toBe(false);
+});
+
+test('item_openings: só INSERT, aponta para items com ON DELETE RESTRICT', () => {
+  expect(foreignKeys(itemOpenings)).toEqual([
+    { columns: ['item_id'], target: 'items(id)', onDelete: 'restrict' },
+  ]);
+  expect(column(itemOpenings, 'opened_at').notNull).toBe(true);
+  expect(columnNames(itemOpenings)).toEqual(['id', 'item_id', 'opened_at', 'created_at']);
 });
 
 test('review_logs é append-only: sem updated_at', () => {
@@ -209,14 +222,20 @@ test('review_logs é append-only: sem updated_at', () => {
   expect(columnNames(reviewLogs)).not.toContain('updated_at');
 });
 
-test('review_logs tem os índices do histórico do item e do Ofício', () => {
+test('review_logs tem os índices do histórico e o da abertura usada uma vez', () => {
   expect(indexes(reviewLogs)).toEqual([
     { name: 'review_logs_item_reviewed_idx', columns: ['item_id', 'reviewed_at'] },
     { name: 'review_logs_skill_reviewed_idx', columns: ['skill_id', 'reviewed_at'] },
+    { name: 'review_logs_opening_id_unique', columns: ['opening_id'] },
   ]);
+  expect(
+    getTableConfig(reviewLogs).indexes.find(
+      (i) => i.config.name === 'review_logs_opening_id_unique',
+    )?.config.unique,
+  ).toBe(true);
 });
 
-test('review_logs tem os CHECKs de mode, booleanos, grade e attempt', () => {
+test('review_logs tem os CHECKs de mode, booleanos, grade, attempt e abertura', () => {
   expect(checks(reviewLogs)).toMatchObject({
     review_logs_mode_enum: "mode IN ('prova','retoque','sessao','simulado')",
     review_logs_correct_bool: 'correct IN (0,1)',
@@ -225,6 +244,8 @@ test('review_logs tem os CHECKs de mode, booleanos, grade e attempt', () => {
     review_logs_viewed_solution_bool: 'viewed_solution IN (0,1)',
     review_logs_timed_bool: 'timed IN (0,1)',
     review_logs_answer_ms_min: 'answer_ms >= 0',
+    review_logs_opened_before_review: 'opened_at IS NULL OR opened_at <= reviewed_at',
+    review_logs_opening_pair: '(opening_id IS NULL) = (opened_at IS NULL)',
   });
 });
 

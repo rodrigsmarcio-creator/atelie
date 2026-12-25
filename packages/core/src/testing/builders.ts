@@ -1,3 +1,6 @@
+import { countedAt } from '../calendar';
+import { schedule } from '../memory/fsrs-adapter';
+import { gradeOf } from '../memory/review';
 import type {
   Attempt,
   ISODate,
@@ -6,6 +9,7 @@ import type {
   Rng,
   SkillState,
   StateSnapshot,
+  TrapItem,
 } from '../types';
 
 // Montagem de estados para os testes do core. Fora do `index.ts`.
@@ -70,6 +74,15 @@ export function makeItem(
   };
 }
 
+/** Armadilha ativa do exercício `trapOf`, no Ofício `A`, sem revisão agendada. */
+export function makeTrap(
+  itemId: string,
+  trapOf: string,
+  overrides: Partial<Omit<TrapItem, 'itemId' | 'trapOf'>> = {},
+): TrapItem {
+  return { itemId, skillId: 'A', trapOf, archived: false, card: null, ...overrides };
+}
+
 /** Exercício certo do item, em `at`. */
 export function makeAttempt(
   itemId: string,
@@ -88,6 +101,7 @@ export function makeAttempt(
     writtenChars: 0,
     roundId: null,
     proofsEarned: [],
+    awaitingGrade: false,
     ...overrides,
   };
 }
@@ -99,6 +113,7 @@ export function makeState(overrides: Partial<StateSnapshot> = {}): StateSnapshot
     timezone: 'America/Sao_Paulo',
     skills: [],
     memory: [],
+    traps: [],
     subjects: [{ id: 'materia', weight: 100, archived: false }],
     attempts: [],
     ...overrides,
@@ -113,5 +128,33 @@ export function seededRng(seed: number): Rng {
     let t = Math.imul(state ^ (state >>> 15), 1 | state);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * O estado depois da resposta: a tentativa entra em `attempts` e o cartão do item (de `memory`
+ * ou de `traps`) é refeito pelo `schedule`, como o banco faz. Assim os dias dos testes saem do
+ * FSRS. Tentativa sem nota (solução vista, Explicação) não mexe no cartão.
+ */
+export function withAnswer(state: StateSnapshot, attempt: Attempt): StateSnapshot {
+  const grade = gradeOf(attempt);
+  const next = <T extends { itemId: string; card: MemoryItem['card'] }>(item: T): T =>
+    grade === null || item.itemId !== attempt.itemId
+      ? item
+      : {
+          ...item,
+          card: schedule(
+            item.card,
+            grade,
+            countedAt(attempt, state.timezone),
+            state.timezone,
+            attempt.at,
+          ),
+        };
+  return {
+    ...state,
+    memory: state.memory.map(next),
+    traps: state.traps.map(next),
+    attempts: [...state.attempts, attempt],
   };
 }

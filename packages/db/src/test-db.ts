@@ -87,6 +87,8 @@ export const baseRows = {
     created_at: AT,
     updated_at: AT,
   },
+  // Abertura sem tentativa: a tentativa da base (`log-1`) é enviada sem abertura.
+  item_openings: { id: 'opening-1', item_id: 'item-1', opened_at: AT, created_at: AT },
   memory_states: {
     item_id: 'item-1',
     algo_version: 'ts-fsrs-5.4.2',
@@ -158,7 +160,7 @@ export async function insertRow(client: Client, table: TableName, row: Row) {
   });
 }
 
-// Uma linha em cada uma das 15 tabelas, da mãe para a filha.
+// Uma linha em cada uma das 16 tabelas, da mãe para a filha.
 export async function seedEveryTable(client: Client) {
   await insertRow(client, 'programs', baseRows.programs);
   await insertRow(client, 'subjects', baseRows.subjects);
@@ -168,6 +170,7 @@ export async function seedEveryTable(client: Client) {
   await insertRow(client, 'skill_prereqs', baseRows.skill_prereqs);
   await insertRow(client, 'material_skills', baseRows.material_skills);
   await insertRow(client, 'items', baseRows.items);
+  await insertRow(client, 'item_openings', baseRows.item_openings);
   await insertRow(client, 'memory_states', baseRows.memory_states);
   await insertRow(client, 'review_logs', baseRows.review_logs);
   await insertRow(client, 'imports', baseRows.imports);

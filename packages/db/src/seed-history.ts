@@ -169,6 +169,8 @@ function toLog(entry: Entry, index: number, item: SeedItem, reviewedAt: string, 
     roundId: entry.round === true ? ROUND_ID : null,
     timed: false,
     sessionId: null,
+    openingId: null,
+    openedAt: null,
     createdAt: reviewedAt,
   } satisfies ReviewLogRow;
 }

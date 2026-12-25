@@ -19,6 +19,7 @@ export const selectLogs = (db: Db, skillId?: string) =>
       reasoning: reviewLogs.reasoning,
       attempt: reviewLogs.attempt,
       roundId: reviewLogs.roundId,
+      openedAt: reviewLogs.openedAt,
       item: {
         kind: items.kind,
         dimension: items.dimension,

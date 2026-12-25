@@ -1,4 +1,4 @@
-import { calendarDays } from '../calendar';
+import { attemptDays, type TimedAttempt } from '../calendar';
 import {
   CARD_WRITTEN_MIN_CHARS,
   LEVEL_COST_STEP,
@@ -27,25 +27,28 @@ function cardXp({ cardTry, correct, writtenChars }: ScoredAttempt): number {
   return correct ? XP_BY_TRY[cardTry] : 0;
 }
 
-type Hit = Pick<Attempt, 'itemId' | 'at' | 'kind' | 'correct' | 'viewedSolution'>;
+type Hit = Pick<Attempt, 'itemId' | 'at' | 'openedAt' | 'kind' | 'correct' | 'viewedSolution'>;
 
 // Cartão tem tabela própria e fica fora da regra de um acerto por dia.
 const isExerciseHit = (attempt: Hit) =>
   attempt.kind === 'exercicio' && attempt.correct === true && !attempt.viewedSolution;
 
-/** O item já tinha um acerto neste dia do usuário, antes desta tentativa (D-106). */
+/**
+ * O item já tinha um acerto neste dia do usuário, enviado antes desta tentativa (D-106). O dia
+ * é o da tentativa (`attemptDays`, D-126).
+ */
 export function isRepeatedHit(
-  attempt: Pick<Attempt, 'itemId' | 'at'>,
+  attempt: Pick<Attempt, 'itemId'> & TimedAttempt,
   history: readonly Hit[],
   timezone: string,
 ): boolean {
-  const dayOf = calendarDays(timezone);
+  const dayOf = attemptDays(timezone);
   return history.some(
     (other) =>
       other.itemId === attempt.itemId &&
       isExerciseHit(other) &&
       Date.parse(other.at) < Date.parse(attempt.at) &&
-      dayOf(other.at) === dayOf(attempt.at),
+      dayOf(other) === dayOf(attempt),
   );
 }
 
@@ -61,19 +64,22 @@ export function xpOf(attempt: ScoredAttempt, repeated = false): number {
   return hit + attempt.proofsEarned.length * XP_PROOF_BONUS;
 }
 
-/** A soma até `now`: tentativa posterior não conta, como na ofensiva (D-095, D-096). */
+/**
+ * A soma até `now`: tentativa enviada depois não conta, como na ofensiva (D-095, D-096). O
+ * acerto paga uma vez por item e dia da tentativa (`attemptDays`, D-106, D-126).
+ */
 export function totalXp(
-  attempts: readonly (ScoredAttempt & Pick<Attempt, 'at' | 'itemId'>)[],
+  attempts: readonly (ScoredAttempt & Pick<Attempt, 'itemId'> & TimedAttempt)[],
   now: ISODate,
   timezone: string,
 ): number {
-  const dayOf = calendarDays(timezone);
+  const dayOf = attemptDays(timezone);
   const paid = new Set<string>(); // item e dia que já pagaram o acerto
   return attempts
     .filter(({ at }) => Date.parse(at) <= Date.parse(now))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     .reduce((sum, attempt) => {
-      const key = `${attempt.itemId} ${dayOf(attempt.at)}`;
+      const key = `${attempt.itemId} ${dayOf(attempt)}`;
       const gained = xpOf(attempt, paid.has(key));
       if (isExerciseHit(attempt)) paid.add(key);
       return sum + gained;

@@ -36,6 +36,9 @@ COPY --chown=node:node packages/db/tsconfig.json packages/db/
 COPY --chown=node:node packages/db/src packages/db/src
 # O doc dos tokens: o teste de contraste confere o globals.css contra ele (ATL-80).
 COPY --chown=node:node docs/05-atelie.md docs/
+# O docs/09 e a skill de conteúdo: o teste confere a cópia da skill e os exemplos (ATL-207).
+COPY --chown=node:node docs/09-schema-importacao.md docs/
+COPY --chown=node:node .claude/skills/atelie-conteudo .claude/skills/atelie-conteudo
 # As migrations: o teste do migrate.ts aplica a 0000 num banco temporário (ATL-71).
 COPY --chown=node:node packages/db/drizzle packages/db/drizzle
 # O conteúdo fictício do seed: o seed-content.test.ts confere os dois arquivos (ATL-179).

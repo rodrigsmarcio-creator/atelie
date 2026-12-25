@@ -1,6 +1,6 @@
 // Todo número de decisão do Gregor, com a origem (docs/03-gregor.md, seção 10).
 // HIPÓTESE = valor escolhido, a rever com o uso. EVIDÊNCIA = sustentado pela linha C-xx.
-import type { BlockKind, Grade, ItemCategory, RubricCriterion } from './types';
+import type { BlockKind, Grade, ItemCategory, ItemDimension, RubricCriterion } from './types';
 
 // Domínio e desbloqueio
 
@@ -22,6 +22,15 @@ export const QUESTION_GRADE_WRONG = 1 satisfies Grade;
 /** HIPÓTESE: nota do FSRS para questão certa. C-03 sustenta o FSRS, não a conversão. */
 export const QUESTION_GRADE_CORRECT = 3 satisfies Grade;
 
+// Dia da tentativa
+
+/**
+ * HIPÓTESE (D-116, D-126): a resposta enviada depois da meia-noite conta no dia da abertura
+ * quando foi aberta no dia anterior até estes minutos antes do envio (inclusive). Sem C-xx. Com
+ * 120, a abertura que conta é depois das 22h e o envio antes das 2h.
+ */
+export const OPENING_TOLERANCE_MINUTES = 120;
+
 // Provas (docs/03-gregor.md, seção 9)
 
 /** EVIDÊNCIA: C-04. Validador recusa item sem explicação. */
@@ -42,6 +51,8 @@ export const FLUENCY_MIN_CORRECT = 9;
 export const FLUENCY_MIN_DAYS = 2;
 /** HIPÓTESE (D-043): exercícios por dia, no mínimo, na Fluência. C-19. */
 export const FLUENCY_MIN_PER_DAY = 4;
+/** HIPÓTESE (D-114, D-121): exercícios diferentes, certos ou não, entre os da janela da Fluência. C-19. */
+export const FLUENCY_MIN_DISTINCT_ITEMS = 6;
 /** HIPÓTESE (D-043): o acerto conta até este múltiplo do tempo esperado do item. C-10. */
 export const FLUENCY_TIME_FACTOR = 2;
 /** HIPÓTESE (D-043): composição da rodada de problemas inéditos. C-08 sustenta a transferência, não os números. */
@@ -90,6 +101,11 @@ export const BLOCK_MINUTES_SHORT = {
   reforco: 15,
   cartoes: 10,
 } as const satisfies Record<BlockKind, number>;
+/**
+ * HIPÓTESE (D-128): teto do tempo total do plano personalizado, em minutos. Sem C-xx: o dobro
+ * da Completa (115), arredondado. Acima disso o Gregor corta, com motivo, em vez de recusar.
+ */
+export const PLAN_MAX_MINUTES = 240;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por mini exercício de revisão. Sem C-xx. */
 export const MIN_PER_MINI = 2;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por cartão. Sem C-xx. */
@@ -98,6 +114,33 @@ export const MIN_PER_CARD = 1.5;
 export const LEARN_MINUTES = 10;
 /** HIPÓTESE (D-094): parte do tempo do Ofício que a fase Aprender pode ocupar. Inferência, sem C-xx. */
 export const LEARN_MAX_SHARE = 0.5;
+/**
+ * HIPÓTESE (D-113, escolha do Márcio): acertos seguidos nos testes de fixação, um por dia, para
+ * o exercício acertado no reforço fixar (D-130). Sem C-xx. As datas dos testes vêm do FSRS.
+ */
+export const FIXATION_HITS = 3;
+/** HIPÓTESE (D-111): cartões novos (sem revisão agendada) por dia de calendário no bloco 4. Sem C-xx. */
+export const NEW_CARDS_PER_DAY = 5;
+/**
+ * HIPÓTESE (D-123): fatia mínima de cada matéria no bloco 2. Sem C-xx. 10 é o que mantém a
+ * divisão 60/40 inteira na Curta (25 × 0,4 = 10); cabem 5 matérias na Completa e 2 na Curta,
+ * e as outras entram em rodízio.
+ */
+export const SUBJECT_MIN_MINUTES = 10;
+/**
+ * HIPÓTESE (D-122): minutos por exercício na lista do bloco 2, pela dimensão do item; `geral`
+ * é o exercício sem dimensão. Sem C-xx. O teto de Fluência por dia não é parâmetro: sai de
+ * `FLUENCY_WINDOW − FLUENCY_MIN_PER_DAY`, o que um dia pode pôr na janela junto com o outro.
+ */
+export const ITEM_MINUTES = {
+  conceitual: 2,
+  fluencia: 2,
+  problemas: 5,
+  explicacao: 10,
+  geral: 2,
+} as const satisfies Record<ItemDimension | 'geral', number>;
+/** HIPÓTESE (D-122): Explicações por Ofício por dia de calendário na lista do bloco 2. Sem C-xx. */
+export const EXPLANATIONS_PER_DAY = 1;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 

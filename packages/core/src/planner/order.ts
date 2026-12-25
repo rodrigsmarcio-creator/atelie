@@ -32,7 +32,7 @@ function rank<T extends RankedSkill>(entries: readonly T[], keys: (entry: T) => 
     .map(({ entry }) => entry);
 }
 
-/** Sem nenhuma tentativa: a sessão começa por um Ofício de cada matéria. */
+/** Sem nenhuma tentativa: o bloco 4 ainda não tem cartão novo. */
 export const isNewUser = (state: StateSnapshot): boolean => state.attempts.length === 0;
 
 /** Ofícios com alguma tentativa, de qualquer tipo: certa, errada, cartão ou solução vista. */
@@ -84,29 +84,12 @@ export function orderNewMaterial(
       ],
     };
   });
-  const ordered = rank(entries, ({ breakdown: b }) => [
+  return rank(entries, ({ breakdown: b }) => [
     -(b.emAndamento ?? 0),
     -(b.peso ?? 0),
     -(b.unlocks ?? 0),
     b.depth ?? 0,
   ]);
-  if (!isNewUser(state)) return ordered;
-
-  // O melhor Ofício de cada matéria vem antes; os demais mantêm a ordem.
-  const seen = new Set<ULID>();
-  const first: RankedSkill[] = [];
-  const others: RankedSkill[] = [];
-  for (const entry of ordered) {
-    const isFirst = !seen.has(entry.skill.subjectId);
-    seen.add(entry.skill.subjectId);
-    const breakdown = { primeiroDaMateria: isFirst ? 1 : 0, ...entry.breakdown };
-    if (isFirst) {
-      first.push({ ...entry, breakdown, reason: ['primeiro Ofício da matéria', ...entry.reason] });
-    } else {
-      others.push({ ...entry, breakdown });
-    }
-  }
-  return [...first, ...others];
 }
 
 const latest = (due: readonly DueItem[]): number => Math.max(0, ...due.map((d) => d.daysLate));
@@ -160,10 +143,11 @@ export function orderCards(queues: readonly SkillQueue[]): RankedPractice[] {
 
 /**
  * Bloco 3: primeiro os exercícios errados de todos os Ofícios, depois as revisões vencidas
- * (D-107); o mesmo Ofício pode aparecer nas duas partes. Em cada parte, mais erros recentes
- * antes e depois o maior atraso. Entram os Ofícios com erro recente e os "Precisa revisar",
- * sem o que está em `used`, os itens do bloco 1. Item inédito nunca entra: gastaria os
- * problemas da rodada.
+ * (D-107); o mesmo Ofício pode aparecer nas duas partes. Em cada parte, mais exercícios no
+ * reforço antes e depois o maior atraso. Entram os Ofícios com exercício no reforço (erro
+ * recente ainda não acertado, ou teste de fixação errado, D-130) e os "Precisa revisar", sem o
+ * que está em `used`, os itens do bloco 1. Item inédito nunca entra: gastaria os problemas da
+ * rodada.
  */
 export function orderReinforcement(
   queues: readonly SkillQueue[],
@@ -185,12 +169,18 @@ export function orderReinforcement(
     const mark = queue.needsReview ? ['precisa revisar'] : [];
     const recent =
       queue.recentErrors > 0 ? [plural(queue.recentErrors, 'erro recente', 'erros recentes')] : [];
+    const test =
+      queue.testErrors > 0
+        ? [
+            `${plural(queue.testErrors, 'exercício', 'exercícios')} ${queue.testErrors === 1 ? 'errou' : 'erraram'} o teste de fixação`,
+          ]
+        : [];
     if (wrong.length > 0) {
       errors.push({
         skill: queue.skill,
         itemIds: wrong,
         breakdown,
-        reason: [...recent, ...mark],
+        reason: [...recent, ...test, ...mark],
       });
     }
     if (due.length > 0) {

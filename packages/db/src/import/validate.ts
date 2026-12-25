@@ -24,8 +24,103 @@ export function changedExamFields(item: ContentFile['items'][number], exam: Stat
     ['category', item.category ?? null, exam.category],
     ['evidence', item.evidence ?? null, exam.evidence],
     ['expected_seconds', item.expected_seconds ?? null, exam.expectedSeconds],
+    // Virar armadilha, deixar de ser ou trocar de origem muda o papel das tentativas (D-124).
+    ['trap_of', item.trap_of ?? null, exam.trapOf],
   ];
   return pairs.filter(([, next, current]) => next !== current).map(([name]) => name);
+}
+
+// Máximo de armadilhas ativas por exercício (D-124). A fixação usa uma por ciclo e, depois de um
+// novo erro, a nunca tentada (D-130): três cobrem os equívocos comuns de um exercício sem deixar
+// o Ofício crescer além do limite de itens, que não conta armadilha.
+const TRAPS_PER_EXERCISE = 3;
+
+type OriginView = { skillId: string; kind: string; dimension: string | null; archived: boolean };
+
+// Recusa 29: a origem da armadilha existe, está ativa, é do mesmo Ofício e é exercício
+// (nem cartão, o que inclui outra armadilha, nem Explicação); no máximo 3 armadilhas ativas
+// por exercício; e o exercício com armadilha no banco não vira cartão nem Explicação.
+function checkTraps(file: ContentFile, state: ImportState): CheckIssue[] {
+  const errors: CheckIssue[] = [];
+  const fileItems = new Map(file.items.map((item) => [item.id, item]));
+  // O arquivo é a verdade dos itens que traz; o banco diz só se o item está arquivado.
+  const originOf = (originId: string): OriginView | undefined => {
+    const inDb = state.trapOrigins.get(originId);
+    const inFile = fileItems.get(originId);
+    if (inFile === undefined) return inDb;
+    return {
+      skillId: inFile.skill_id,
+      kind: inFile.kind,
+      dimension: inFile.dimension ?? null,
+      archived: inDb?.archived ?? false,
+    };
+  };
+  const isExercise = (item: { kind: string; dimension: string | null }) =>
+    item.kind !== 'cartao' && item.dimension !== 'explicacao';
+
+  // Armadilhas ativas por origem depois da importação: as do arquivo e as do banco que ele
+  // não traz. Armadilha arquivada no banco continua arquivada ao ser reimportada.
+  const archivedInDb = new Set(state.traps.filter((t) => t.archived).map((t) => t.id));
+  const activeByOrigin = new Map<string, number>();
+  const countFor = (originId: string) =>
+    activeByOrigin.set(originId, (activeByOrigin.get(originId) ?? 0) + 1);
+  for (const item of file.items) {
+    if (item.trap_of !== undefined && !archivedInDb.has(item.id)) countFor(item.trap_of);
+  }
+  for (const trap of state.traps) {
+    if (!trap.archived && !fileItems.has(trap.id)) countFor(trap.trapOf);
+  }
+  const reportedMax = new Set<string>();
+
+  file.items.forEach((item, i) => {
+    const originId = item.trap_of;
+    if (originId === undefined) return;
+    const path = `items[${i}].trap_of`;
+    const origin = originOf(originId);
+    if (origin === undefined) {
+      errors.push({ path, message: `a origem ${originId} não existe no arquivo nem no banco` });
+      return;
+    }
+    if (origin.archived) {
+      errors.push({
+        path,
+        message: `a origem ${originId} está arquivada (origem arquivada): ligue a armadilha a um exercício ativo`,
+      });
+    } else if (origin.skillId !== item.skill_id) {
+      errors.push({
+        path,
+        message: `a origem ${originId} é de outro Ofício: a armadilha fica no Ofício do exercício dela`,
+      });
+    } else if (!isExercise(origin)) {
+      errors.push({
+        path,
+        message: `a origem ${originId} é ${origin.kind === 'cartao' ? 'um cartão' : 'uma Explicação'}: armadilha só vale para exercício (múltipla escolha ou aberta, menos a Explicação)`,
+      });
+    }
+    const active = activeByOrigin.get(originId) ?? 0;
+    if (active > TRAPS_PER_EXERCISE && !reportedMax.has(originId)) {
+      reportedMax.add(originId);
+      errors.push({
+        path,
+        message: `o exercício ${originId} ficaria com ${active} armadilhas ativas; o máximo é ${TRAPS_PER_EXERCISE}`,
+      });
+    }
+  });
+
+  // A origem que já tem armadilha no banco (arquivada ou não) continua exercício: o banco
+  // recusaria a mudança, e as tentativas nas armadilhas perderiam a origem.
+  const withTraps = new Set(state.traps.map((trap) => trap.trapOf));
+  file.items.forEach((item, i) => {
+    if (!withTraps.has(item.id)) return;
+    if (isExercise({ kind: item.kind, dimension: item.dimension ?? null })) return;
+    errors.push({
+      path: `items[${i}].${item.kind === 'cartao' ? 'kind' : 'dimension'}`,
+      message:
+        'o item tem armadilha no banco e não pode virar cartão nem Explicação; crie outro item, com ID novo',
+    });
+  });
+
+  return errors;
 }
 
 function checkAgainstDatabase(file: ContentFile, state: ImportState): CheckIssue[] {
@@ -243,7 +338,10 @@ export function validateContent(file: ContentFile, state: ImportState): CheckRes
 
   warnings.push(...caseCollisionWarnings(file, state));
 
-  return { errors: [...base.errors, ...checkAgainstDatabase(file, state)], warnings };
+  return {
+    errors: [...base.errors, ...checkAgainstDatabase(file, state), ...checkTraps(file, state)],
+    warnings,
+  };
 }
 
 // Lê o banco e confere o arquivo, de conteúdo ou de notas, sem gravar nada.

@@ -3,6 +3,8 @@ node_modules
 **/node_modules
 .git
 .claude
+# A skill de conteúdo é pública e tem a cópia do docs/09 que o teste confere (ATL-207).
+!.claude/skills/atelie-conteudo
 coverage
 **/.next
 **/dist

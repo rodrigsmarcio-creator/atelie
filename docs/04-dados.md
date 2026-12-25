@@ -22,6 +22,7 @@ Convenções:
 programs ──< subjects (program_id opcional)
 subjects ──< skills ──< items ──< review_logs ──< explanation_grades (1:1)
               │  │        │
+              │  │        ├──< item_openings ── review_logs (opening_id, no máximo 1)
               │  │        └──< memory_states (1:1, cache)
               │  └──< proofs
               └──< skill_prereqs (auto-relação)
@@ -144,9 +145,12 @@ banco não consegue garantir; por isso só esses dois caminhos escrevem aqui.
 | source_material_id | text FK → materials ON DELETE SET NULL | |
 | source_page | integer | |
 | archived_at | text | item errado sai da fila sem apagar histórico |
+| trap_of | text FK → items ON DELETE CASCADE | armadilha: o exercício de origem (D-124). `CHECK (trap_of IS NULL OR (kind = 'cartao' AND options_json IS NOT NULL))` (`items_trap_only_choice_card`); origem do mesmo Ofício e exercício pelos gatilhos abaixo |
+| trap_lure | integer | armadilha: índice 0–3 da alternativa errada que parece certa. `CHECK ((trap_lure IS NULL) = (trap_of IS NULL))` (`items_trap_lure_iff_trap_of`), `CHECK (trap_lure IS NULL OR (trap_lure BETWEEN 0 AND 3 AND CAST(trap_lure AS text) <> answer))` (`items_trap_lure_range`) |
 | created_at, updated_at | | |
 
-Índice: `items(skill_id)`.
+Índice: `items(skill_id)`. Nenhum em `trap_of`: nenhuma consulta filtra por ele (o
+snapshot lê todos os itens; a importação lê pelos Ofícios do arquivo).
 
 **Marcação para as provas** (D-043, D-057). `dimension` substitui o antigo
 `focus` da D-037, que só aceitava `'conceitual'`. Cada campo extra só existe na
@@ -163,6 +167,32 @@ dimensão que o usa, e os `CHECK` acima recusam a combinação errada:
 Qualquer exercício (ME ou aberta) com acerto válido pode conquistar a
 Autonomia, com ou sem `dimension`. Cartão nunca tem `dimension`, porque nunca
 conquista prova (D-037).
+
+**Armadilhas** (D-113, D-124). A armadilha é um cartão de alternativas ligado a
+um exercício (múltipla escolha ou aberta, menos a Explicação) do mesmo Ofício,
+escrito pela Jane para provar que o acerto no reforço fixou. `trap_of` aponta a
+origem, `trap_lure` diz qual alternativa errada parece certa, e a `explanation`
+diz por que ela engana e por que está errada. Cada exercício tem de 0 a 3
+armadilhas ativas (a importação confere). A tentativa numa armadilha é uma linha
+comum de `review_logs`, de cartão: nunca prova e nunca erro em `skills.errors` da
+confiança. O `memory_states` dela é refeito pelo rebuild como o de qualquer cartão, e o
+snapshot o traz em `traps[].card` (left join), fora de `memory`: é a data do teste de
+fixação do exercício de origem (D-130). O estado da fixação não tem tabela nem coluna: o
+Gregor o refaz do histórico.
+
+Três gatilhos da migration 0001 guardam o que o CHECK não alcança, porque olha
+outra linha (mensagem com o nome do gatilho):
+
+- `items_trap_origin_insert` e `items_trap_origin_update` (`BEFORE INSERT` e
+  `BEFORE UPDATE OF trap_of, skill_id`): a origem é do mesmo Ofício e não é
+  cartão (o que inclui outra armadilha) nem Explicação. Origem inexistente cai na
+  chave estrangeira.
+- `items_trap_origin_locked` (`BEFORE UPDATE OF kind, dimension, skill_id`): o
+  exercício com armadilha não vira cartão nem Explicação e não muda de Ofício. A
+  dimensão pode mudar entre as outras.
+
+O drizzle não conhece gatilho: recriar `items` numa migration futura os apaga, e o
+teste de constraints falha.
 
 ### `review_logs` — o registro bruto. Append-only.
 
@@ -184,23 +214,50 @@ conquista prova (D-037).
 | round_id | text | ULID da **rodada** da Resolução de problemas: o app o calcula do Ofício e do histórico quando o Gregor monta o conjunto de 5 itens, e grava nas 5 tentativas; pedir a rodada duas vezes dá o mesmo (D-101). Nulo fora da rodada |
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
 | session_id | text | agrupa tentativas de uma sessão do dia |
+| opening_id | text FK → item_openings ON DELETE RESTRICT | abertura da questão registrada pelo servidor (D-116, D-125); nula quando o app não mandou abertura. `UNIQUE` (`review_logs_opening_id_unique`): uma abertura serve a uma tentativa só |
+| opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at`. Preenchida, o Gregor decide se o dia é o da abertura (D-126) |
 | created_at | text NOT NULL | |
 
 **Sem `updated_at`. Sem UPDATE. Sem DELETE.** Índice: `review_logs(item_id, reviewed_at)` e `review_logs(skill_id, reviewed_at)`.
 
+O gatilho `review_logs_opening_match` (BEFORE INSERT, só com `opening_id`) recusa a
+tentativa cuja abertura não existe, é de outro item ou tem hora diferente da registrada. Ele
+roda antes da chave estrangeira e dos CHECKs: abertura inexistente e `opening_id` sem
+`opened_at` saem com o nome dele; `opened_at` sem `opening_id` sai pelo CHECK do par. As
+datas são comparadas como texto, o que vale porque as duas saem de `toISOString()` no
+servidor. O drizzle não conhece gatilho: recriar `review_logs` numa migration futura o
+apaga, e o teste de constraints falha.
+
 Os **2 dias diferentes** das provas Compreensão conceitual e Fluência não têm
-coluna: o Gregor tira o dia de calendário de `reviewed_at` com o fuso de
-`settings`, como na ofensiva. O `round_id` não ganha índice: o Gregor recebe o
+coluna: o Gregor tira o dia da tentativa de `reviewed_at` e `opened_at` com o fuso de
+`settings`, como na ofensiva (`countedAt`, D-126: a abertura do dia anterior perto da
+meia-noite, senão o envio). O `round_id` não ganha índice: o Gregor recebe o
 histórico inteiro do Ofício pelo `review_logs(skill_id, reviewed_at)`.
 
 É daqui que saem a **ofensiva** (qualquer linha conta como dia) e o **XP**
 (derivados pelo Gregor; ver "O que não está no banco").
 
+### `item_openings` — quando a questão foi aberta. Só INSERT.
+
+| coluna | tipo | regra |
+|---|---|---|
+| id | text PK | ULID gerado pelo servidor |
+| item_id | text NOT NULL FK → items ON DELETE RESTRICT | nunca apagar item com histórico (D-062) |
+| opened_at | text NOT NULL | hora do servidor ao registrar a abertura, nunca a do aparelho (D-116) |
+| created_at | text NOT NULL | |
+
+Cada pedido de abertura é uma linha nova; abrir de novo a mesma questão não é erro. "Usada"
+não é coluna (seria UPDATE): é haver linha em `review_logs` com aquele `opening_id`, e o
+`UNIQUE` de lá impede o reuso. Abertura que não virou resposta fica sem uso. Sem expiração:
+quem decide se uma abertura antiga conta para o dia é o Gregor, com a tolerância de
+`params.ts` (`OPENING_TOLERANCE_MINUTES`, D-126); o banco e a rota não a conhecem.
+
 ### `explanation_grades` — notas da Jane para a Explicação. Append-only.
 
 A prova Explicação depende da avaliação da Jane, feita fora do app e trazida
 pela importação (D-043). Enquanto a tentativa não tem linha aqui, ela fica
-"aguardando avaliação" e não conta.
+"aguardando avaliação" e não conta. O snapshot do Gregor marca `awaitingGrade` na tentativa
+de Explicação sem solução vista e sem nota importada até `now` (`imports.ran_at`, D-119).
 
 | coluna | tipo | regra |
 |---|---|---|
@@ -266,12 +323,18 @@ coluna → atualize o rebuild no mesmo commit. Não há intervalo fixo nosso
 **`pnpm memory:rebuild`** (D-091) lê o histórico inteiro e refaz esta tabela. Usa a
 conta de `packages/db/src/derive-memory.ts`, a mesma do seed.
 
-- **Memória:** apagada e refeita. `created_at` e `updated_at` são a primeira e a
-  última revisão válida do item. Solução vista e cartão sem nota não entram.
+- **Memória:** apagada e refeita. O FSRS agenda as revisões válidas na ordem do instante que
+  vale para o dia (`countedAt`: a abertura do dia anterior perto da meia-noite, senão
+  `reviewed_at`; empate pelo envio e pelo ID), recebendo também o envio, de onde conta o
+  passo curto (D-126). Assim respostas de abas cruzadas (aberta às 23h50 e enviada às 00h05,
+  com outra aberta e enviada às 23h58 no meio) nunca agendam antes da última revisão.
+  `created_at` e `updated_at` são o `countedAt` da primeira e da última revisão válida do
+  item. Solução vista e cartão sem nota não entram.
 - **Provas:** por padrão, só lista as que o histórico dá e a tabela não tem;
   `pnpm memory:rebuild --apply` as grava. Nunca tira nem altera prova gravada. Com a
   tabela vazia, `--apply` refaz todas, menos a de dimensão marcada depois como "não se
-  aplica" (D-083).
+  aplica" (D-083). A ordem do histórico das provas é a do envio (`reviewed_at`, depois o
+  ID); só o dia de cada tentativa é o da abertura, quando o Gregor a aceita (D-126).
 - **Sem relógio:** as datas saem do histórico, e rodar de novo dá o mesmo resultado. O
   dia é o do `fuso_horario` de `settings`.
 - **Tudo ou nada:** se uma tentativa ou nota entrar durante a conta, nada é gravado e
@@ -344,8 +407,9 @@ e o tipo acompanha o número do bloco), `skill_id` FK RESTRICT, `item_ids_json`
 (`DEFAULT '[]'`), `minutes` (`>= 0`), `skipped` (0/1; blocos pulados ficam
 registrados), `reason_json` (obrigatório), `breakdown_json`, `scheduled_start`
 (preenchido pelo Planejar quando o evento é criado), `google_event_id` (idem),
-`done_at`, `created_at`, `updated_at`. Não há coluna para
-`learnMinutes` nem para o motivo do bloco: a sessão se refaz igual a partir do
+`done_at`, `created_at`, `updated_at`. No bloco 2, `item_ids_json` é a lista de
+exercícios na ordem (D-122). Não há coluna para `learnMinutes`, para o motivo e os
+minutos de cada exercício (`exercises`) nem para o motivo do bloco: a sessão se refaz igual a partir do
 estado e do `generated_at`; num plano antigo, a leitura aparece só na frase do
 motivo. Uma linha por item da sessão; bloco
 pulado é uma linha sem Ofício: `CHECK ((skill_id IS NULL) = (skipped = 1))`
@@ -402,6 +466,25 @@ itens que já existiam, atualizados ou idênticos (D-066).
 - Uma migration por mudança lógica, com `down` testado. O `down` é escrito à
   mão em `NNNN_nome.down.sql`, ao lado do `up` (D-064).
 - Nunca editar migration aplicada.
+- `0001_armadilhas` (D-124) acrescenta `items.trap_of` e `items.trap_lure` e os
+  três gatilhos das armadilhas, escrita à mão só com `ADD COLUMN` e `CREATE
+  TRIGGER`: o `drizzle-kit` recria `items` e a cópia lê colunas que ainda não
+  existem. O snapshot e o journal são os gerados. O down arquiva as armadilhas
+  (sem `trap_of` elas virariam cartões comuns), apaga os gatilhos e as colunas
+  (`trap_lure` primeiro) e a linha da 0001 em `__drizzle_migrations` (`created_at`
+  igual ao `when` do journal), para o migrate seguinte aplicá-la de novo. As
+  colunas voltam vazias: as armadilhas arquivadas pelo down ficam arquivadas.
+- `0002_hora_abertura` (D-125) cria `item_openings` e acrescenta
+  `review_logs.opening_id`, `review_logs.opened_at`, o índice `UNIQUE` e o gatilho
+  `review_logs_opening_match`, escrita à mão só com `CREATE TABLE`, `ADD COLUMN`,
+  `CREATE UNIQUE INDEX` e `CREATE TRIGGER`: o `drizzle-kit` recria `review_logs`, o registro
+  que não se apaga. O snapshot e o journal são os gerados. O down apaga o gatilho,
+  `opened_at` (os CHECKs dela leem `opening_id`), o índice, `opening_id`, a tabela e a linha
+  da 0002 em `__drizzle_migrations`. Perde as horas de abertura: as tentativas ficam e o dia
+  delas volta a ser o do envio.
+- Os downs rodam do último para o primeiro. O migrator só aplica migration mais nova que a
+  última registrada: desfazer a 0001 com a 0002 ainda registrada faz o migrate seguinte pular
+  a 0001.
 - Migration inicial (`0000_schema_v1`) cria tudo acima exceto o que a seção
   "Fora do MVP" lista, inclusive `programs`, `subjects.program_id`, os
   `UNIQUE` de `materials` e as colunas `study_*` de `skills` (ATL-123): não há
@@ -470,6 +553,7 @@ dele, que contam para a ofensiva e o XP.
 | histórico de um Ofício (domínio) | `review_logs(skill_id, reviewed_at)` |
 | sessão do dia | `plan_items(plan_id, scheduled_start)` |
 | explicações aguardando avaliação: `review_logs` de item `explicacao` sem linha em `explanation_grades` | `explanation_grades(review_log_id)` (o `UNIQUE`) |
+| abertura já usada: `review_logs WHERE opening_id = ?` (D-125) | `review_logs(opening_id)` (o `UNIQUE`) |
 
 Índice novo só com a consulta que o justifica.
 

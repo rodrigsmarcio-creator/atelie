@@ -11,6 +11,7 @@ import { planSession } from './session';
 // A fase Aprender no bloco 2 (docs/03-gregor.md, seção 5; D-052, D-094).
 
 const NO_TEXT = 'sem fase Aprender: o Ofício não tem texto de estudo';
+const YESTERDAY = '2026-12-14T15:00:00.000Z';
 const other = makeAttempt('x', NOW, { skillId: 'outro' }); // já não é usuário novo
 
 const newSkill = (overrides: Partial<Omit<SkillState, 'proofs'>> = {}) =>
@@ -39,18 +40,71 @@ describe('quando aparece', () => {
     ['errada', { correct: false }],
     ['com solução vista', { viewedSolution: true }],
     ['de cartão', { kind: 'cartao', grade: 3 }],
-  ])('uma tentativa %s já tira a fase, sem frase sobre ela', (_name, overrides) => {
-    const item = first(newSkill(), [makeAttempt('a', NOW, overrides)]);
+  ])('uma tentativa %s antes de hoje já tira a fase, sem frase sobre ela', (_name, overrides) => {
+    const item = first(newSkill(), [makeAttempt('a', YESTERDAY, overrides)]);
     expect(item).toMatchObject({ minutes: 25, learnMinutes: 0 });
     expect(item?.reason.join()).not.toContain('Aprender');
   });
 
   test('Ofício em andamento, com prova e a tentativa dela: sem a fase', () => {
     const skill = makeSkill({ hasStudy: true, proofs: ['autonomia'] });
-    const item = first(skill, [makeAttempt('item', NOW, { proofsEarned: ['autonomia'] })]);
+    const item = first(skill, [makeAttempt('item', YESTERDAY, { proofsEarned: ['autonomia'] })]);
     expect(item?.learnMinutes).toBe(0);
     expect(item?.reason).toContain('Ofício em andamento');
     expect(item?.reason.join()).not.toContain('Aprender');
+  });
+});
+
+describe('no dia da primeira tentativa', () => {
+  // Ofício de 20 min com texto: 10 de leitura e 10 de lista. O aluno lê, responde o primeiro
+  // da lista, e o plano é refeito (D-099) a cada resposta, no mesmo dia.
+  const skill = newSkill({ estimatedMinutes: 20 });
+  const memory = [
+    makeItem('c1', { dimension: 'conceitual' }),
+    makeItem('c2', { dimension: 'conceitual' }),
+    ...Array.from({ length: 6 }, (_, i) => makeItem(`f${i + 1}`, { dimension: 'fluencia' })),
+    makeItem('g1'),
+  ];
+  const start = makeState({ skills: [skill], memory, attempts: [other] });
+  const at = (minute: number) => new Date(Date.parse(NOW) + minute * 60_000).toISOString();
+
+  test('a leitura continua contada e leitura, lista e o já feito nunca passam dos minutos', () => {
+    let state = start;
+    let spent = 0;
+    for (let round = 1; round <= 20; round++) {
+      const item = studyBlock(state)?.items[0];
+      expect(item).toMatchObject({ minutes: 20, learnMinutes: 10 });
+      const listed = item?.exercises.reduce((sum, exercise) => sum + exercise.minutes, 0) ?? 0;
+      expect(10 + spent + listed).toBeLessThanOrEqual(20);
+      const next = item?.exercises[0];
+      if (next === undefined) break;
+      spent += next.minutes;
+      state = {
+        ...state,
+        now: at(round),
+        attempts: [...state.attempts, makeAttempt(next.itemId, at(round))],
+      };
+    }
+    expect(spent).toBe(10);
+    expect(studyBlock(state)?.items[0]?.reason).toContain(
+      'fase Aprender: 10 min de leitura, contados no dia da primeira resposta',
+    );
+  });
+
+  test('no dia seguinte a leitura não volta (D-094)', () => {
+    const tomorrow = '2026-12-16T15:00:00.000Z';
+    const state = {
+      ...start,
+      now: tomorrow,
+      attempts: [...start.attempts, makeAttempt('c1', at(1))],
+    };
+    expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(0);
+  });
+
+  test('a tentativa das 23h de ontem em São Paulo (02:00 UTC de hoje) já tira a fase', () => {
+    const lateYesterday = '2026-12-15T02:00:00.000Z';
+    const state = { ...start, attempts: [...start.attempts, makeAttempt('c1', lateYesterday)] };
+    expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(0);
   });
 });
 
@@ -108,35 +162,44 @@ const newcomer: StateSnapshot = {
 describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
   const plan = (state: StateSnapshot) => planSession(state, mode);
 
-  test('usuário novo: a fase nos dois Ofícios, repartidos', () => {
+  test('usuário novo: a fase nos dois Ofícios, repartidos pelo peso', () => {
     const items = studyBlock(withStudy(newcomer), mode)?.items;
     expect(items?.map((i) => [i.minutes, i.learnMinutes])).toEqual(
       mode === 'completa'
         ? [
-            [25, 10],
-            [25, 10],
+            [30, 10],
+            [20, 10],
           ]
         : [
-            [13, 6],
-            [12, 6],
+            [15, 7],
+            [10, 5],
           ],
     );
   });
 
-  test('ter texto só muda learnMinutes e o motivo do bloco 2', () => {
+  test('ter texto só muda o bloco 2: learnMinutes, a lista e o motivo', () => {
     for (const state of [seed, newcomer]) {
       const strip = (session: ReturnType<typeof plan>) => ({
         ...session,
-        blocks: session.blocks.map((block) => ({
-          ...block,
-          items: block.items.map((item) => ({
-            ...item,
-            learnMinutes: 0,
-            reason: item.reason.filter((r) => !r.includes('fase Aprender')),
-          })),
-        })),
+        blocks: session.blocks.map((block) =>
+          block.kind === 'materia_nova'
+            ? { ...block, items: block.items.map(({ skillId, minutes }) => ({ skillId, minutes })) }
+            : block,
+        ),
+        // No plano, a leitura sai dos exercícios: o total, as matérias e os outros métodos ficam.
+        plan: {
+          ...session.plan,
+          methods: { ...session.plan.methods, leitura: null, exercicios: null },
+        },
       });
       expect(strip(plan(withStudy(state)))).toEqual(strip(plan(state)));
+    }
+  });
+
+  test('a lista cabe no que sobra da leitura', () => {
+    for (const item of plan(withStudy(newcomer)).blocks[1]?.items ?? []) {
+      const listed = item.exercises.reduce((sum, exercise) => sum + exercise.minutes, 0);
+      expect(listed).toBeLessThanOrEqual(item.minutes - item.learnMinutes);
     }
   });
 
@@ -192,8 +255,8 @@ describe('ler não conta', () => {
     expect(xp({ ...state, attempts: [yesterday, makeAttempt('a', NOW)] })).toBe(20);
   });
 
-  test('a fase não traz item a responder nem cria tentativa', () => {
-    expect(studyBlock(state)?.items[0]?.itemIds).toEqual([]);
+  test('a fase não cria tentativa; a lista vem nos minutos depois dela', () => {
+    expect(studyBlock(state)?.items[0]).toMatchObject({ learnMinutes: 10, itemIds: ['a'] });
     expect(state.attempts).toEqual([]);
   });
 

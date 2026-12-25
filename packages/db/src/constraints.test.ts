@@ -176,6 +176,245 @@ describe('chaves estrangeiras e provas', () => {
   });
 });
 
+describe('items: armadilhas (D-113, D-124)', () => {
+  // A origem é o exercício geral da base (`item-1`); a armadilha é um cartão de alternativas
+  // em que a certa é a 0 e a 2 engana.
+  const trap: Row = {
+    ...baseRows.items,
+    id: 'trap-1',
+    kind: 'cartao',
+    answer: '0',
+    trap_of: 'item-1',
+    trap_lure: 2,
+  };
+  const OTHER_SKILL: Row = { ...baseRows.skills, id: 'skill-2', name: 'Segundo Ofício' };
+  const ORIGIN_RULE = 'items_trap_origin';
+  const LOCKED_RULE = 'items_trap_origin_locked';
+
+  async function insertOrigin(change: Row = {}) {
+    await insertRow(db, 'items', { ...baseRows.items, ...change });
+  }
+
+  async function update(id: string, change: Row) {
+    const columns = Object.keys(change);
+    await db.execute({
+      sql: `UPDATE items SET ${columns.map((c) => `"${c}" = ?`).join(', ')} WHERE id = ?`,
+      args: [...Object.values(change), id],
+    });
+  }
+
+  test.each<[string, Row]>([
+    ['ME geral', {}],
+    ['ME de fluência', { dimension: 'fluencia' }],
+    ['aberta de problemas', { ...OPEN, dimension: 'problemas', category: 'rotineira' }],
+  ])('grava a armadilha de um exercício: %s', async (_, origin) => {
+    await insertOrigin(origin);
+    await insertRow(db, 'items', trap);
+    expect(await count('items')).toBe(2);
+  });
+
+  const refused: [string, Row, string][] = [
+    ['armadilha que é ME', { kind: 'multipla_escolha' }, 'items_trap_only_choice_card'],
+    ['armadilha em cartão dissertativo', { options_json: null }, 'items_trap_only_choice_card'],
+    ['trap_lure sem trap_of', { trap_of: null }, 'items_trap_lure_iff_trap_of'],
+    ['trap_of sem trap_lure', { trap_lure: null }, 'items_trap_lure_iff_trap_of'],
+    ['trap_lure fora de 0 a 3', { trap_lure: 4 }, 'items_trap_lure_range'],
+    ['trap_lure igual à certa', { trap_lure: 0 }, 'items_trap_lure_range'],
+  ];
+
+  test.each(refused)('recusa %s', async (_, change, rule) => {
+    await insertOrigin();
+    await expectCheckRefused('items', { ...trap, ...change }, rule);
+  });
+
+  test('a armadilha não pode apontar para ela mesma', async () => {
+    await expect(insertRow(db, 'items', { ...trap, trap_of: 'trap-1' })).rejects.toThrow(
+      ORIGIN_RULE,
+    );
+  });
+
+  test('a origem tem de existir', async () => {
+    await expect(insertRow(db, 'items', trap)).rejects.toThrow(FK_FAILED);
+  });
+
+  test.each<[string, () => Promise<void>, Row]>([
+    [
+      'de outro Ofício',
+      async () => {
+        await insertRow(db, 'skills', OTHER_SKILL);
+        await insertOrigin({ skill_id: 'skill-2' });
+      },
+      {},
+    ],
+    ['de um cartão', () => insertOrigin({ kind: 'cartao' }), {}],
+    ['de uma Explicação', () => insertOrigin(EXPLICACAO), {}],
+    [
+      'de outra armadilha',
+      async () => {
+        await insertOrigin();
+        await insertRow(db, 'items', trap);
+      },
+      { id: 'trap-2', trap_of: 'trap-1' },
+    ],
+  ])('o gatilho recusa a armadilha %s', async (_, arrange, change) => {
+    await arrange();
+    await expect(insertRow(db, 'items', { ...trap, ...change })).rejects.toThrow(ORIGIN_RULE);
+  });
+
+  test('o upsert da importação passa pelo gatilho quando a origem é válida', async () => {
+    await insertOrigin();
+    await insertRow(db, 'items', trap);
+    await db.execute({
+      sql: `INSERT INTO items (id, skill_id, kind, prompt, options_json, answer, explanation, origin,
+              created_at, updated_at, trap_of, trap_lure)
+            SELECT id, skill_id, kind, 'Outro enunciado', options_json, answer, explanation, origin,
+              created_at, updated_at, trap_of, 3 FROM items WHERE id = 'trap-1'
+            ON CONFLICT (id) DO UPDATE SET prompt = excluded.prompt, trap_lure = excluded.trap_lure,
+              trap_of = excluded.trap_of, skill_id = excluded.skill_id`,
+      args: [],
+    });
+    const { rows } = await db.execute("SELECT prompt, trap_lure FROM items WHERE id = 'trap-1'");
+    expect(rows[0]).toMatchObject({ prompt: 'Outro enunciado', trap_lure: 3 });
+  });
+
+  test('mudar a armadilha de origem ou de Ofício passa pelo mesmo gatilho', async () => {
+    await insertRow(db, 'skills', OTHER_SKILL);
+    await insertOrigin();
+    await insertOrigin({ id: 'item-2', skill_id: 'skill-2' });
+    await insertRow(db, 'items', trap);
+    await expect(update('trap-1', { trap_of: 'item-2' })).rejects.toThrow(ORIGIN_RULE);
+    await expect(update('trap-1', { skill_id: 'skill-2' })).rejects.toThrow(ORIGIN_RULE);
+  });
+
+  test.each<[string, Row]>([
+    ['vira cartão', { kind: 'cartao' }],
+    ['vira Explicação', EXPLICACAO],
+    ['muda de Ofício', { skill_id: 'skill-2' }],
+  ])('a origem com armadilha não %s', async (_, change) => {
+    await insertRow(db, 'skills', OTHER_SKILL);
+    await insertOrigin();
+    await insertRow(db, 'items', trap);
+    await expect(update('item-1', change)).rejects.toThrow(LOCKED_RULE);
+  });
+
+  test('a origem sem armadilha, e a que só muda de dimensão, podem mudar', async () => {
+    await insertOrigin();
+    await insertOrigin({ id: 'item-2' });
+    await insertRow(db, 'items', trap);
+    await update('item-2', { kind: 'cartao' });
+    await update('item-1', { dimension: 'fluencia' });
+    const { rows } = await db.execute('SELECT id, kind, dimension FROM items ORDER BY id');
+    expect(rows.map((row) => [row['id'], row['kind'], row['dimension']])).toEqual([
+      ['item-1', 'multipla_escolha', 'fluencia'],
+      ['item-2', 'cartao', null],
+      ['trap-1', 'cartao', null],
+    ]);
+  });
+
+  test('apagar a origem apaga as armadilhas dela', async () => {
+    await insertOrigin();
+    await insertRow(db, 'items', trap);
+    await remove('items', 'item-1');
+    expect(await count('items')).toBe(0);
+  });
+
+  test('os três gatilhos existem no banco', async () => {
+    const { rows } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'items' ORDER BY name",
+    );
+    expect(rows.map((row) => row['name'])).toEqual([
+      'items_trap_origin_insert',
+      'items_trap_origin_locked',
+      'items_trap_origin_update',
+    ]);
+  });
+});
+
+describe('review_logs: hora de abertura (D-116, D-125)', () => {
+  // Aberta às 23h50 de 05/01 em São Paulo e enviada às 00h05.
+  const OPENED = '2026-01-06T02:50:00.000Z';
+  const opening: Row = { ...baseRows.item_openings, opened_at: OPENED };
+  const log: Row = {
+    ...baseRows.review_logs,
+    reviewed_at: '2026-01-06T03:05:00.000Z',
+    opening_id: 'opening-1',
+    opened_at: OPENED,
+  };
+  const MATCH_RULE = 'review_logs_opening_match';
+
+  beforeEach(async () => {
+    await insertRow(db, 'items', baseRows.items);
+    await insertRow(db, 'items', { ...baseRows.items, id: 'item-2' });
+    await insertRow(db, 'item_openings', opening);
+  });
+
+  test('grava a tentativa com a abertura do mesmo item e a mesma hora', async () => {
+    await insertRow(db, 'review_logs', log);
+    const { rows } = await db.execute('SELECT opening_id, opened_at, reviewed_at FROM review_logs');
+    expect(rows[0]).toMatchObject({
+      opening_id: 'opening-1',
+      opened_at: OPENED,
+      reviewed_at: '2026-01-06T03:05:00.000Z',
+    });
+  });
+
+  test('sem abertura grava como sempre', async () => {
+    await insertRow(db, 'review_logs', baseRows.review_logs);
+    expect(await count('review_logs')).toBe(1);
+  });
+
+  test('abertura depois do envio é recusada', async () => {
+    await expectCheckRefused(
+      'review_logs',
+      { ...log, reviewed_at: '2026-01-06T02:49:59.999Z' },
+      'review_logs_opened_before_review',
+    );
+  });
+
+  test('opened_at sem opening_id é recusado', async () => {
+    await expectCheckRefused(
+      'review_logs',
+      { ...log, opening_id: null },
+      'review_logs_opening_pair',
+    );
+  });
+
+  // O gatilho roda antes da chave estrangeira e dos CHECKs: é ele que recusa estes casos.
+  test.each<[string, Row]>([
+    ['opening_id sem opened_at', { opened_at: null }],
+    ['abertura que não existe', { opening_id: 'opening-x' }],
+    ['abertura de outro item', { item_id: 'item-2' }],
+    ['hora diferente da registrada', { opened_at: '2026-01-06T02:49:00.000Z' }],
+  ])('%s é recusada pelo gatilho', async (_, change) => {
+    await expect(insertRow(db, 'review_logs', { ...log, ...change })).rejects.toThrow(MATCH_RULE);
+    expect(await count('review_logs')).toBe(0);
+  });
+
+  test('a mesma abertura não serve a duas tentativas', async () => {
+    await insertRow(db, 'review_logs', log);
+    await expect(insertRow(db, 'review_logs', { ...log, id: 'log-2' })).rejects.toThrow(
+      'UNIQUE constraint failed: review_logs.opening_id',
+    );
+  });
+
+  test('abertura de item que não existe é recusada', async () => {
+    await expect(
+      insertRow(db, 'item_openings', { ...opening, id: 'opening-2', item_id: 'item-x' }),
+    ).rejects.toThrow(FK_FAILED);
+  });
+
+  test('apagar item aberto é recusado (RESTRICT)', async () => {
+    await expect(remove('items', 'item-1')).rejects.toThrow(FK_FAILED);
+  });
+
+  test('o gatilho existe no banco', async () => {
+    const { rows } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'review_logs'",
+    );
+    expect(rows.map((row) => row['name'])).toEqual([MATCH_RULE]);
+  });
+});
+
 describe('curso, matéria e materiais (D-056, D-063)', () => {
   test('matéria grava com e sem curso', async () => {
     await insertRow(db, 'subjects', {

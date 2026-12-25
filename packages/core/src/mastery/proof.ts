@@ -1,3 +1,4 @@
+import { attemptDays } from '../calendar';
 import {
   CONCEPT_MIN_DAYS,
   CONCEPT_MIN_EVIDENCES,
@@ -6,6 +7,7 @@ import {
   FAST_ANSWER_MS,
   FLUENCY_MIN_CORRECT,
   FLUENCY_MIN_DAYS,
+  FLUENCY_MIN_DISTINCT_ITEMS,
   FLUENCY_MIN_PER_DAY,
   FLUENCY_TIME_FACTOR,
   FLUENCY_WINDOW,
@@ -29,8 +31,8 @@ import { applicableDimensions } from './mastery';
 
 // Critérios das 5 provas (docs/03-gregor.md, seção 9; D-043, D-085; C-05 a C-10, C-18, C-19).
 
-// Tentativa em exercício, com o dia de calendário no fuso do usuário.
-type Exercise = ReviewHistoryEntry & { day: string };
+// Tentativa em exercício, com o dia da tentativa no fuso do usuário (`attemptDays`, D-126).
+type Exercise = ReviewHistoryEntry & { day: number };
 
 // Diz se o critério está cumprido com as tentativas feitas até ali.
 type Criterion = (exercises: readonly Exercise[]) => boolean;
@@ -68,8 +70,8 @@ const concept: Criterion = (exercises) => {
 const isWithinTime = (e: Exercise) =>
   e.expectedSeconds === null || e.answerMs <= FLUENCY_TIME_FACTOR * e.expectedSeconds * 1000;
 
-// O mínimo por dia conta exercícios, certos ou não (D-043). Acerto lento ocupa
-// lugar na janela, mas não é acerto.
+// O mínimo por dia e os itens diferentes contam exercícios, certos ou não (D-043, D-121).
+// Acerto lento e item repetido ocupam lugar na janela; acerto lento não é acerto.
 const fluency: Criterion = (exercises) => {
   const recent = exercises
     .filter((e) => isValid(e) && e.dimension === 'fluencia')
@@ -78,7 +80,8 @@ const fluency: Criterion = (exercises) => {
   const fullDays = [...perDay.values()].filter((count) => count >= FLUENCY_MIN_PER_DAY);
   return (
     recent.filter((e) => e.correct && isWithinTime(e)).length >= FLUENCY_MIN_CORRECT &&
-    fullDays.length >= FLUENCY_MIN_DAYS
+    fullDays.length >= FLUENCY_MIN_DAYS &&
+    new Set(recent.map((e) => e.itemId)).size >= FLUENCY_MIN_DISTINCT_ITEMS
   );
 };
 
@@ -135,10 +138,10 @@ export function evaluateProofs(
   now: ISODate,
   timezone: string,
 ): EarnedProof[] {
-  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+  const dayOf = attemptDays(timezone);
   const exercises: Exercise[] = history
     .filter((entry) => entry.kind !== 'cartao' && Date.parse(entry.at) <= Date.parse(now))
-    .map((entry) => ({ ...entry, day: dayFormat.format(new Date(entry.at)) }));
+    .map((entry) => ({ ...entry, day: dayOf(entry) }));
 
   return applicableDimensions(skill)
     .filter((kind) => !skill.proofs.some((proof) => proof.kind === kind))

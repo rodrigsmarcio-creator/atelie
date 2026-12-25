@@ -128,9 +128,16 @@ describe('exercícios errados', () => {
   });
 });
 
-test('erros recentes contam só os da janela de 14 dias', () => {
-  const errors = ['2026-12-01T15:00:00.000Z', YESTERDAY]; // o primeiro há 14 dias exatos
-  expect(queueOf({ skills: [makeSkill({ errors })] }).recentErrors).toBe(1);
+test('erros recentes contam os exercícios no reforço, só com erro da janela de 14 dias', () => {
+  // `skill.errors` fica só para a confiança: o reforço sai das tentativas (D-130).
+  const wrong = (itemId: string, at: string) => makeAttempt(itemId, at, { correct: false });
+  const queue = queueOf({
+    skills: [makeSkill({ errors: [YESTERDAY, YESTERDAY, YESTERDAY] })],
+    memory: ['velho', 'novo'].map((id) => makeItem(id)),
+    attempts: [wrong('velho', '2026-12-01T15:00:00.000Z'), wrong('novo', YESTERDAY)], // 14 dias exatos
+  });
+  expect(queue.recentErrors).toBe(1);
+  expect(queue.wrongItems).toEqual(['novo']);
 });
 
 test('matéria arquivada não tem fila', () => {

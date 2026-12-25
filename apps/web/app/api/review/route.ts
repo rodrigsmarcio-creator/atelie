@@ -32,6 +32,8 @@ const entrada = z
     reasoning: texto(5_000).optional(),
     round_id: idSchema.optional(),
     session_id: idSchema.optional(),
+    // Abertura devolvida por `POST /api/openings` (D-125); sem ela, vale a hora do envio.
+    opening_id: idSchema.optional(),
   })
   .transform((lido) => ({
     id: lido.id,
@@ -48,6 +50,7 @@ const entrada = z
     reasoning: lido.reasoning,
     roundId: lido.round_id,
     sessionId: lido.session_id,
+    openingId: lido.opening_id,
   }));
 
 const STATUS: Record<ReviewRefusal, number> = {
@@ -56,6 +59,7 @@ const STATUS: Record<ReviewRefusal, number> = {
   campos_do_item: 400,
   rodada_invalida: 409,
   tentativa_diferente: 409,
+  abertura_invalida: 409,
   conflito: 409,
 };
 

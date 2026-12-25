@@ -12,6 +12,7 @@ import {
   rawSkill,
   rubric,
   times,
+  trapItem,
   type Raw,
 } from './builders';
 import { exampleCursoEstudo } from './fixtures';
@@ -118,6 +119,20 @@ type Refusal = {
 };
 
 const ok = (): Scenario => ({ file: completeFile() });
+
+// O arquivo completo com uma armadilha no fim (posição 56) para o exercício `origin`.
+const TRAP = 56;
+const itemIdAt = (file: Raw, index: number) => String((file['items'] as Raw[])[index]?.['id']);
+function withTrap(
+  origin: number | string = MULTIPLA_ESCOLHA,
+  patch: Raw = {},
+  drop: string[] = [],
+) {
+  const file = completeFile();
+  const originId = typeof origin === 'number' ? itemIdAt(file, origin) : origin;
+  const trap = without(trapItem(originId, patch), drop);
+  return { ...file, items: [...(file['items'] as Raw[]), trap] };
+}
 
 const REFUSALS: Refusal[] = [
   {
@@ -686,6 +701,112 @@ const REFUSALS: Refusal[] = [
       },
     ],
   },
+  {
+    number: 28,
+    title: 'armadilha mal formada',
+    valid: () => ({ file: withTrap() }),
+    invalid: [
+      {
+        label: 'trap_of sem trap_lure',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, {}, ['trap_lure']) }),
+        path: `items[${TRAP}].trap_lure`,
+        message: 'armadilha precisa de "trap_lure"',
+      },
+      {
+        label: 'trap_lure sem trap_of',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, {}, ['trap_of']) }),
+        path: `items[${TRAP}].trap_lure`,
+        message: 'só vale em armadilha',
+      },
+      {
+        label: 'armadilha de múltipla escolha',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, { kind: 'multipla_escolha' }) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'precisa ser cartão',
+      },
+      {
+        label: 'armadilha em cartão dissertativo',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, { answer: 'texto' }, ['options']) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'precisa ser cartão',
+      },
+      {
+        label: 'trap_lure igual à certa',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, { trap_lure: 0 }) }),
+        path: `items[${TRAP}].trap_lure`,
+        message: 'alternativa errada',
+      },
+      {
+        label: 'trap_lure fora de 0 a 3',
+        scenario: () => ({ file: withTrap(MULTIPLA_ESCOLHA, { trap_lure: 4 }) }),
+        path: `items[${TRAP}].trap_lure`,
+        message: 'número de uma alternativa (0 a 3)',
+      },
+    ],
+  },
+  {
+    number: 29,
+    title: 'origem da armadilha (arquivo + banco)',
+    valid: () => ({ file: withTrap(ABERTO) }),
+    invalid: [
+      {
+        label: 'origem que não existe',
+        scenario: () => ({ file: withTrap(id('IT', 9999)) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'não existe no arquivo nem no banco',
+      },
+      {
+        label: 'origem de outro Ofício',
+        scenario: () => ({ file: withTrap(28 + MULTIPLA_ESCOLHA) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'de outro Ofício',
+      },
+      {
+        label: 'origem que é cartão',
+        scenario: () => ({ file: withTrap(CARTAO) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'é um cartão',
+      },
+      {
+        label: 'origem que é Explicação',
+        scenario: () => ({ file: withTrap(EXPLICACAO) }),
+        path: `items[${TRAP}].trap_of`,
+        message: 'é uma Explicação',
+      },
+      {
+        label: 'origem arquivada no banco',
+        scenario: () => {
+          const file = withTrap();
+          return {
+            file,
+            seed: async () => {
+              await seedSubject();
+              await seedSkill(SKILL_A, { name: 'Ofício 1' });
+              await insertRow(db.$client, 'items', {
+                ...baseRows.items,
+                id: itemIdAt(file, MULTIPLA_ESCOLHA),
+                skill_id: SKILL_A,
+                archived_at: '2026-11-01T10:00:00.000Z',
+              });
+            },
+          };
+        },
+        path: `items[${TRAP}].trap_of`,
+        message: 'origem arquivada',
+      },
+      {
+        label: 'quatro armadilhas para o mesmo exercício',
+        scenario: () => {
+          const file = withTrap();
+          const origin = itemIdAt(file, MULTIPLA_ESCOLHA);
+          const more = times(3, () => trapItem(origin));
+          return { file: { ...file, items: [...(file['items'] as Raw[]), ...more] } };
+        },
+        path: `items[${TRAP}].trap_of`,
+        message: 'ficaria com 4 armadilhas ativas; o máximo é 3',
+      },
+    ],
+  },
 ];
 
 // O caminho inteiro do `import:run`, sem o arquivo em disco: Zod (formato) e,
@@ -725,11 +846,13 @@ async function snapshot(): Promise<Record<string, unknown>> {
 }
 
 describe('a tabela cobre todas as recusas deste ticket', () => {
-  test('1 a 10, 13 e 17 a 25, sem repetir nem faltar', () => {
+  test('1 a 10, 13, 17 a 25, 28 e 29, sem repetir nem faltar', () => {
     const expected = [
       ...Array.from({ length: 10 }, (_, i) => i + 1),
       13,
       ...Array.from({ length: 9 }, (_, i) => i + 17),
+      28,
+      29,
     ];
     expect(REFUSALS.map((refusal) => refusal.number)).toEqual(expected);
   });
@@ -801,6 +924,23 @@ describe('26: item já respondido não muda de tipo nem de papel nas provas', ()
     }
     expect(await snapshot()).toEqual(before);
 
+    await db.$client.execute('DELETE FROM review_logs');
+    expect((await importar(changed)).ok).toBe(true);
+  });
+
+  test('trap_of: virar armadilha passa sem tentativa e é recusado depois dela', async () => {
+    const changed = change(CARTAO, {
+      options: ['certa', 'a que engana', 'outra', 'mais uma'],
+      answer: 0,
+      trap_of: idAt(MULTIPLA_ESCOLHA),
+      trap_lure: 1,
+    });
+    await answer(idAt(CARTAO));
+    const refused = await importar(changed);
+    expect(refused).toMatchObject({ ok: false });
+    if (!refused.ok) {
+      expect(refused.errors.map(({ path }) => path)).toContain(`items[${CARTAO}].trap_of`);
+    }
     await db.$client.execute('DELETE FROM review_logs');
     expect((await importar(changed)).ok).toBe(true);
   });

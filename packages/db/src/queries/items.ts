@@ -24,6 +24,8 @@ const fields = {
   expectedSeconds: items.expectedSeconds,
   followup: items.followup,
   rubric: items.rubricJson,
+  // Armadilha (D-124): o exercício de origem; null no item comum.
+  trapOf: items.trapOf,
 };
 
 /** Uma página de itens não arquivados, por ID. `cursor` é o último ID da página anterior. */

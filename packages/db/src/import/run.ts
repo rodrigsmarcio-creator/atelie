@@ -272,9 +272,16 @@ function buildStatements(
   );
   if (edges.length > 0) batch.push(db.insert(skillPrereqs).values(edges));
 
-  for (const item of file.items) {
+  // As armadilhas depois dos outros itens: a chave estrangeira e os gatilhos conferem a
+  // origem na hora, e ela pode vir depois no arquivo.
+  const ordered = [
+    ...file.items.filter((item) => item.trap_of === undefined),
+    ...file.items.filter((item) => item.trap_of !== undefined),
+  ];
+  for (const item of ordered) {
     const sourceMaterialId = item.source ? materialIdOf(item.source) : undefined;
-    // Nos campos das provas o item do arquivo é a verdade inteira: ausente vira nulo.
+    // Nos campos das provas e da armadilha o item do arquivo é a verdade inteira: ausente
+    // vira nulo.
     const exam = {
       dimension: item.dimension ?? null,
       evidence: item.evidence ?? null,
@@ -282,6 +289,8 @@ function buildStatements(
       expectedSeconds: item.expected_seconds ?? null,
       followup: item.followup ?? null,
       rubricJson: item.rubric ?? null,
+      trapOf: item.trap_of ?? null,
+      trapLure: item.trap_lure ?? null,
     };
     batch.push(
       db

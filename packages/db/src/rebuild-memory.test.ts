@@ -219,6 +219,34 @@ describe('histórico curto', () => {
     expect(row).toMatchObject({ ...chain([3, D1], [1, D1]) });
   });
 
+  test('Fluência conquistada repetindo um exercício só continua depois do --apply', async () => {
+    await openSkill({ fluencia: { dimension: 'fluencia' } });
+    const minute = (day: string, n: number) => new Date(Date.parse(day) + n * 60_000).toISOString();
+    for (let n = 0; n < 10; n++) await addLog(`f${n}`, 'fluencia', minute(n < 5 ? D1 : D2, n));
+
+    // Recalculado do zero (sem prova gravada), o histórico de hoje não dá mais a Fluência:
+    // são 10 respostas ao mesmo item (D-121). Só a Autonomia sai.
+    expect(await rebuildMemory(db, { saveProofs: false })).toMatchObject({
+      missingProofs: [{ kind: 'autonomia' }],
+    });
+
+    const old = {
+      skillId: 'skill-1',
+      kind: 'fluencia' as const,
+      reviewLogId: 'f9',
+      earnedAt: minute(D2, 9),
+    };
+    await db.insert(schema.proofs).values(old);
+    expect(await apply()).toMatchObject({
+      status: 'refeita',
+      missingProofs: [{ kind: 'autonomia' }],
+    });
+    expect(await savedProofs()).toEqual([
+      { skillId: 'skill-1', kind: 'autonomia', reviewLogId: 'f0', earnedAt: D1 },
+      old,
+    ]);
+  });
+
   test('prova conquistada antes de um erro continua saindo', async () => {
     const concept = (evidence: string) => ({ dimension: 'conceitual', evidence });
     await openSkill({

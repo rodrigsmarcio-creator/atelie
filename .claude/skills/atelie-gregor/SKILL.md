@@ -17,14 +17,18 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 ## Contrato
 
 ```ts
-planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
+planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices (D-128)
+recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
+studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
+splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation?, chosen? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo
+fillSlices(slices: SubjectSlice[], ordered: RankedSkill[]) -> PlacedSkill[]   // o primeiro Ofício de cada matéria na fatia, a sobra em Ofícios inteiros
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
 skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
 findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard   // null = primeira revisão
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string, sentAt?: ISODate) -> MemoryCard   // null = primeira revisão; now = countedAt
 retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
@@ -33,6 +37,7 @@ streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number
 xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
+countedAt(attempt: { at, openedAt? }, timezone: string) -> ISODate   // o instante do dia da tentativa (D-126)
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca
@@ -112,6 +117,10 @@ erro recente.
 
 - O reforço traz os errados de todos os Ofícios antes de qualquer vencido (D-107), e o
   "Precisa revisar" conta por dia de calendário (D-108).
+- Toda regra por dia usa o dia da tentativa (`countedAt`, `attemptDays`): a abertura do dia
+  anterior até `OPENING_TOLERANCE_MINUTES` antes do envio, senão o envio (D-126). As checagens
+  que evitam repetir o que ele acabou de fazer (acerto de hoje, cartões novos, Fluência e
+  Explicação de hoje, "começou hoje") contam também o dia do envio (`touchesDay`).
 - Erro **baixa a confiança**, nunca as dimensões, e põe o Ofício na fila de
   reforço (bloco 3). Só exercício errado conta; cartão "Errei" não (D-038).
 - Prova conquistada **nunca é removida**. O decaimento é o marcador "Precisa
@@ -127,8 +136,26 @@ erro recente.
 4 blocos fixos, nesta ordem: revisão pré-matéria com mini exercícios (10–15
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
-com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não cabe
-entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
+com motivo; o tempo não é redistribuído. O bloco 2 é dividido pelo peso das matérias com Ofício
+para hoje (`planner/split.ts`, D-123): fatia mínima `SUBJECT_MIN_MINUTES` (10), presa e redividida
+até ninguém ficar abaixo; com mais matérias que vagas (5 na Completa, 2 na Curta), rodízio por dia
+de estudo, que passa adiante quem não tem Ofício hoje e mantém quem já começou hoje; peso 0 só
+numa vaga que sobrou ou na sobra. O primeiro Ofício de cada matéria entra na fatia, parcial se
+preciso; quem precisa de menos cede a sobra pelo peso; o resto vai a Ofícios inteiros. Motivo sem
+o nome da matéria (o Gregor não o recebe).
+Ofício cujas provas que faltam estão todas paradas (Fluência com menos de 6 itens ativos, sem problemas
+inéditos para a rodada, Explicação esperando a nota da Jane) fica **aguardando**: sai do bloco 2 para
+`DaySession.waiting`, com causa e motivo, e o próximo entra; não é estado da Árvore (D-119, D-121;
+hipótese, sem C-xx). A prova de Fluência pede 6 itens diferentes entre os 10 (D-121).
+Depois dos cartões vencidos, o bloco 4 traz até `NEW_CARDS_PER_DAY` (5) cartões novos por dia,
+de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120).
+Cada Ofício do bloco 2 traz a lista de exercícios (`exercises`, D-122): o que falta provar, na
+ordem das dimensões (a Explicação vem primeiro quando a conceitual já está provada e depois dela
+ainda cabe o mínimo do dia da Fluência), o nunca feito antes, até 6 de Fluência por dia (os blocos
+1 e 3 não passam desse teto), a rodada do `problemRound` com o
+`roundId` dela, nada acertado hoje, cortada pelos `ITEM_MINUTES` e descontado o já feito hoje;
+sobra vira prática do já provado. Esses itens saem dos blocos 1 e 3. No dia da primeira
+tentativa a fase Aprender continua contada, para o plano refeito não passar dos minutos. Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

@@ -77,6 +77,16 @@ export const problema = (category: string, patch: Raw = {}): Raw =>
 export const explicacaoItem = (patch: Raw = {}): Raw =>
   rawItem({ kind: 'aberta', dimension: 'explicacao', followup: 'E se...?', rubric, ...patch });
 export const exercicio = (patch: Raw = {}): Raw => rawItem({ kind: 'aberta', ...patch });
+// Armadilha do exercício `origin` (D-124): cartão de alternativas, a certa é a 0 e a 1 engana.
+export const trapItem = (origin: string, patch: Raw = {}): Raw =>
+  rawItem({
+    kind: 'cartao',
+    options: ['certa', 'a que engana', 'outra errada', 'mais uma errada'],
+    answer: 0,
+    trap_of: origin,
+    trap_lure: 1,
+    ...patch,
+  });
 
 export function times<T>(n: number, make: () => T): T[] {
   return Array.from({ length: n }, make);

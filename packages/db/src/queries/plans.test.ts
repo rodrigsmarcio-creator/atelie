@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { planItems, plans, reviewLogs, skills } from '../schema';
 import { seedDatabase } from '../seed';
-import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
+import { baseRows, insertRow, openMigratedDrizzle, type Row, type TableName } from '../test-db';
 import { getDaySession } from './plans';
 import { getStateSnapshot } from './snapshot';
 
@@ -66,10 +66,21 @@ test('no mesmo dia e sem mudança, devolve o mesmo plano, com a leitura e os mot
 });
 
 test('o plano vale para o dia: o erro que sai da janela no meio dele não o muda', async () => {
-  // Erro de 01/12 às 18h: ainda pesa ao meio-dia do dia 15, e não mais às 23h59.
-  await db.$client.execute(
-    "UPDATE review_logs SET reviewed_at = '2026-12-01T21:00:00.000Z' WHERE id IN (SELECT id FROM review_logs WHERE correct = 0 ORDER BY reviewed_at DESC LIMIT 1)",
+  // Erro de 01/12 às 18h: ainda pesa ao meio-dia do dia 15, e não mais às 23h59. Os acertos
+  // que viriam depois dele vão para antes: acertado, o exercício sairia do reforço para a
+  // fixação nas duas horas (D-130).
+  const { rows } = await db.$client.execute(
+    'SELECT id, item_id FROM review_logs WHERE correct = 0 ORDER BY reviewed_at DESC LIMIT 1',
   );
+  const [error] = rows;
+  await db.$client.execute({
+    sql: "UPDATE review_logs SET reviewed_at = '2026-11-30T15:00:00.000Z' WHERE item_id = ? AND id <> ? AND reviewed_at > '2026-12-01T21:00:00.000Z'",
+    args: [String(error?.item_id), String(error?.id)],
+  });
+  await db.$client.execute({
+    sql: "UPDATE review_logs SET reviewed_at = '2026-12-01T21:00:00.000Z' WHERE id = ?",
+    args: [String(error?.id)],
+  });
   const state = await getStateSnapshot(db, LATER, 'America/Sao_Paulo');
   const first = await getDaySession(db, NOW, 'completa');
   expect(planSession(state, 'completa').blocks).not.toEqual(first.blocks);
@@ -91,6 +102,42 @@ test('plano novo no dia seguinte, em outro modo e depois de uma tentativa', asyn
   ids.push((await getDaySession(db, TOMORROW, 'completa')).planId);
   expect(new Set(ids).size).toBe(4);
   expect(await savedPlans()).toHaveLength(4);
+});
+
+test('a nota reprovada que chega no mesmo dia troca o plano e traz o Ofício de volta', async () => {
+  // Banco à parte: um Ofício que só espera a nota da Jane na Explicação (D-119).
+  const own = await openMigratedDrizzle();
+  const add = (table: TableName, row: Row) => insertRow(own.$client, table, row);
+  await add('programs', baseRows.programs);
+  await add('subjects', { ...baseRows.subjects, weight: 100 });
+  await add('skills', { ...baseRows.skills, not_applicable_json: '["problemas"]' });
+  await add('items', baseRows.items);
+  const text = { kind: 'aberta', options_json: null, dimension: 'explicacao', rubric_json: '{}' };
+  await add('items', { ...baseRows.items, id: 'texto', ...text, followup: 'E se...?' });
+  await add('review_logs', baseRows.review_logs);
+  for (const kind of ['conceitual', 'fluencia', 'autonomia']) {
+    await add('proofs', { ...baseRows.proofs, kind });
+  }
+  await add('review_logs', { ...baseRows.review_logs, id: 'log-2', item_id: 'texto', correct: 0 });
+
+  const before = await getDaySession(own, NOW, 'completa');
+  expect(before.waiting).toMatchObject([{ skillId: 'skill-1', causes: ['nota_da_jane'] }]);
+  expect(before.blocks[1]?.skipped).toBe(true);
+
+  // Nota baixa em tudo: reprovada, sem prova, e o Márcio pode tentar de novo.
+  await add('imports', { ...baseRows.imports, ran_at: NOW });
+  const zero = { correcao: 0, justificativa: 0, coerencia: 0, aplicacao: 0, limitacoes: 0 };
+  await add('explanation_grades', {
+    ...baseRows.explanation_grades,
+    review_log_id: 'log-2',
+    ...zero,
+  });
+
+  const after = await getDaySession(own, LATER, 'completa');
+  expect(after.planId).not.toBe(before.planId);
+  expect(after.waiting).toEqual([]);
+  expect(after.blocks[1]?.items.map((item) => item.skillId)).toEqual(['skill-1']);
+  own.$client.close();
 });
 
 test('duas chamadas juntas: a que grava depois encontra o plano da outra', async () => {

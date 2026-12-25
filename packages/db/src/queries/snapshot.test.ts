@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { rebuildMemory } from '../rebuild-memory';
 import { baseRows, insertRow, openMigratedDrizzle, type Row } from '../test-db';
 import { getStateSnapshot } from './snapshot';
 
@@ -34,6 +35,7 @@ test('banco vazio devolve listas vazias', async () => {
     timezone: TIMEZONE,
     skills: [],
     memory: [],
+    traps: [],
     subjects: [],
     attempts: [],
   });
@@ -104,6 +106,21 @@ test('tentativas em ordem de data e, no empate, de ID', async () => {
   ]);
 });
 
+test('openedAt só aparece na tentativa que tem abertura (D-125)', async () => {
+  await addContent();
+  const opened = '2026-01-06T02:50:00.000Z';
+  await insertRow(db.$client, 'item_openings', { ...baseRows.item_openings, opened_at: opened });
+  await addLog('log-a');
+  await addLog('log-b', {
+    reviewed_at: '2026-01-06T03:05:00.000Z',
+    opening_id: 'opening-1',
+    opened_at: opened,
+  });
+  const { attempts } = await snapshot();
+  expect(attempts[0]).not.toHaveProperty('openedAt');
+  expect(attempts[1]).toMatchObject({ at: '2026-01-06T03:05:00.000Z', openedAt: opened });
+});
+
 test('uma tentativa pode levar duas provas, e só o tamanho do texto sai', async () => {
   await addContent();
   await db.$client.execute("UPDATE items SET kind = 'aberta', options_json = NULL");
@@ -129,6 +146,62 @@ test('item arquivado sai da memória, mas a tentativa dele fica', async () => {
   const { memory, attempts } = await snapshot();
   expect(memory).toEqual([]);
   expect(attempts).toHaveLength(1);
+});
+
+describe('armadilhas (D-124)', () => {
+  // Cartão de alternativas ligado ao exercício `item-1`; a alternativa 2 engana.
+  const trap = (id: string, row: Row = {}): Row => ({
+    ...baseRows.items,
+    id,
+    kind: 'cartao',
+    answer: '0',
+    trap_of: 'item-1',
+    trap_lure: 2,
+    ...row,
+  });
+
+  test('a armadilha sai de memory e entra em traps; a tentativa nela é de cartão', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await addLog('log-trap', { item_id: 'trap-1', correct: 0 });
+    const { memory, traps, attempts, skills } = await snapshot();
+    expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
+    expect(traps).toEqual([
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false, card: null },
+    ]);
+    expect(attempts).toMatchObject([{ itemId: 'trap-1', kind: 'cartao' }]);
+    // Erro na armadilha não vai para o reforço: é cartão.
+    expect(skills[0]?.errors).toEqual([]);
+  });
+
+  test('armadilha arquivada fica, marcada; a de origem arquivada sai', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', { ...baseRows.items, id: 'item-2' });
+    await insertRow(db.$client, 'items', trap('trap-2', { archived_at: NOW }));
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await insertRow(db.$client, 'items', trap('trap-3', { trap_of: 'item-2' }));
+    await db.$client.execute(
+      "UPDATE items SET archived_at = '2026-01-09T12:00:00.000Z' WHERE id = 'item-2'",
+    );
+    const { memory, traps } = await snapshot();
+    expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
+    expect(traps).toEqual([
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false, card: null },
+      { itemId: 'trap-2', skillId: 'skill-1', trapOf: 'item-1', archived: true, card: null },
+    ]);
+  });
+
+  test('o cartão da armadilha vem do memory_states refeito pelo rebuild (D-130)', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await addLog('log-trap', { item_id: 'trap-1', correct: 1, grade: 3, attempt: 1 });
+    await rebuildMemory(db, { saveProofs: false });
+    const [found] = (await snapshot()).traps;
+    expect(found?.card).toMatchObject({ reps: 1, lastReviewAt: baseRows.review_logs.reviewed_at });
+    expect(Date.parse(found?.card?.dueAt ?? '')).toBeGreaterThan(
+      Date.parse(String(baseRows.review_logs.reviewed_at)),
+    );
+  });
 });
 
 test('cartão incompleto no banco é "sem revisão agendada"', async () => {
@@ -168,4 +241,51 @@ test('Explicação: `correct` sai null, mesmo com 1 gravado, e não vira erro; a
     [false, 'rodada'],
   ]);
   expect(skills[0]?.errors).toHaveLength(1);
+});
+
+describe('Explicação esperando a nota (awaitingGrade)', () => {
+  const addExplanation = () =>
+    insertRow(db.$client, 'items', {
+      ...baseRows.items,
+      id: 'texto',
+      kind: 'aberta',
+      options_json: null,
+      dimension: 'explicacao',
+      followup: 'E se...?',
+      rubric_json: '{}',
+    });
+  const addGrade = (ranAt: string) =>
+    insertRow(db.$client, 'imports', { ...baseRows.imports, ran_at: ranAt }).then(() =>
+      insertRow(db.$client, 'explanation_grades', baseRows.explanation_grades),
+    );
+  const awaiting = async () => (await snapshot()).attempts.map((a) => a.awaitingGrade);
+
+  beforeEach(async () => {
+    await addContent();
+    await addExplanation();
+  });
+
+  test('sem nota: aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    expect(await awaiting()).toEqual([true]);
+  });
+
+  test('com a nota importada até `now`: não aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    await addGrade(NOW);
+    expect(await awaiting()).toEqual([false]);
+  });
+
+  test('com a nota importada depois de `now`: ainda aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    await addGrade('2026-01-10T12:00:01.000Z');
+    expect(await awaiting()).toEqual([true]);
+  });
+
+  test('com a solução vista ou em outra dimensão: não aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0, viewed_solution: 1 });
+    await addLog('log-2', { correct: 0 });
+    await addLog('log-3', { correct: 1 });
+    expect(await awaiting()).toEqual([false, false, false]);
+  });
 });

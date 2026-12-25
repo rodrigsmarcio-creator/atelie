@@ -57,6 +57,7 @@ function existingItem(patch: Partial<ExistingItem> = {}): ExistingItem {
     dimension: null,
     evidence: null,
     category: null,
+    trap_of: null,
     ...patch,
   };
 }

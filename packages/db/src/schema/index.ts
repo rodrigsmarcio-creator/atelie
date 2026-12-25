@@ -12,6 +12,7 @@ export * from './subjects';
 export * from './skills';
 export * from './skill_prereqs';
 export * from './items';
+export * from './item_openings';
 export * from './review_logs';
 export * from './explanation_grades';
 export * from './proofs';

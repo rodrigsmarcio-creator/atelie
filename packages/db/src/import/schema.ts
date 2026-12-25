@@ -194,6 +194,13 @@ const itemObject = z.strictObject({
   followup: z.string().min(1).max(500).optional(),
   rubric: rubricSchema.optional(),
   tags: z.array(z.string()).optional(),
+  // Armadilha (D-124): o exercício de origem e a alternativa errada que parece certa.
+  trap_of: ulidSchema.optional(),
+  trap_lure: z
+    .int({ error: 'trap_lure deve ser o número de uma alternativa (0 a 3)' })
+    .min(0, { error: 'trap_lure deve ser o número de uma alternativa (0 a 3)' })
+    .max(3, { error: 'trap_lure deve ser o número de uma alternativa (0 a 3)' })
+    .optional(),
   origin: z.enum(['manual', 'ia']),
   reviewed_by_user: z.boolean(),
   source: itemSourceSchema.optional(),
@@ -205,7 +212,29 @@ const itemObject = z.strictObject({
 
 type ItemFields = z.infer<typeof itemObject>;
 
-// Combinações de campos do mesmo item (recusas 7, 10, 17 e 18 do docs/09).
+// Recusa 28: a armadilha é um cartão de alternativas com `trap_of` e `trap_lure` juntos, e a
+// alternativa que engana é errada. A origem é conferida contra o arquivo e o banco (29).
+function checkTrapFields(item: ItemFields, add: (field: string, message: string) => void): void {
+  const { kind, options, answer, trap_of: trapOf, trap_lure: trapLure } = item;
+  if (trapOf === undefined && trapLure === undefined) return;
+  if (trapOf === undefined) {
+    add('trap_lure', '"trap_lure" só vale em armadilha, com "trap_of"');
+    return;
+  }
+  if (trapLure === undefined) {
+    add(
+      'trap_lure',
+      'armadilha precisa de "trap_lure" (o número da alternativa errada que parece certa)',
+    );
+  }
+  if (kind !== 'cartao' || options === undefined) {
+    add('trap_of', 'armadilha precisa ser cartão (kind "cartao") com 4 alternativas em "options"');
+  } else if (trapLure !== undefined && trapLure === answer) {
+    add('trap_lure', '"trap_lure" precisa ser uma alternativa errada, diferente de "answer"');
+  }
+}
+
+// Combinações de campos do mesmo item (recusas 7, 10, 17, 18 e 28 do docs/09).
 function checkItemFields(item: ItemFields, ctx: z.RefinementCtx): void {
   const add = (field: string, message: string) =>
     ctx.addIssue({ code: 'custom', message, path: [field] });
@@ -269,6 +298,7 @@ function checkItemFields(item: ItemFields, ctx: z.RefinementCtx): void {
   if (dimension === 'explicacao' && kind !== 'aberta') {
     add('kind', 'item de explicação precisa ser kind "aberta"');
   }
+  checkTrapFields(item, add);
 }
 
 const itemSchema = itemObject.superRefine(checkItemFields);

@@ -80,6 +80,17 @@ export interface MemoryItem {
   card: MemoryCard | null;
 }
 
+// Armadilha: cartão de alternativas ligado a um exercício do mesmo Ofício (D-113, D-124).
+// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão. É o teste de
+// fixação do exercício de origem, na data do cartão dela (D-130).
+export interface TrapItem {
+  itemId: ULID;
+  skillId: ULID;
+  trapOf: ULID; // exercício de origem, nunca arquivado
+  archived: boolean; // armadilha arquivada: sai do uso, mas liga as tentativas dela à origem
+  card: MemoryCard | null; // o FSRS da armadilha; null = sem revisão agendada
+}
+
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
@@ -100,13 +111,19 @@ export interface Attempt {
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
   roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
+  // Explicação sem solução vista e sem nota da Jane importada até `now`; false no resto (D-119).
+  awaitingGrade: boolean;
+  // Hora em que o servidor registrou a abertura da questão (D-116, D-125); ausente ou `null`
+  // quando o app não mandou abertura, e aí vale `at`.
+  openedAt?: ISODate | null;
 }
 
 export interface StateSnapshot {
   now: ISODate;
   timezone: string; // "America/Sao_Paulo"
   skills: SkillState[];
-  memory: MemoryItem[];
+  memory: MemoryItem[]; // itens ativos, sem as armadilhas
+  traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
   attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
 }
@@ -131,6 +148,7 @@ export interface ReviewHistoryEntry {
   category: ItemCategory | null; // só em item de problemas
   expectedSeconds: number | null; // só em item de fluência; null = sem relógio
   rubric: RubricScores | null; // null = sem avaliação da Jane
+  openedAt?: ISODate | null; // como em Attempt: a abertura registrada pelo servidor
 }
 
 // O histórico de um Ofício só, em ordem. Fica fora do StateSnapshot: só as provas o usam.
@@ -162,12 +180,24 @@ export type Rng = () => number;
 export type SessionMode = 'completa' | 'curta';
 export type BlockKind = 'revisao_previa' | 'materia_nova' | 'reforco' | 'cartoes';
 
+// Um exercício da lista do bloco 2 (D-122), na ordem em que o aluno faz.
+export interface PlannedExercise {
+  itemId: ULID;
+  goal: ProofKind | null; // a prova que ele busca; null = prática do que já foi provado
+  minutes: number; // estimado, de ITEM_MINUTES
+  // Em problema: a rodada aberta do Ofício, ou null se é rodada nova (o app dá o ID, D-093).
+  // null fora dos problemas.
+  roundId: ULID | null;
+  reason: string[];
+}
+
 export interface SessionItem {
   skillId: ULID;
-  itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
+  itemIds: ULID[]; // itens a praticar; no bloco 2, os de `exercises`, na mesma ordem
   minutes: number;
   // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
   learnMinutes: number;
+  exercises: PlannedExercise[]; // a lista do bloco 2; vazia nos outros blocos
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
@@ -184,10 +214,56 @@ export interface SessionBlock {
 export type ParamValue =
   number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
+// Por que um Ofício está aguardando (D-119).
+export type WaitCause = 'nota_da_jane' | 'sem_problemas' | 'sem_exercicios';
+
+// Ofício candidato ao bloco 2 sem nada que o aluno possa fazer nele hoje. Não é estado da Árvore.
+export interface WaitingSkill {
+  skillId: ULID;
+  causes: WaitCause[]; // na ordem das dimensões
+  since: ISODate | null; // hora da Explicação que espera a nota; null sem ela
+  reason: string[];
+}
+
+// Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
+// blocos 1 e 3, cartões é o bloco 4.
+export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
+
+// Uma escolha do plano: os minutos e o porquê.
+export interface PlanChoice {
+  minutes: number;
+  reason: string[];
+}
+
+// Uma matéria do plano; `minutes` são os dela no bloco 2. 0 = fora hoje, com o motivo.
+export interface PlanSubject extends PlanChoice {
+  subjectId: ULID;
+}
+
+// O plano de estudo do dia (D-117, D-127): o recomendado, lido da sessão, ou o aplicado.
+export interface StudyPlan {
+  source: 'recomendado' | 'personalizado';
+  minutes: number; // o total
+  subjects: PlanSubject[]; // na ordem da divisão do bloco 2; as sem Ofício por último
+  methods: Record<StudyMethod, PlanChoice>;
+  reason: string[];
+}
+
+// O plano que o aluno monta na janela (D-117). Nada é recusado: o Gregor ajusta com motivo (D-118).
+export interface CustomPlan {
+  mode?: SessionMode; // de qual recomendado partir; padrão `completa`
+  minutes?: number; // o total
+  subjects?: { subjectId: ULID; minutes?: number }[];
+  methods?: Partial<Record<StudyMethod, number>>;
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
+  plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
+  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

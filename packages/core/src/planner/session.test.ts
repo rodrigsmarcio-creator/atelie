@@ -40,9 +40,29 @@ const table = (session: DaySession) =>
 describe('com o seed', () => {
   const practice = {
     review: ['revisao_previa', 6, [['Endereço IPv4 e máscara', 6, ['I01', 'I02', 'I03']]]],
-    reinforcement: ['reforco', 2, [['Máximos e mínimos', 2, ['I02']]]],
-    cards: ['cartoes', 3, [['Endereço IPv4 e máscara', 3, ['I08', 'I09']]]],
+    // O I02 de Máximos e mínimos, errado em 11/12 e acertado em 14/12, saiu do reforço para a
+    // fixação (D-130): o reforço fica vazio e o teste vem no bloco 4.
+    reinforcement: ['reforco', 0, []],
   };
+  // Só falta a Explicação, sem item: a lista é a prática, o conceitual primeiro (D-122).
+  const list = ['I01', 'I02', 'I03', 'I04', 'I06', 'I07', 'I05'];
+  // Redes entra pela fatia dela (D-123); os vencidos I01-I03 ficam no bloco 1.
+  const ipv4 = ['I04', 'I05', 'I06', 'I07'];
+  // Primeiro o 1º teste de fixação do I02 (dia seguinte ao acerto), no I01, o outro exercício
+  // tentado da mesma dimensão (sem armadilha no seed); depois os 2 vencidos e os 5 cartões
+  // novos: bloco 2, depois pela primeira tentativa.
+  const cards = (minutes: number, last: (string | number | string[])[][]) => [
+    'cartoes',
+    minutes,
+    [
+      ['Máximos e mínimos', 2, ['I01']],
+      ['Endereço IPv4 e máscara', 3, ['I08', 'I09']],
+      ['Regra do produto e do quociente', 1, ['I10']],
+      ['Endereço IPv4 e máscara', 2, ['I10']],
+      ['Regra da cadeia', 1, ['I10']],
+      ...last,
+    ],
+  ];
 
   test('Completa', () => {
     const session = planSession(seed, 'completa');
@@ -51,18 +71,19 @@ describe('com o seed', () => {
       [
         'materia_nova',
         50,
+        // Cálculo usa 25 dos 30 da fatia e os 5 que sobram vão para Redes, de 20 a 25.
         [
-          ['Regra do produto e do quociente', 25, []],
-          ['Regra da cadeia', 25, []],
+          ['Regra do produto e do quociente', 25, list],
+          ['Endereço IPv4 e máscara', 25, ipv4],
         ],
       ],
       practice.reinforcement,
-      practice.cards,
+      cards(12, [['Máximos e mínimos', 3, ['I09', 'I10']]]),
     ]);
     expect(session).toMatchObject({
       generatedAt: seed.now,
       mode: 'completa',
-      reason: ['61 min em 4 blocos'],
+      reason: ['68 min em 3 blocos'],
     });
     expect(blockOf(session, 'revisao_previa')).toMatchObject({
       reason: ['3 exercícios em 1 Ofício'],
@@ -78,9 +99,16 @@ describe('com o seed', () => {
   test('Curta', () => {
     expect(table(planSession(seed, 'curta'))).toEqual([
       practice.review,
-      ['materia_nova', 25, [['Regra do produto e do quociente', 25, []]]],
+      [
+        'materia_nova',
+        25,
+        [
+          ['Regra do produto e do quociente', 15, list],
+          ['Endereço IPv4 e máscara', 10, ipv4],
+        ],
+      ],
       practice.reinforcement,
-      practice.cards,
+      cards(9, []), // 6 cabem nos 10 min: o corte tira os 2 novos de Máximos e mínimos
     ]);
   });
 });
@@ -143,19 +171,32 @@ describe('bloco 2', () => {
         ['A1', 35],
         ['B1', 15],
       ]);
+      // Pelo peso 60/40 (D-123), e não por igual.
       expect(minutesOf(newcomer(30, 30), 'curta')).toEqual([
-        ['A1', 13],
-        ['B1', 12],
+        ['A1', 15],
+        ['B1', 10],
+      ]);
+      expect(minutesOf(newcomer(30, 30), 'completa')).toEqual([
+        ['A1', 30],
+        ['B1', 20],
       ]);
     });
 
-    test('mais matérias que minutos: as primeiras da ordem, com 1 minuto cada', () => {
+    test('mais matérias que vagas: as da vez no rodízio, com a fatia mínima ou mais', () => {
       const many = Array.from({ length: 30 }, (_, i) => `m${String(i).padStart(2, '0')}`);
       const state = makeState({
         subjects: many.map((id) => ({ id, weight: 1, archived: false })),
         skills: many.map((id) => makeSkill({ id, subjectId: id })),
       });
-      expect(minutesOf(state, 'curta')).toEqual(many.slice(0, 25).map((id) => [id, 1]));
+      expect(minutesOf(state, 'curta')).toEqual([
+        ['m00', 13],
+        ['m01', 12],
+      ]);
+      const reason = blockOf(planSession(state, 'curta'), 'materia_nova').reason;
+      expect(reason).toHaveLength(1 + 28);
+      expect(reason[1]).toBe(
+        'matéria de "Ofício m02": fica de fora hoje, no rodízio: pelo peso seriam 1 min, abaixo de 10; volta no próximo dia de estudo',
+      );
     });
   });
 });
@@ -254,7 +295,7 @@ describe('revisão, reforço e cartões', () => {
     }
   });
 
-  test('acertado hoje fica fora dos blocos 1, 3 e 4', () => {
+  test('acertado hoje fica fora dos blocos 1, 3 e 4, e o item do bloco 2 fora do 1', () => {
     const wrongYesterday = makeAttempt('e', YESTERDAY, { correct: false });
     const state = makeState({
       skills: [makeSkill({ errors: [YESTERDAY] })],
@@ -269,7 +310,10 @@ describe('revisão, reforço e cartões', () => {
       (['revisao_previa', 'reforco', 'cartoes'] as const).map((k) =>
         itemIdsOf(blockOf(session, k)),
       );
-    expect(practiced(planSession(state, 'completa'))).toEqual([['a'], ['e'], ['c']]);
+    // `a` vence hoje e é o item da Autonomia na lista do bloco 2, que o tira do bloco 1.
+    const session = planSession(state, 'completa');
+    expect(practiced(session)).toEqual([[], ['e'], ['c']]);
+    expect(itemIdsOf(blockOf(session, 'materia_nova'))).toEqual(['a']);
 
     const at = '2026-12-15T14:00:00.000Z';
     const after = {
@@ -282,6 +326,7 @@ describe('revisão, reforço e cartões', () => {
       ],
     };
     expect(practiced(planSession(after, 'completa'))).toEqual([[], [], []]);
+    expect(itemIdsOf(blockOf(planSession(after, 'completa'), 'materia_nova'))).toEqual([]);
   });
 
   test('minutos inteiros, que somam o bloco e não passam do teto', () => {

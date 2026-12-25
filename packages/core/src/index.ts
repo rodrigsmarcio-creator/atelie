@@ -1,5 +1,6 @@
 // Gregor: motor determinístico do Ateliê. Puro: sem I/O, sem Date.now(),
 // sem Math.random(). Regras em docs/03-gregor.md.
+export { countedAt } from './calendar';
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';
@@ -8,9 +9,12 @@ export { skillStatus } from './mastery/status';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
+export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
-export { planSession } from './planner/session';
+export { activeFluencyItems } from './planner/waiting';
+export { planSession, recommendPlan } from './planner/session';
+export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';
 export type * from './types';
 export { isRepeatedHit, level, totalXp, xpOf } from './xp/xp';

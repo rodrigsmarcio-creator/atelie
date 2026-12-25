@@ -7,6 +7,7 @@ export { ULID_PATTERN } from './import/schema';
 export { isStorableText } from './guard';
 export * from './queries/items';
 export * from './queries/materials';
+export * from './queries/openings';
 export * from './queries/plans';
 export * from './queries/progress';
 export * from './queries/record-review';

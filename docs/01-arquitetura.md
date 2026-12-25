@@ -110,12 +110,13 @@ export interface StateSnapshot {
   skills: SkillState[];        // Ofícios com nome, provas, erros e pré-requisitos
   memory: MemoryItem[];        // itens com o cartão do FSRS, ou null
   subjects: SubjectState[];    // matéria, peso e se está arquivada
-  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação
+  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação, `awaitingGrade` sem nota
 }
 export interface DaySession {
   generatedAt: string;
   mode: 'completa' | 'curta';
   blocks: SessionBlock[];      // 4 blocos; cada item com reason: string[]
+  waiting: WaitingSkill[];     // Ofícios aguardando, fora do bloco 2, com o motivo (D-119)
   reason: string[];            // resumo, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // auditoria; aceita lista e objeto de números
 }
@@ -151,6 +152,23 @@ alternativa marcada), vem antes de qualquer outra recusa, e o resultado devolvid
 olha o histórico só até aquela tentativa. A gravação é um lote com guarda: se
 entrou outra tentativa ou nota, ou o item mudou, a conta é refeita (D-101).
 
+**Hora de abertura** (D-116, D-125). A hora gravada é sempre a do servidor, então a
+abertura também é: ao mostrar uma questão, o app pede `POST /api/openings` e guarda o `id`
+junto da tentativa pendente; a resposta leva esse `id` em `opening_id`, e o servidor grava
+`opened_at` com ela. Abertura que não existe, é de outro item, já está em outra resposta ou
+fica depois do envio é recusada com 409 `abertura_invalida`, sem gravar. Sem `opening_id`,
+vale a hora do envio, como antes. O contrato do app, para o aluno nunca ficar sem gravar a
+resposta (D-118):
+
+- a abertura acompanha a tentativa pendente e não muda nos reenvios: reenvio com o mesmo
+  `id` e outra abertura (ou sem ela) é `tentativa_diferente`;
+- diante de `abertura_invalida`, o app reenvia sozinho com o mesmo `id` e sem `opening_id`
+  (nada foi gravado), sem perguntar nada ao aluno;
+- se `POST /api/openings` falhar, a questão abre do mesmo jeito e a resposta vai sem
+  `opening_id`;
+- cada vez que a questão é mostrada (outra aba, recarga) é uma abertura nova; a que não
+  virou resposta fica sem uso.
+
 **Exceção: o seed de desenvolvimento** (D-080). Só em banco local, o `pnpm
 db:seed` grava direto em `review_logs`, `proofs`, `memory_states`,
 `explanation_grades` e na linha de `imports` das notas. O conteúdo dele entra
@@ -181,7 +199,8 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | `GET /api/progress` | XP, nível e ofensiva |
 | `GET /api/session?mode=completa\|curta` | a sessão do dia e o `planId`, gravados em `plans` e `plan_items`; o plano vale para o dia: sem mudança no estado, a mesma chamada devolve o mesmo plano |
 | `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
-| `POST /api/review` | grava uma resposta: `id`, `item_id`, `mode`, `answer_ms` e, conforme o item, `choices`, `correct`, `grade`, `response`, `followup_answer`, `reasoning`, `round_id`, `viewed_solution`, `timed`, `session_id`. Devolve `correct`, `awaitingGrade`, `proofsEarned`, `unlocked`, `dominated`, `xpGained`, `nextDueAt` e `streak` |
+| `POST /api/openings` | registra que a questão foi aberta, pela hora do servidor: `{ "item_id" }`. Devolve `id`, `itemId` e `openedAt`. Item inexistente é 404 `item_inexistente`; arquivado, 409 `item_arquivado`. Cada pedido é uma abertura nova (D-125) |
+| `POST /api/review` | grava uma resposta: `id`, `item_id`, `mode`, `answer_ms` e, conforme o item, `choices`, `correct`, `grade`, `response`, `followup_answer`, `reasoning`, `round_id`, `viewed_solution`, `timed`, `session_id`, e `opening_id` (opcional, D-125). Devolve `correct`, `awaitingGrade`, `proofsEarned`, `unlocked`, `dominated`, `xpGained`, `nextDueAt` e `streak` |
 | `GET /api/round?skill=` | a rodada de problemas do Ofício, começada ou nova: `roundId`, `itemIds` que faltam, `answered` e o motivo |
 | `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação, de conteúdo ou de notas da Jane (campo `type`; a resposta traz as notas novas e puladas e as provas conquistadas); `.md` guarda o texto no banco. Problemas e avisos: os 100 primeiros, com `issuesTotal` e `warningsTotal` |
 

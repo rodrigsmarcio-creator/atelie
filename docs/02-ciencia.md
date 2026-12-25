@@ -146,8 +146,14 @@ conta para a prova Fluência procedimental (D-043). O limite fixo de 60 s foi
 retirado: uma conta simples e uma equação longa não cabem no mesmo limite, e
 velocidade não é o critério principal (C-19).
 
+**Variedade (D-114, D-121):** a Fluência também pede pelo menos 6 exercícios
+diferentes entre os 10 da janela (`FLUENCY_MIN_DISTINCT_ITEMS`). Repetir o mesmo
+exercício mostra que a resposta foi lembrada, não que o procedimento ficou fluente;
+a regra de prova completa está no C-19.
+
 **Evidência (hipótese):** fluência inclui eficiência, mas eficiência compatível
-com a complexidade da tarefa, e não pressa. O fator 2 é arbitrário.
+com a complexidade da tarefa, e não pressa. O fator 2 é arbitrário. O número 6 de
+diferentes também é hipótese, sem estudo próprio.
 
 ## C-11 · Distratores devem ser equívocos reais
 
@@ -256,8 +262,8 @@ acerto isolado. A prova é calculada sobre o **histórico** do Ofício
   discriminação obrigatória, em 2 dias diferentes; o último registro de cada
   evidência usada é acerto.
 - **Fluência procedimental:** 9 acertos em 10 exercícios de procedimento, sem
-  ajuda, em 2 dias diferentes (no mínimo 4 por dia); relógio só onde o item
-  tem tempo esperado (C-10).
+  ajuda, em 2 dias diferentes (no mínimo 4 por dia), com pelo menos 6 exercícios
+  diferentes entre os 10 (D-114); relógio só onde o item tem tempo esperado (C-10).
 - **Resolução de problemas:** C-08.
 - **Explicação:** C-07.
 

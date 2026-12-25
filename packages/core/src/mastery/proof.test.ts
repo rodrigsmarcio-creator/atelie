@@ -233,6 +233,70 @@ describe('Fluência procedimental', () => {
     expect(earned(history(...attempts))).toEqual(expected);
   });
 
+  // Os 9 acertos em 5 e 4 por dia, num conjunto de itens que se repete (D-121).
+  const cycling = (distinct: number) =>
+    [...on(DAY_1, 5), ...on(DAY_2, 4)].map((attempt, i) => ({
+      ...attempt,
+      itemId: `f${(i % distinct) + 1}`,
+    }));
+
+  test.each([
+    [5, []],
+    [6, ['fluencia:t9']],
+  ])('itens diferentes na janela: %i', (distinct, expected) => {
+    expect(earned(history(...cycling(distinct)))).toEqual(expected);
+  });
+
+  // Tentativas nos itens escolhidos, em vez de um item próprio para cada uma (D-121).
+  const answers = (at: string, items: number[], extra: Attempt = {}) =>
+    items.map((n) => ({ ...hit, at, itemId: `f${n}`, ...extra }));
+  // f6 só no começo; os dois erros seguram a prova até ele sair da janela.
+  const early = [
+    ...answers(DAY_1, [6]),
+    ...answers(DAY_1, [1, 1], wrong),
+    ...answers(DAY_1, [2, 3, 4, 5]),
+  ];
+
+  test.each<[string, Attempt[], string[]]>([
+    [
+      '10 respostas ao mesmo item, 5 e 5 por dia',
+      [...answers(DAY_1, [1, 1, 1, 1, 1]), ...answers(DAY_2, [1, 1, 1, 1, 1])],
+      [],
+    ],
+    [
+      '5 itens diferentes em 10 respostas',
+      [...answers(DAY_1, [1, 2, 3, 4, 5]), ...answers(DAY_2, [1, 2, 3, 4, 5])],
+      [],
+    ],
+    [
+      '6 itens diferentes, com repetidos',
+      [...answers(DAY_1, [1, 2, 3, 4, 5]), ...answers(DAY_2, [6, 1, 2, 3])],
+      ['fluencia:t9'],
+    ],
+    // Com 9 acertos e 5 diferentes, o 10º, errado num item novo, fecha os 6.
+    [
+      'o 6º diferente, errado, completa',
+      [
+        ...answers(DAY_1, [1, 2, 3, 4, 5]),
+        ...answers(DAY_2, [1, 2, 3, 4]),
+        ...answers(DAY_2, [6], wrong),
+      ],
+      ['fluencia:t10'],
+    ],
+    [
+      'repetir empurra para fora da janela o diferente antigo',
+      [...early, ...answers(DAY_2, [1, 1, 1, 1, 1, 1])],
+      [],
+    ],
+    [
+      'o mesmo começo, com um diferente no lugar da repetição',
+      [...early, ...answers(DAY_2, [1, 1, 1, 1, 6])],
+      ['fluencia:t12'],
+    ],
+  ])('variedade: %s', (_name, attempts, expected) => {
+    expect(earned(history(...attempts))).toEqual(expected);
+  });
+
   test.each<[string, number | null, number, boolean]>([
     ['exatamente 2 vezes o tempo esperado', 1, 2000, true],
     ['1 ms acima', 1, 2001, false],
