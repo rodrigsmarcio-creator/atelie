@@ -9,6 +9,7 @@ import type {
   SessionMode,
   StateSnapshot,
   ULID,
+  WaitingSkill,
 } from '../types';
 import {
   isNewUser,
@@ -24,6 +25,7 @@ import {
 } from './order';
 import { buildQueues } from './queue';
 import { shuffled } from './shuffle';
+import { checkWaiting } from './waiting';
 
 // A sessão do dia (docs/03-gregor.md, seção 5): sempre 4 blocos, na ordem fixa (D-024).
 
@@ -90,8 +92,29 @@ function planLearning(
   };
 }
 
-function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
-  const ordered = orderNewMaterial(newMaterialCandidates(state), state);
+/**
+ * O bloco 2: os candidatos aguardando (D-119) saem antes da ordem, e o próximo entra no
+ * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo.
+ */
+function planNewMaterial(
+  state: StateSnapshot,
+  ceiling: number,
+): { study: StudyEntry[]; waiting: WaitingSkill[] } {
+  const checked = newMaterialCandidates(state).map((skill) => ({
+    skill,
+    ...checkWaiting(skill, state),
+  }));
+  const byId = new Map(checked.map((entry) => [entry.skill.id, entry]));
+  const orderOf = (isWaiting: boolean) =>
+    orderNewMaterial(
+      checked.filter((entry) => (entry.waiting !== null) === isWaiting).map(({ skill }) => skill),
+      state,
+    );
+  const waiting = orderOf(true).flatMap(({ skill }) => byId.get(skill.id)?.waiting ?? []);
+  const ordered = orderOf(false).map((entry) => ({
+    ...entry,
+    reason: [...entry.reason, ...(byId.get(entry.skill.id)?.notes ?? [])],
+  }));
   // Só estes podem entrar parciais: o primeiro ou, no usuário novo, um de cada matéria.
   // Com mais matérias que minutos, entram as primeiras da ordem.
   const opening = isNewUser(state)
@@ -101,7 +124,7 @@ function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
   const tried = triedSkillIds(state);
   let left = ceiling - [...shares.values()].reduce((sum, minutes) => sum + minutes, 0);
 
-  return ordered.flatMap((entry) => {
+  const study = ordered.flatMap((entry) => {
     const needed = entry.skill.estimatedMinutes;
     let minutes = shares.get(entry.skill.id);
     if (minutes === undefined) {
@@ -120,6 +143,18 @@ function planNewMaterial(state: StateSnapshot, ceiling: number): StudyEntry[] {
       },
     ];
   });
+  return { study, waiting };
+}
+
+function studyReason(studied: number, waiting: number): string[] {
+  const aside =
+    waiting > 0
+      ? [`${plural(waiting, 'Ofício aguardando', 'Ofícios aguardando')}, fora do bloco`]
+      : [];
+  if (studied > 0) return [`${plural(studied, 'Ofício', 'Ofícios')} para estudar`, ...aside];
+  return waiting > 0
+    ? [`nenhum Ofício para estudar: ${waiting} aguardando`]
+    : ['nenhum Ofício disponível nem em andamento'];
 }
 
 interface PracticeRule {
@@ -186,7 +221,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   const queues = buildQueues(state);
 
   // O bloco 2 vem primeiro na conta: a revisão começa pelos pré-requisitos dele.
-  const newMaterial = planNewMaterial(state, ceilings.materia_nova);
+  const { study: newMaterial, waiting } = planNewMaterial(state, ceilings.materia_nova);
   const review = planPractice(
     orderReview(
       queues,
@@ -233,9 +268,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
       reason,
       breakdown,
     })),
-    newMaterial.length === 0
-      ? ['nenhum Ofício disponível nem em andamento']
-      : [`${plural(newMaterial.length, 'Ofício', 'Ofícios')} para estudar`],
+    studyReason(newMaterial.length, waiting.length),
   );
 
   const blocks = [review, study, reinforcement, cards];
@@ -245,6 +278,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     generatedAt: state.now,
     mode,
     blocks,
+    waiting,
     reason:
       active.length === 0
         ? ['nada a estudar agora']

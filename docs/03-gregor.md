@@ -126,6 +126,8 @@ export interface Attempt {
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
   roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
+  // Explicação sem solução vista e sem nota da Jane importada até `now`; false no resto (D-119).
+  awaitingGrade: boolean;
 }
 
 export interface StateSnapshot {
@@ -210,10 +212,22 @@ export interface SessionBlock {
 export type ParamValue =
   number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
+// Por que um Ofício está aguardando (D-119).
+export type WaitCause = 'nota_da_jane' | 'sem_problemas';
+
+// Ofício candidato ao bloco 2 sem nada que o aluno possa fazer nele hoje. Não é estado da Árvore.
+export interface WaitingSkill {
+  skillId: ULID;
+  causes: WaitCause[]; // na ordem das dimensões
+  since: ISODate | null; // hora da Explicação que espera a nota; null sem ela
+  reason: string[];
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
@@ -227,6 +241,10 @@ pura).
 item visto só com a solução aberta também não tem cartão, porque só tentativa
 válida agenda memória. O texto que o Márcio escreve não entra em tipo nenhum, só
 o tamanho.
+
+`awaitingGrade` tem o sentido do `ReviewOutcome.awaitingGrade` da gravação (Explicação sem
+solução vista), mais a regra da nota: deixa de aguardar quando a nota da Jane, aprovada ou
+reprovada, foi importada até `now` (`imports.ran_at`). `correct` continua `null` (D-100).
 
 ## 1. Domínio e confiança (`mastery/`)
 
@@ -380,15 +398,17 @@ Para o bloco 2 (matéria nova), os critérios são:
 4. Menor `depth` na Árvore (mais perto da raiz).
 
 `newMaterialCandidates(state)` escolhe quem concorre: tira Bloqueado, Dominado e Ofício de
-matéria arquivada. `orderNewMaterial(candidates, state)` só ordena. O motivo separa "Ofício em
+matéria arquivada. A sessão tira depois os **aguardando** (seção 5, D-119), e o próximo da
+ordem entra no lugar. `orderNewMaterial(candidates, state)` só ordena; ordena também a lista
+dos aguardando. O motivo separa "Ofício em
 andamento" (tem prova), "Ofício já começado, ainda sem prova" e "Ofício novo, sem nenhuma
 tentativa"; os dois últimos ficam juntos na ordem. Para o **usuário novo**
 (nenhuma tentativa), o melhor Ofício de cada matéria vem antes dos demais (D-092).
 
 Os outros blocos (D-092):
 
-- **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2; depois, o maior
-  atraso. Dentro do Ofício, os itens mais atrasados primeiro.
+- **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2 (o aguardando não
+  conta, porque não está no bloco); depois, o maior atraso. Dentro do Ofício, os itens mais atrasados primeiro.
 - **Reforço (bloco 3):** primeiro os exercícios errados na janela de `ERROR_WINDOW_DAYS`
   de todos os Ofícios, do erro mais novo para o mais antigo dentro de cada um; só depois os
   vencidos (D-107). Em cada parte, mais erros recentes antes e depois o maior atraso; o
@@ -413,7 +433,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 | # | Bloco | Faixa de duração | O que entra |
 |---|---|---|---|
 | 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
-| 2 | Estudo da matéria nova | 40 a 50 min | O Ofício (ou Ofícios) de maior ordem na seção 4, até preencher a faixa |
+| 2 | Estudo da matéria nova | 40 a 50 min | O Ofício (ou Ofícios) de maior ordem na seção 4, sem os aguardando, até preencher a faixa |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Ofícios com erro recente (fila de reforço) e, depois, os "Precisa revisar" que não couberam no bloco 1 |
 | 4 | Revisão com flashcards | 15 a 20 min | Cartões com revisão vencida |
 
@@ -459,6 +479,28 @@ enche até ele e termina antes se faltar o que estudar.
 - Ler não grava tentativa (D-056): a fase não dá XP, não conta para a ofensiva e não sobe
   domínio. Quem só leu vê a fase de novo na sessão seguinte. No futuro, o nivelamento
   (ATL-125) fará quem marcar "já sei" pular a fase.
+- **Ofício aguardando** (`planner/waiting.ts`, D-119): uma dimensão que falta está
+  **parada** em dois casos. A Explicação, quando a tentativa de Explicação mais recente do
+  Ofício sem solução vista tem `awaitingGrade` ("Explicação: esperando a nota da Jane"); todas
+  as tentativas do snapshot valem, sem filtrar por `now`. A Resolução de problemas, quando
+  `problemRound` não fecha uma rodada ("Resolução de problemas: sem problemas novos", seguido
+  do motivo da rodada, como "faltam problemas inéditos: 1 de transferência", para a Jane saber
+  o que gerar); "sem nenhum problema" e "esgotados" dão a mesma causa. As outras dimensões
+  nunca param: dá para praticar repetindo itens. `stalledDimensions(skill, state)` devolve as
+  paradas, com a causa e o motivo.
+- O Ofício fica **aguardando** quando **todas** as dimensões que faltam estão paradas. Sai do
+  bloco 2 e vai para `DaySession.waiting`, com as causas (`nota_da_jane`, `sem_problemas`), a
+  hora da Explicação pendente em `since` (`null` sem ela) e o motivo. Se sobra uma dimensão
+  que dá para fazer, ele fica no bloco 2 e o `reason` dele ganha a linha da dimensão parada.
+  Como a Compreensão conceitual e a Autonomia sempre se aplicam e nunca param, o aguardando já
+  abriu os dependentes (seção 2).
+- **Aguardando não é estado da Árvore**: é marca da sessão, como "precisa revisar". A
+  revisão e o reforço do Ofício seguem normais. Quando a nota chega (aprovada ou reprovada) ou
+  entram problemas inéditos, o snapshot muda, o plano do dia é refeito (D-099) e o Ofício
+  volta à ordem como antes.
+- O bloco 2 com Ofícios aguardando diz quantos ficaram de fora.
+- **Limite conhecido:** dimensão sem nenhum item cadastrado (por exemplo, a Explicação) não
+  para o Ofício; a importação já avisa a falta.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
   Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
   itens entram.
@@ -473,6 +515,9 @@ Casos de borda obrigatórios:
   é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
   13 e 12 na Curta.
 - Nenhum Ofício disponível nem em andamento: bloco 2 pulado com motivo.
+- Todos os candidatos aguardando: bloco 2 pulado com "nenhum Ofício para estudar: N
+  aguardando", e `waiting` com todos; os blocos 1, 3 e 4 seguem normais. O tempo do bloco 2
+  não vai para outro bloco.
 - Tudo Dominado e nada vencido: sessão com os 4 blocos pulados e um `reason`
   geral ("nada a estudar agora").
 - `mode` curta com bloco 1, 3 ou 4 que, pela metade, não comporta nenhum item:

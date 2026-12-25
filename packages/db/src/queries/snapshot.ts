@@ -12,7 +12,17 @@ import type {
 import { asc, eq, getTableColumns, isNull, sql, type AnyColumn } from 'drizzle-orm';
 import type { Db } from '../client';
 import { correctOf } from '../derive-memory';
-import { items, memoryStates, proofs, reviewLogs, skillPrereqs, skills, subjects } from '../schema';
+import {
+  explanationGrades,
+  imports,
+  items,
+  memoryStates,
+  proofs,
+  reviewLogs,
+  skillPrereqs,
+  skills,
+  subjects,
+} from '../schema';
 
 // Junta as linhas do mesmo dono, mantendo a ordem em que vieram.
 function groupBy<Row, Value>(
@@ -72,72 +82,78 @@ export async function getStateSnapshot(
   timezone: string,
 ): Promise<StateSnapshot> {
   // Num lote só: as consultas veem o mesmo estado, sem tentativa gravada no meio.
-  const [subjectRows, skillRows, prereqRows, itemRows, logRows, proofRows] = await db.batch([
-    db
-      .select({ id: subjects.id, weight: subjects.weight, archivedAt: subjects.archivedAt })
-      .from(subjects)
-      .orderBy(asc(subjects.id)),
-    db
-      .select({
-        id: skills.id,
-        subjectId: skills.subjectId,
-        name: skills.name,
-        depth: skills.depth,
-        notApplicable: skills.notApplicableJson,
-        estimatedMinutes: skills.estimatedMinutes,
-        hasStudy,
-      })
-      .from(skills)
-      .orderBy(asc(skills.id)),
-    db
-      .select({ skillId: skillPrereqs.skillId, prereqId: skillPrereqs.prereqId })
-      .from(skillPrereqs)
-      .orderBy(asc(skillPrereqs.skillId), asc(skillPrereqs.prereqId)),
-    // Item arquivado sai da fila; as tentativas dele continuam contando.
-    db
-      .select({
-        itemId: items.id,
-        skillId: items.skillId,
-        kind: items.kind,
-        dimension: items.dimension,
-        category: items.category,
-        card: getTableColumns(memoryStates),
-      })
-      .from(items)
-      .leftJoin(memoryStates, eq(memoryStates.itemId, items.id))
-      .where(isNull(items.archivedAt))
-      .orderBy(asc(items.id)),
-    db
-      .select({
-        id: reviewLogs.id,
-        skillId: reviewLogs.skillId,
-        itemId: reviewLogs.itemId,
-        itemKind: items.kind,
-        dimension: items.dimension,
-        at: reviewLogs.reviewedAt,
-        correct: reviewLogs.correct,
-        viewedSolution: reviewLogs.viewedSolution,
-        grade: reviewLogs.grade,
-        attempt: reviewLogs.attempt,
-        response: reviewLogs.response,
-        options: items.optionsJson,
-        roundId: reviewLogs.roundId,
-      })
-      .from(reviewLogs)
-      .innerJoin(items, eq(items.id, reviewLogs.itemId))
-      .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id)),
-    db
-      .select({
-        skillId: proofs.skillId,
-        kind: proofs.kind,
-        at: proofs.earnedAt,
-        reviewLogId: proofs.reviewLogId,
-        itemId: reviewLogs.itemId,
-      })
-      .from(proofs)
-      .innerJoin(reviewLogs, eq(reviewLogs.id, proofs.reviewLogId))
-      .orderBy(asc(proofs.skillId), asc(proofs.kind)),
-  ]);
+  const [subjectRows, skillRows, prereqRows, itemRows, logRows, proofRows, gradeRows] =
+    await db.batch([
+      db
+        .select({ id: subjects.id, weight: subjects.weight, archivedAt: subjects.archivedAt })
+        .from(subjects)
+        .orderBy(asc(subjects.id)),
+      db
+        .select({
+          id: skills.id,
+          subjectId: skills.subjectId,
+          name: skills.name,
+          depth: skills.depth,
+          notApplicable: skills.notApplicableJson,
+          estimatedMinutes: skills.estimatedMinutes,
+          hasStudy,
+        })
+        .from(skills)
+        .orderBy(asc(skills.id)),
+      db
+        .select({ skillId: skillPrereqs.skillId, prereqId: skillPrereqs.prereqId })
+        .from(skillPrereqs)
+        .orderBy(asc(skillPrereqs.skillId), asc(skillPrereqs.prereqId)),
+      // Item arquivado sai da fila; as tentativas dele continuam contando.
+      db
+        .select({
+          itemId: items.id,
+          skillId: items.skillId,
+          kind: items.kind,
+          dimension: items.dimension,
+          category: items.category,
+          card: getTableColumns(memoryStates),
+        })
+        .from(items)
+        .leftJoin(memoryStates, eq(memoryStates.itemId, items.id))
+        .where(isNull(items.archivedAt))
+        .orderBy(asc(items.id)),
+      db
+        .select({
+          id: reviewLogs.id,
+          skillId: reviewLogs.skillId,
+          itemId: reviewLogs.itemId,
+          itemKind: items.kind,
+          dimension: items.dimension,
+          at: reviewLogs.reviewedAt,
+          correct: reviewLogs.correct,
+          viewedSolution: reviewLogs.viewedSolution,
+          grade: reviewLogs.grade,
+          attempt: reviewLogs.attempt,
+          response: reviewLogs.response,
+          options: items.optionsJson,
+          roundId: reviewLogs.roundId,
+        })
+        .from(reviewLogs)
+        .innerJoin(items, eq(items.id, reviewLogs.itemId))
+        .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id)),
+      db
+        .select({
+          skillId: proofs.skillId,
+          kind: proofs.kind,
+          at: proofs.earnedAt,
+          reviewLogId: proofs.reviewLogId,
+          itemId: reviewLogs.itemId,
+        })
+        .from(proofs)
+        .innerJoin(reviewLogs, eq(reviewLogs.id, proofs.reviewLogId))
+        .orderBy(asc(proofs.skillId), asc(proofs.kind)),
+      // Só a hora da importação: a nota passa a valer quando chega ao app (D-091).
+      db
+        .select({ reviewLogId: explanationGrades.reviewLogId, importedAt: imports.ranAt })
+        .from(explanationGrades)
+        .innerJoin(imports, eq(imports.id, explanationGrades.importId)),
+    ]);
 
   const prereqsBySkill = groupBy(
     prereqRows,
@@ -166,6 +182,13 @@ export async function getStateSnapshot(
     (log) => log.skillId,
     (log) => log.at,
   );
+
+  // A Explicação espera a nota até a importação dela, se não teve a solução vista (D-119).
+  const gradedAt = new Map(gradeRows.map((row) => [row.reviewLogId, row.importedAt]));
+  const isGraded = (logId: string) => {
+    const importedAt = gradedAt.get(logId);
+    return importedAt !== undefined && Date.parse(importedAt) <= Date.parse(now);
+  };
 
   return {
     now,
@@ -196,6 +219,7 @@ export async function getStateSnapshot(
       writtenChars: log.options === null ? (log.response ?? '').trim().length : 0,
       roundId: log.roundId,
       proofsEarned: proofsByLog.get(log.id) ?? [],
+      awaitingGrade: log.dimension === 'explicacao' && !log.viewedSolution && !isGraded(log.id),
     })),
   };
 }

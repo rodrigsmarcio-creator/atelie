@@ -120,6 +120,11 @@ os dependentes), **Dominado** (todas as dimensões que se aplicam).
 **Precisa revisar** — marcador de um Ofício com alguma prova que se aplica cuja
 recuperabilidade média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
 
+**Aguardando** — marca da sessão, não estado da Árvore: Ofício sem nada que o aluno possa
+fazer nele hoje, porque as provas que faltam esperam a nota da Jane na Explicação ou
+problemas inéditos. Sai da matéria nova e volta sozinho quando a nota ou os problemas chegam
+(D-119).
+
 **Desbloqueio** — um Ofício abre quando cada pré-requisito tem pelo menos 2
 dimensões diferentes provadas, uma delas a Compreensão conceitual.
 

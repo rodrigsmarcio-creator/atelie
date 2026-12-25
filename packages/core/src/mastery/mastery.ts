@@ -5,7 +5,7 @@ import type { ISODate, Mastery, ProofKind, SkillState } from '../types';
 // Domínio e confiança de um Ofício (docs/03-gregor.md, seção 1; C-01, C-15, C-18).
 
 // As 5 dimensões, na ordem em que o doc as apresenta, com o nome que aparece na tela.
-const DIMENSION_NAMES: Record<ProofKind, string> = {
+export const DIMENSION_NAMES: Record<ProofKind, string> = {
   conceitual: 'Compreensão conceitual',
   fluencia: 'Fluência procedimental',
   problemas: 'Resolução de problemas',

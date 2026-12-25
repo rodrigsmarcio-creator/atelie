@@ -100,6 +100,8 @@ export interface Attempt {
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
   roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
+  // Explicação sem solução vista e sem nota da Jane importada até `now`; false no resto (D-119).
+  awaitingGrade: boolean;
 }
 
 export interface StateSnapshot {
@@ -184,10 +186,22 @@ export interface SessionBlock {
 export type ParamValue =
   number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
+// Por que um Ofício está aguardando (D-119).
+export type WaitCause = 'nota_da_jane' | 'sem_problemas';
+
+// Ofício candidato ao bloco 2 sem nada que o aluno possa fazer nele hoje. Não é estado da Árvore.
+export interface WaitingSkill {
+  skillId: ULID;
+  causes: WaitCause[]; // na ordem das dimensões
+  since: ISODate | null; // hora da Explicação que espera a nota; null sem ela
+  reason: string[];
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

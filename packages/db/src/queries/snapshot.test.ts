@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { baseRows, insertRow, openMigratedDrizzle, type Row } from '../test-db';
 import { getStateSnapshot } from './snapshot';
 
@@ -168,4 +168,51 @@ test('Explicação: `correct` sai null, mesmo com 1 gravado, e não vira erro; a
     [false, 'rodada'],
   ]);
   expect(skills[0]?.errors).toHaveLength(1);
+});
+
+describe('Explicação esperando a nota (awaitingGrade)', () => {
+  const addExplanation = () =>
+    insertRow(db.$client, 'items', {
+      ...baseRows.items,
+      id: 'texto',
+      kind: 'aberta',
+      options_json: null,
+      dimension: 'explicacao',
+      followup: 'E se...?',
+      rubric_json: '{}',
+    });
+  const addGrade = (ranAt: string) =>
+    insertRow(db.$client, 'imports', { ...baseRows.imports, ran_at: ranAt }).then(() =>
+      insertRow(db.$client, 'explanation_grades', baseRows.explanation_grades),
+    );
+  const awaiting = async () => (await snapshot()).attempts.map((a) => a.awaitingGrade);
+
+  beforeEach(async () => {
+    await addContent();
+    await addExplanation();
+  });
+
+  test('sem nota: aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    expect(await awaiting()).toEqual([true]);
+  });
+
+  test('com a nota importada até `now`: não aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    await addGrade(NOW);
+    expect(await awaiting()).toEqual([false]);
+  });
+
+  test('com a nota importada depois de `now`: ainda aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0 });
+    await addGrade('2026-01-10T12:00:01.000Z');
+    expect(await awaiting()).toEqual([true]);
+  });
+
+  test('com a solução vista ou em outra dimensão: não aguarda', async () => {
+    await addLog('log-1', { item_id: 'texto', correct: 0, viewed_solution: 1 });
+    await addLog('log-2', { correct: 0 });
+    await addLog('log-3', { correct: 1 });
+    expect(await awaiting()).toEqual([false, false, false]);
+  });
 });

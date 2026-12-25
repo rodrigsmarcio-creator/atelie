@@ -110,12 +110,13 @@ export interface StateSnapshot {
   skills: SkillState[];        // Ofícios com nome, provas, erros e pré-requisitos
   memory: MemoryItem[];        // itens com o cartão do FSRS, ou null
   subjects: SubjectState[];    // matéria, peso e se está arquivada
-  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação
+  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação, `awaitingGrade` sem nota
 }
 export interface DaySession {
   generatedAt: string;
   mode: 'completa' | 'curta';
   blocks: SessionBlock[];      // 4 blocos; cada item com reason: string[]
+  waiting: WaitingSkill[];     // Ofícios aguardando, fora do bloco 2, com o motivo (D-119)
   reason: string[];            // resumo, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // auditoria; aceita lista e objeto de números
 }

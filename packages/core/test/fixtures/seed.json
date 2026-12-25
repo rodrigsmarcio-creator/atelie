@@ -1432,7 +1432,8 @@
       "roundId": null,
       "proofsEarned": [
         "autonomia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1445,7 +1446,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1458,7 +1460,8 @@
       "cardTry": null,
       "writtenChars": 11,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1471,7 +1474,8 @@
       "cardTry": null,
       "writtenChars": 12,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1484,7 +1488,8 @@
       "cardTry": null,
       "writtenChars": 9,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1497,7 +1502,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1510,7 +1516,8 @@
       "cardTry": null,
       "writtenChars": 21,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1523,7 +1530,8 @@
       "cardTry": null,
       "writtenChars": 17,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1536,7 +1544,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1551,7 +1560,8 @@
       "roundId": null,
       "proofsEarned": [
         "conceitual"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1564,7 +1574,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1577,7 +1588,8 @@
       "cardTry": null,
       "writtenChars": 14,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1590,7 +1602,8 @@
       "cardTry": null,
       "writtenChars": 14,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1605,7 +1618,8 @@
       "roundId": null,
       "proofsEarned": [
         "fluencia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1618,7 +1632,8 @@
       "cardTry": null,
       "writtenChars": 15,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1631,7 +1646,8 @@
       "cardTry": null,
       "writtenChars": 1,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1644,7 +1660,8 @@
       "cardTry": null,
       "writtenChars": 10,
       "roundId": "SEEDROUND00000000000000001",
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1657,7 +1674,8 @@
       "cardTry": null,
       "writtenChars": 17,
       "roundId": "SEEDROUND00000000000000001",
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1670,7 +1688,8 @@
       "cardTry": null,
       "writtenChars": 30,
       "roundId": "SEEDROUND00000000000000001",
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1683,7 +1702,8 @@
       "cardTry": null,
       "writtenChars": 66,
       "roundId": "SEEDROUND00000000000000001",
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1698,7 +1718,8 @@
       "roundId": "SEEDROUND00000000000000001",
       "proofsEarned": [
         "problemas"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1713,7 +1734,8 @@
       "roundId": null,
       "proofsEarned": [
         "explicacao"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1726,7 +1748,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1739,7 +1762,8 @@
       "cardTry": null,
       "writtenChars": 73,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -1752,7 +1776,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1767,7 +1792,8 @@
       "roundId": null,
       "proofsEarned": [
         "autonomia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1780,7 +1806,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1793,7 +1820,8 @@
       "cardTry": null,
       "writtenChars": 34,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1808,7 +1836,8 @@
       "roundId": null,
       "proofsEarned": [
         "autonomia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1821,7 +1850,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1834,7 +1864,8 @@
       "cardTry": null,
       "writtenChars": 19,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1847,7 +1878,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1862,7 +1894,8 @@
       "roundId": null,
       "proofsEarned": [
         "conceitual"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1875,7 +1908,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1890,7 +1924,8 @@
       "roundId": null,
       "proofsEarned": [
         "conceitual"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1903,7 +1938,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -1916,7 +1952,8 @@
       "cardTry": null,
       "writtenChars": 116,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1929,7 +1966,8 @@
       "cardTry": null,
       "writtenChars": 83,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -1942,7 +1980,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDRED0100000000000000000",
@@ -1957,7 +1996,8 @@
       "roundId": null,
       "proofsEarned": [
         "autonomia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDRED0100000000000000000",
@@ -1970,7 +2010,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDRED0100000000000000000",
@@ -1983,7 +2024,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDRED0100000000000000000",
@@ -1996,7 +2038,8 @@
       "cardTry": null,
       "writtenChars": 12,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDRED0100000000000000000",
@@ -2009,7 +2052,8 @@
       "cardTry": null,
       "writtenChars": 81,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2024,7 +2068,8 @@
       "roundId": null,
       "proofsEarned": [
         "autonomia"
-      ]
+      ],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2037,7 +2082,8 @@
       "cardTry": null,
       "writtenChars": 37,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2050,7 +2096,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2063,7 +2110,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2076,7 +2124,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2089,7 +2138,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2102,7 +2152,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2115,7 +2166,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2128,7 +2180,8 @@
       "cardTry": null,
       "writtenChars": 11,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2141,7 +2194,8 @@
       "cardTry": null,
       "writtenChars": 12,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2154,7 +2208,8 @@
       "cardTry": null,
       "writtenChars": 9,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2167,7 +2222,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2180,7 +2236,8 @@
       "cardTry": null,
       "writtenChars": 21,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2193,7 +2250,8 @@
       "cardTry": null,
       "writtenChars": 17,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2206,7 +2264,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2219,7 +2278,8 @@
       "cardTry": null,
       "writtenChars": 14,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2232,7 +2292,8 @@
       "cardTry": null,
       "writtenChars": 14,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2245,7 +2306,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2258,7 +2320,8 @@
       "cardTry": null,
       "writtenChars": 15,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2271,7 +2334,8 @@
       "cardTry": null,
       "writtenChars": 1,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2284,7 +2348,8 @@
       "cardTry": null,
       "writtenChars": 10,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2297,7 +2362,8 @@
       "cardTry": null,
       "writtenChars": 17,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2310,7 +2376,8 @@
       "cardTry": null,
       "writtenChars": 13,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2323,7 +2390,8 @@
       "cardTry": null,
       "writtenChars": 66,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2336,7 +2404,8 @@
       "cardTry": null,
       "writtenChars": 14,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2349,7 +2418,8 @@
       "cardTry": null,
       "writtenChars": 413,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2362,7 +2432,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2375,7 +2446,8 @@
       "cardTry": null,
       "writtenChars": 73,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2388,7 +2460,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2401,7 +2474,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2414,7 +2488,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2427,7 +2502,8 @@
       "cardTry": null,
       "writtenChars": 34,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2440,7 +2516,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2453,7 +2530,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2466,7 +2544,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2479,7 +2558,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2492,7 +2572,8 @@
       "cardTry": null,
       "writtenChars": 19,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2505,7 +2586,8 @@
       "cardTry": null,
       "writtenChars": 37,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2518,7 +2600,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2531,7 +2614,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2544,7 +2628,8 @@
       "cardTry": null,
       "writtenChars": 83,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2557,7 +2642,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2570,7 +2656,8 @@
       "cardTry": null,
       "writtenChars": 13,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0300000000000000000",
@@ -2583,7 +2670,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2596,7 +2684,8 @@
       "cardTry": null,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2609,7 +2698,8 @@
       "cardTry": null,
       "writtenChars": 30,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2622,7 +2712,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2635,7 +2726,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0200000000000000000",
@@ -2648,7 +2740,8 @@
       "cardTry": null,
       "writtenChars": 116,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0400000000000000000",
@@ -2661,7 +2754,8 @@
       "cardTry": null,
       "writtenChars": 37,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     },
     {
       "skillId": "SEEDCAL0100000000000000000",
@@ -2674,7 +2768,8 @@
       "cardTry": 1,
       "writtenChars": 0,
       "roundId": null,
-      "proofsEarned": []
+      "proofsEarned": [],
+      "awaitingGrade": false
     }
   ]
 }

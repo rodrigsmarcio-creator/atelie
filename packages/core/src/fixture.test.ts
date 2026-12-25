@@ -99,6 +99,7 @@ const attempt = shaped<Attempt>({
   writtenChars: count,
   roundId: nullOr(text),
   proofsEarned: listOf(proofKind),
+  awaitingGrade: bool,
 });
 const snapshotShape: Shape<StateSnapshot> = {
   now: iso,

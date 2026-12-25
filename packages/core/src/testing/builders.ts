@@ -88,6 +88,7 @@ export function makeAttempt(
     writtenChars: 0,
     roundId: null,
     proofsEarned: [],
+    awaitingGrade: false,
     ...overrides,
   };
 }

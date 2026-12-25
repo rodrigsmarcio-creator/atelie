@@ -128,7 +128,10 @@ erro recente.
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
 com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não cabe
-entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
+entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093).
+Ofício cujas provas que faltam estão todas paradas (Explicação esperando a nota da Jane, sem problemas
+inéditos para a rodada) fica **aguardando**: sai do bloco 2 para `DaySession.waiting`, com causa e
+motivo, e o próximo entra; não é estado da Árvore (D-119; hipótese, sem C-xx). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

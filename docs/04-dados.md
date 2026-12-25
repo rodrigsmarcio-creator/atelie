@@ -200,7 +200,8 @@ histórico inteiro do Ofício pelo `review_logs(skill_id, reviewed_at)`.
 
 A prova Explicação depende da avaliação da Jane, feita fora do app e trazida
 pela importação (D-043). Enquanto a tentativa não tem linha aqui, ela fica
-"aguardando avaliação" e não conta.
+"aguardando avaliação" e não conta. O snapshot do Gregor marca `awaitingGrade` na tentativa
+de Explicação sem solução vista e sem nota importada até `now` (`imports.ran_at`, D-119).
 
 | coluna | tipo | regra |
 |---|---|---|
