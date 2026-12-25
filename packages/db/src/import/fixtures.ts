@@ -342,3 +342,125 @@ export const exampleCursoEstudo = {
   ],
   items: [],
 };
+
+// "Exemplo com armadilhas" do doc: um Ofício com três exercícios e uma armadilha para cada
+// um. Num banco vazio passa só com os avisos dos mínimos.
+export const exampleArmadilhas = {
+  version: 1,
+  generated_at: '2026-12-25T09:00:00Z',
+  generated_by: 'claude-code/atelie-conteudo',
+  subject: {
+    id: '01JCXAM0000000000000SUBJ01',
+    name: 'Cálculo I',
+    short_name: 'Cálculo',
+    color: '#5b8fd9',
+    icon: 'sigma',
+  },
+  skills: [
+    {
+      id: '01JCXAM0000000000000SK0001',
+      name: 'Derivadas',
+      description: 'Definição pela reta tangente, regras básicas, produto e quociente.',
+      icon: 'func',
+      depth: 1,
+      lane: 0,
+      estimated_minutes: 30,
+      prereqs: [],
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+  ],
+  items: [
+    {
+      id: '01JCXAM0000000000000IT0101',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'multipla_escolha',
+      dimension: 'fluencia',
+      expected_seconds: 30,
+      prompt: 'Calcule a derivada de f(x) = x³.',
+      options: ['x²', '3x²', '3x³', 'x⁴/4'],
+      answer: 1,
+      explanation:
+        'Pela regra da potência, o expoente desce multiplicando e diminui 1: 3x². A alternativa 3x³ multiplica pelo expoente mas esquece de diminuí-lo, que é o erro mais comum.',
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+    {
+      id: '01JCXAM0000000000000IT0102',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'multipla_escolha',
+      dimension: 'conceitual',
+      evidence: 'reconhecimento',
+      prompt: "O que f'(a) representa no gráfico de f?",
+      options: [
+        'O valor de f no ponto a',
+        'A inclinação da reta tangente ao gráfico em a',
+        'A área sob o gráfico até a',
+        'O ponto em que o gráfico corta o eixo x',
+      ],
+      answer: 1,
+      explanation:
+        "A derivada em a é a taxa de variação instantânea, que no gráfico é a inclinação da reta tangente em a. Confundir f'(a) com f(a) é o equívoco mais comum.",
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+    {
+      id: '01JCXAM0000000000000IT0103',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'aberta',
+      prompt: 'Derive f(x) = 4x² − 5x.',
+      answer: "f'(x) = 8x − 5",
+      explanation:
+        'Cada termo se deriva separado: 4x² dá 8x e −5x dá −5. Tratar −5x como constante e escrever só 8x é o erro mais comum.',
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+    {
+      id: '01JCXAM0000000000000IT0104',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'cartao',
+      trap_of: '01JCXAM0000000000000IT0101',
+      trap_lure: 0,
+      prompt: 'Qual é a derivada de g(x) = x⁵?',
+      options: ['5x⁵', '5x⁴', 'x⁴', 'x⁶/6'],
+      answer: 1,
+      explanation:
+        '5x⁵ parece certa porque o 5 desceu multiplicando, mas o expoente precisa diminuir 1: o certo é 5x⁴. É o mesmo equívoco do exercício de origem.',
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+    {
+      id: '01JCXAM0000000000000IT0105',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'cartao',
+      trap_of: '01JCXAM0000000000000IT0102',
+      trap_lure: 2,
+      prompt: "Se f(2) = 7 e f'(2) = 3, o que vale perto de x = 2?",
+      options: [
+        'f cresce cerca de 3 por unidade de x',
+        'f vale 3 em x = 2',
+        'f cresce cerca de 7 por unidade de x',
+        'f é constante perto de 2',
+      ],
+      answer: 0,
+      explanation:
+        "A 7 parece certa porque é um número dado sobre o ponto 2, mas 7 é o valor de f, não a inclinação. A taxa de variação é f'(2) = 3.",
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+    {
+      id: '01JCXAM0000000000000IT0106',
+      skill_id: '01JCXAM0000000000000SK0001',
+      kind: 'cartao',
+      trap_of: '01JCXAM0000000000000IT0103',
+      trap_lure: 3,
+      prompt: 'Qual é a derivada de h(x) = 3x² + 7x?',
+      options: ['6x + 7', '3x + 7', '6x² + 7', '6x'],
+      answer: 0,
+      explanation:
+        '6x parece certa porque derivou bem o primeiro termo, mas 7x não é constante: a derivada dele é 7. O certo é 6x + 7.',
+      origin: 'ia',
+      reviewed_by_user: false,
+    },
+  ],
+};

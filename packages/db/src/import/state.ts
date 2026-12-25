@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { items, materials, programs, skillPrereqs, skills, subjects } from '../schema';
 import type { ExistingItem } from './check';
@@ -18,8 +18,17 @@ export type StateSkill = {
 
 export type StateExam = Pick<
   typeof items.$inferSelect,
-  'kind' | 'dimension' | 'category' | 'evidence' | 'expectedSeconds'
+  'kind' | 'dimension' | 'category' | 'evidence' | 'expectedSeconds' | 'trapOf'
 > & { answered: boolean };
+
+// Exercício do banco que uma armadilha do arquivo aponta como origem (recusa 29).
+export type TrapOrigin = Pick<typeof items.$inferSelect, 'skillId' | 'kind' | 'dimension'> & {
+  archived: boolean;
+};
+
+// Armadilha do banco, arquivada ou não, cuja origem é um item do arquivo ou uma origem
+// citada por ele: conta as 3 por origem e trava a origem que deixaria de ser exercício.
+export type StateTrap = { id: string; trapOf: string; archived: boolean };
 
 export type ImportState = {
   // Matéria que já tem o ID do arquivo e matéria que já tem o nome dele.
@@ -38,6 +47,10 @@ export type ImportState = {
   itemOwners: ReadonlyMap<string, string>;
   // Os campos de prova de cada um desses itens, e se ele já tem tentativa.
   itemExams: ReadonlyMap<string, StateExam>;
+  // Origens das armadilhas do arquivo que existem no banco, arquivadas ou não.
+  trapOrigins: ReadonlyMap<string, TrapOrigin>;
+  // Armadilhas do banco ligadas aos itens do arquivo ou às origens citadas.
+  traps: readonly StateTrap[];
   // Materiais citados por ID no arquivo que existem no banco.
   materialIds: ReadonlySet<string>;
   // Materiais citados por nome (nome exato = `path` ou `url`) que já existem, com o ID.
@@ -59,6 +72,8 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
   ]);
   const itemSkills = unique([...fileSkillIds, ...itemSkillIds]);
   const fileItemIds = file.items.map((item) => item.id);
+  const originIds = unique(file.items.flatMap((item) => item.trap_of ?? []));
+  const trapTargets = unique([...fileItemIds, ...originIds]);
   const cited = citedMaterials(file);
   const lowerNames = cited.names.map((name) => name.toLowerCase());
 
@@ -104,6 +119,7 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
             dimension: items.dimension,
             evidence: items.evidence,
             category: items.category,
+            trap_of: items.trapOf,
           })
           .from(items)
           .where(and(inArray(items.skillId, itemSkills), isNull(items.archivedAt)))
@@ -120,6 +136,7 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
             category: items.category,
             evidence: items.evidence,
             expectedSeconds: items.expectedSeconds,
+            trapOf: items.trapOf,
             // Nomes por extenso: num SELECT de uma tabela só, o Drizzle tira o prefixo das
             // colunas, e `id` viraria o da tentativa.
             answered:
@@ -129,6 +146,28 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
           })
           .from(items)
           .where(inArray(items.id, fileItemIds))
+      : [];
+
+  const originRows =
+    originIds.length > 0
+      ? await db
+          .select({
+            id: items.id,
+            skillId: items.skillId,
+            kind: items.kind,
+            dimension: items.dimension,
+            archivedAt: items.archivedAt,
+          })
+          .from(items)
+          .where(inArray(items.id, originIds))
+      : [];
+
+  const trapRows =
+    trapTargets.length > 0
+      ? await db
+          .select({ id: items.id, trapOf: items.trapOf, archivedAt: items.archivedAt })
+          .from(items)
+          .where(and(isNotNull(items.trapOf), inArray(items.trapOf, trapTargets)))
       : [];
 
   // Materiais pelo ID citado e pelo nome citado, sem diferenciar maiúsculas (o
@@ -176,6 +215,15 @@ export async function loadImportState(db: Db, file: ContentFile): Promise<Import
     })),
     itemOwners: new Map(ownerRows.map((row) => [row.id, row.skillId])),
     itemExams: new Map(ownerRows.map((row) => [row.id, row])),
+    trapOrigins: new Map(
+      originRows.map(({ id, archivedAt, ...origin }) => [
+        id,
+        { ...origin, archived: archivedAt !== null },
+      ]),
+    ),
+    traps: trapRows.flatMap(({ id, trapOf, archivedAt }) =>
+      trapOf === null ? [] : [{ id, trapOf, archived: archivedAt !== null }],
+    ),
     materialIds: new Set(
       materialRows.filter((row) => cited.ids.includes(row.id)).map((row) => row.id),
     ),

@@ -30,6 +30,7 @@ export type ExistingItem = {
   dimension: Dimension | null;
   evidence: Evidence | null;
   category: Category | null;
+  trap_of: string | null;
 };
 
 export type ExistingSkill = { id: string; not_applicable: readonly NotApplicableDimension[] };
@@ -133,10 +134,12 @@ function checkRepeatedPrompts(file: ContentFile, warnings: CheckIssue[]): void {
 }
 
 type CountedItem = {
+  id: string;
   kind: ItemKind;
   dimension: Dimension | null;
   evidence: Evidence | null;
   category: Category | null;
+  trap_of: string | null;
 };
 
 // O que um Ofício terá depois da importação: itens do arquivo mais os do banco,
@@ -146,15 +149,30 @@ function itemsAfterImport(file: ContentFile, existing: ExistingContext, skillId:
   const fromFile: CountedItem[] = file.items
     .filter((item) => item.skill_id === skillId)
     .map((item) => ({
+      id: item.id,
       kind: item.kind,
       dimension: item.dimension ?? null,
       evidence: item.evidence ?? null,
       category: item.category ?? null,
+      trap_of: item.trap_of ?? null,
     }));
   const fromDb: CountedItem[] = (existing.items ?? []).filter(
     (item) => item.skill_id === skillId && !fileIds.has(item.id),
   );
   return [...fromFile, ...fromDb];
+}
+
+// Ofício com alguma armadilha e exercícios sem nenhuma: o Gregor usa outro exercício do
+// mesmo Ofício e dimensão no lugar (D-124). Sem armadilha nenhuma, é o conteúdo de antes
+// delas, e não avisa.
+function trapCoverage(items: readonly CountedItem[], traps: readonly CountedItem[]): string | null {
+  if (traps.length === 0) return null;
+  const covered = new Set(traps.map((trap) => trap.trap_of));
+  const exercises = items.filter((i) => i.kind !== 'cartao' && i.dimension !== 'explicacao');
+  const missing = exercises.filter((i) => !covered.has(i.id)).length;
+  return missing === 0
+    ? null
+    : `${missing} de ${exercises.length} exercícios sem armadilha (o Gregor usa outro exercício no lugar)`;
 }
 
 // Lacunas que impedem o Ofício de fechar alguma dimensão (D-058).
@@ -225,7 +243,9 @@ function checkSkills(
     const skill = index >= 0 ? file.skills[index] : undefined;
     const label = skill?.name ?? skillId;
     const path = skill ? `skills[${index}]` : 'items';
-    const items = itemsAfterImport(file, existing, skillId);
+    // Armadilha não conta no limite nem nos mínimos: ela só serve à fixação (D-124).
+    const all = itemsAfterImport(file, existing, skillId);
+    const items = all.filter((item) => item.trap_of === null);
     const n = items.length;
 
     if (n < ITEMS_PER_SKILL.min) {
@@ -262,6 +282,11 @@ function checkSkills(
       });
     }
     if (folga !== null) warnings.push({ path, message: `Ofício "${label}": ${folga}` });
+    const coverage = trapCoverage(
+      items,
+      all.filter((item) => item.trap_of !== null),
+    );
+    if (coverage !== null) warnings.push({ path, message: `Ofício "${label}": ${coverage}` });
 
     for (const dimension of NOT_APPLICABLE_DIMENSIONS) {
       const marked = items.filter((i) => i.dimension === dimension).length;
