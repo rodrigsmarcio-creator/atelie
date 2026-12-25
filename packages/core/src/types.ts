@@ -80,6 +80,15 @@ export interface MemoryItem {
   card: MemoryCard | null;
 }
 
+// Armadilha: cartão de alternativas ligado a um exercício do mesmo Ofício (D-113, D-124).
+// Fica fora de `memory`; as tentativas nela entram em `attempts` como cartão.
+export interface TrapItem {
+  itemId: ULID;
+  skillId: ULID;
+  trapOf: ULID; // exercício de origem, nunca arquivado
+  archived: boolean; // armadilha arquivada: sai do uso, mas liga as tentativas dela à origem
+}
+
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
@@ -108,7 +117,8 @@ export interface StateSnapshot {
   now: ISODate;
   timezone: string; // "America/Sao_Paulo"
   skills: SkillState[];
-  memory: MemoryItem[];
+  memory: MemoryItem[]; // itens ativos, sem as armadilhas
+  traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
   attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
 }

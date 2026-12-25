@@ -100,6 +100,7 @@ export function makeState(overrides: Partial<StateSnapshot> = {}): StateSnapshot
     timezone: 'America/Sao_Paulo',
     skills: [],
     memory: [],
+    traps: [],
     subjects: [{ id: 'materia', weight: 100, archived: false }],
     attempts: [],
     ...overrides,

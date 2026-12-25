@@ -70,6 +70,10 @@ a ofensiva e não sobe domínio.
 
 **Cartão** (`kind: 'cartao'`) — item de frente e verso, usado em revisões.
 
+**Armadilha** (`trap_of`) — cartão de alternativas que a Jane escreve para um
+exercício: uma das erradas é o equívoco comum e parece certa. Prova que o acerto
+no reforço fixou (D-113). Nunca dá prova nem entra como cartão comum na sessão.
+
 **Importação** (`import`) — o único caminho de entrada de conteúdo: JSON
 validado por Zod, idempotente por ULID.
 

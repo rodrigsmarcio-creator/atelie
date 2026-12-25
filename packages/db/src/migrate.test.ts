@@ -1,9 +1,9 @@
 import { createClient, type Client } from '@libsql/client';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, describe, expect, test } from 'vitest';
 import { readDatabaseEnv, runMigrations } from './migrate';
-import { openMigratedDb, seedEveryTable } from './test-db';
+import { baseRows, insertRow, openMigratedDb, seedEveryTable } from './test-db';
 
 // Banco em memória: sem arquivo para apagar (no Windows o libsql só solta o
 // arquivo quando o processo termina). As regras das tabelas contra o banco
@@ -13,10 +13,10 @@ const client = createClient({ url: ':memory:' });
 afterAll(() => client.close());
 
 // O down é escrito à mão e o drizzle não o conhece (D-064): o teste o roda.
-const DOWN_0000 = readFileSync(
-  fileURLToPath(new URL('../drizzle/0000_schema_v1.down.sql', import.meta.url)),
-  'utf8',
-);
+const readDown = (tag: string) =>
+  readFileSync(fileURLToPath(new URL(`../drizzle/${tag}.down.sql`, import.meta.url)), 'utf8');
+const DOWN_0000 = readDown('0000_schema_v1');
+const DOWN_0001 = readDown('0001_armadilhas');
 
 async function tableNames(db: Client = client) {
   const result = await db.execute(
@@ -104,6 +104,95 @@ test('depois do down, a 0000 se aplica de novo e as tabelas voltam vazias', asyn
   } finally {
     db.close();
   }
+});
+
+describe('0001_armadilhas', () => {
+  const TRIGGERS = [
+    'items_trap_origin_insert',
+    'items_trap_origin_locked',
+    'items_trap_origin_update',
+  ];
+  const ARCHIVED_BEFORE = '2026-01-05T12:00:00.000Z';
+
+  async function itemColumns(db: Client) {
+    const { rows } = await db.execute('PRAGMA table_info(items)');
+    return rows.map((row) => String(row['name']));
+  }
+
+  async function triggerNames(db: Client) {
+    const { rows } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+    );
+    return rows.map((row) => String(row['name']));
+  }
+
+  async function migrationCount(db: Client) {
+    const { rows } = await db.execute('SELECT count(*) AS n FROM __drizzle_migrations');
+    return Number(rows[0]?.['n']);
+  }
+
+  // Banco com tudo da base, uma armadilha ativa e uma já arquivada, e o down da 0001 rodado.
+  async function withTrapsThenDown() {
+    const db = await openMigratedDb();
+    await seedEveryTable(db);
+    const trap = {
+      ...baseRows.items,
+      kind: 'cartao',
+      answer: '0',
+      trap_of: 'item-1',
+      trap_lure: 2,
+    };
+    await insertRow(db, 'items', { ...trap, id: 'trap-1' });
+    await insertRow(db, 'items', { ...trap, id: 'trap-2', archived_at: ARCHIVED_BEFORE });
+    await db.executeMultiple(DOWN_0001);
+    return db;
+  }
+
+  test('o up acrescenta as duas colunas e os três gatilhos', async () => {
+    const db = await openMigratedDb();
+    try {
+      expect(await itemColumns(db)).toEqual(expect.arrayContaining(['trap_of', 'trap_lure']));
+      expect(await triggerNames(db)).toEqual(TRIGGERS);
+      expect(await migrationCount(db)).toBe(2);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('o down arquiva as armadilhas, tira colunas, gatilhos e o registro, e guarda o resto', async () => {
+    const db = await withTrapsThenDown();
+    try {
+      expect(await itemColumns(db)).not.toContain('trap_of');
+      expect(await itemColumns(db)).not.toContain('trap_lure');
+      expect(await triggerNames(db)).toEqual([]);
+      expect(await migrationCount(db)).toBe(1);
+      const { rows } = await db.execute('SELECT id, archived_at FROM items ORDER BY id');
+      const archived = new Map(rows.map((row) => [row['id'], row['archived_at']]));
+      expect(archived.get('item-1')).toBeNull();
+      expect(archived.get('trap-1')).toEqual(expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/));
+      expect(archived.get('trap-2')).toBe(ARCHIVED_BEFORE);
+      const { rows: logs } = await db.execute('SELECT count(*) AS n FROM review_logs');
+      expect(logs[0]).toMatchObject({ n: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  test('depois do down, a 0001 se aplica de novo; as armadilhas antigas seguem arquivadas', async () => {
+    const db = await withTrapsThenDown();
+    try {
+      await runMigrations(db);
+      expect(await itemColumns(db)).toEqual(expect.arrayContaining(['trap_of', 'trap_lure']));
+      expect(await triggerNames(db)).toEqual(TRIGGERS);
+      expect(await migrationCount(db)).toBe(2);
+      const { rows } = await db.execute(
+        "SELECT count(*) AS n FROM items WHERE id LIKE 'trap-%' AND trap_of IS NULL AND archived_at IS NOT NULL",
+      );
+      expect(rows[0]).toMatchObject({ n: 2 });
+    } finally {
+      db.close();
+    }
+  });
 });
 
 test('readDatabaseEnv exige DATABASE_URL e só passa o token quando há um', () => {

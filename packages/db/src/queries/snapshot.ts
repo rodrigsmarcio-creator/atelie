@@ -8,8 +8,10 @@ import type {
   ProofKind,
   SkillState,
   StateSnapshot,
+  TrapItem,
 } from '@atelie/core';
-import { asc, eq, getTableColumns, isNull, sql, type AnyColumn } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, isNull, sql, type AnyColumn } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../client';
 import { correctOf } from '../derive-memory';
 import {
@@ -62,6 +64,9 @@ function toCard(row: typeof memoryStates.$inferSelect | null): MemoryCard | null
 // Espaço, tab e quebras de linha: o trim do SQLite, sozinho, só tira espaço.
 const hasText = (column: AnyColumn) =>
   sql`trim(coalesce(${column}, ''), char(32, 9, 10, 13)) <> ''`;
+// O exercício de origem da armadilha (a mesma tabela, outra linha).
+const trapOrigins = alias(items, 'trap_origin');
+
 const hasEntries = (column: AnyColumn) => sql`json_array_length(coalesce(${column}, '[]')) > 0`;
 // Só o sim ou não sai do banco: o texto é grande e o Gregor não o lê.
 const hasStudy = sql`(${hasText(skills.studyExplanation)} OR ${hasText(skills.studyGuidance)}
@@ -82,7 +87,7 @@ export async function getStateSnapshot(
   timezone: string,
 ): Promise<StateSnapshot> {
   // Num lote só: as consultas veem o mesmo estado, sem tentativa gravada no meio.
-  const [subjectRows, skillRows, prereqRows, itemRows, logRows, proofRows, gradeRows] =
+  const [subjectRows, skillRows, prereqRows, itemRows, trapRows, logRows, proofRows, gradeRows] =
     await db.batch([
       db
         .select({ id: subjects.id, weight: subjects.weight, archivedAt: subjects.archivedAt })
@@ -104,7 +109,8 @@ export async function getStateSnapshot(
         .select({ skillId: skillPrereqs.skillId, prereqId: skillPrereqs.prereqId })
         .from(skillPrereqs)
         .orderBy(asc(skillPrereqs.skillId), asc(skillPrereqs.prereqId)),
-      // Item arquivado sai da fila; as tentativas dele continuam contando.
+      // Item arquivado sai da fila; as tentativas dele continuam contando. A armadilha fica
+      // de fora: ela não é cartão comum (D-124).
       db
         .select({
           itemId: items.id,
@@ -116,7 +122,20 @@ export async function getStateSnapshot(
         })
         .from(items)
         .leftJoin(memoryStates, eq(memoryStates.itemId, items.id))
-        .where(isNull(items.archivedAt))
+        .where(and(isNull(items.archivedAt), isNull(items.trapOf)))
+        .orderBy(asc(items.id)),
+      // Armadilha de origem arquivada sai; a arquivada fica, marcada, para as tentativas
+      // dela continuarem ligadas à origem.
+      db
+        .select({
+          itemId: items.id,
+          skillId: items.skillId,
+          trapOf: trapOrigins.id,
+          archivedAt: items.archivedAt,
+        })
+        .from(items)
+        .innerJoin(trapOrigins, eq(trapOrigins.id, items.trapOf))
+        .where(isNull(trapOrigins.archivedAt))
         .orderBy(asc(items.id)),
       db
         .select({
@@ -200,6 +219,10 @@ export async function getStateSnapshot(
       errors: errorsBySkill.get(skill.id) ?? [],
     })),
     memory: itemRows.map(({ card, ...item }): MemoryItem => ({ ...item, card: toCard(card) })),
+    traps: trapRows.map(({ archivedAt, ...trap }): TrapItem => ({
+      ...trap,
+      archived: archivedAt !== null,
+    })),
     // Matéria arquivada continua aqui: os Ofícios dela valem como pré-requisito.
     subjects: subjectRows.map(({ id, weight, archivedAt }) => ({
       id,

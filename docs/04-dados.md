@@ -144,9 +144,12 @@ banco não consegue garantir; por isso só esses dois caminhos escrevem aqui.
 | source_material_id | text FK → materials ON DELETE SET NULL | |
 | source_page | integer | |
 | archived_at | text | item errado sai da fila sem apagar histórico |
+| trap_of | text FK → items ON DELETE CASCADE | armadilha: o exercício de origem (D-124). `CHECK (trap_of IS NULL OR (kind = 'cartao' AND options_json IS NOT NULL))` (`items_trap_only_choice_card`); origem do mesmo Ofício e exercício pelos gatilhos abaixo |
+| trap_lure | integer | armadilha: índice 0–3 da alternativa errada que parece certa. `CHECK ((trap_lure IS NULL) = (trap_of IS NULL))` (`items_trap_lure_iff_trap_of`), `CHECK (trap_lure IS NULL OR (trap_lure BETWEEN 0 AND 3 AND CAST(trap_lure AS text) <> answer))` (`items_trap_lure_range`) |
 | created_at, updated_at | | |
 
-Índice: `items(skill_id)`.
+Índice: `items(skill_id)`. Nenhum em `trap_of`: nenhuma consulta filtra por ele (o
+snapshot lê todos os itens; a importação lê pelos Ofícios do arquivo).
 
 **Marcação para as provas** (D-043, D-057). `dimension` substitui o antigo
 `focus` da D-037, que só aceitava `'conceitual'`. Cada campo extra só existe na
@@ -163,6 +166,28 @@ dimensão que o usa, e os `CHECK` acima recusam a combinação errada:
 Qualquer exercício (ME ou aberta) com acerto válido pode conquistar a
 Autonomia, com ou sem `dimension`. Cartão nunca tem `dimension`, porque nunca
 conquista prova (D-037).
+
+**Armadilhas** (D-113, D-124). A armadilha é um cartão de alternativas ligado a
+um exercício (múltipla escolha ou aberta, menos a Explicação) do mesmo Ofício,
+escrito pela Jane para provar que o acerto no reforço fixou. `trap_of` aponta a
+origem, `trap_lure` diz qual alternativa errada parece certa, e a `explanation`
+diz por que ela engana e por que está errada. Cada exercício tem de 0 a 3
+armadilhas ativas (a importação confere). A tentativa numa armadilha é uma linha
+comum de `review_logs`, de cartão: nunca prova e nunca erro do reforço.
+
+Três gatilhos da migration 0001 guardam o que o CHECK não alcança, porque olha
+outra linha (mensagem com o nome do gatilho):
+
+- `items_trap_origin_insert` e `items_trap_origin_update` (`BEFORE INSERT` e
+  `BEFORE UPDATE OF trap_of, skill_id`): a origem é do mesmo Ofício e não é
+  cartão (o que inclui outra armadilha) nem Explicação. Origem inexistente cai na
+  chave estrangeira.
+- `items_trap_origin_locked` (`BEFORE UPDATE OF kind, dimension, skill_id`): o
+  exercício com armadilha não vira cartão nem Explicação e não muda de Ofício. A
+  dimensão pode mudar entre as outras.
+
+O drizzle não conhece gatilho: recriar `items` numa migration futura os apaga, e o
+teste de constraints falha.
 
 ### `review_logs` — o registro bruto. Append-only.
 
@@ -404,6 +429,14 @@ itens que já existiam, atualizados ou idênticos (D-066).
 - Uma migration por mudança lógica, com `down` testado. O `down` é escrito à
   mão em `NNNN_nome.down.sql`, ao lado do `up` (D-064).
 - Nunca editar migration aplicada.
+- `0001_armadilhas` (D-124) acrescenta `items.trap_of` e `items.trap_lure` e os
+  três gatilhos das armadilhas, escrita à mão só com `ADD COLUMN` e `CREATE
+  TRIGGER`: o `drizzle-kit` recria `items` e a cópia lê colunas que ainda não
+  existem. O snapshot e o journal são os gerados. O down arquiva as armadilhas
+  (sem `trap_of` elas virariam cartões comuns), apaga os gatilhos e as colunas
+  (`trap_lure` primeiro) e a linha da 0001 em `__drizzle_migrations` (`created_at`
+  igual ao `when` do journal), para o migrate seguinte aplicá-la de novo. As
+  colunas voltam vazias: as armadilhas arquivadas pelo down ficam arquivadas.
 - Migration inicial (`0000_schema_v1`) cria tudo acima exceto o que a seção
   "Fora do MVP" lista, inclusive `programs`, `subjects.program_id`, os
   `UNIQUE` de `materials` e as colunas `study_*` de `skills` (ATL-123): não há

@@ -10,6 +10,7 @@ import type {
   SkillState,
   StateSnapshot,
   SubjectState,
+  TrapItem,
 } from './types';
 
 // O fixture vem do db (`pnpm db:export-fixture`). O JSON não carrega os tipos do
@@ -86,6 +87,7 @@ const memoryItem = shaped<MemoryItem>({
   category: nullOr(oneOf('rotineira', 'nao_rotineira', 'transferencia')),
   card: nullOr(card),
 });
+const trap = shaped<TrapItem>({ itemId: text, skillId: text, trapOf: text, archived: bool });
 const subject = shaped<SubjectState>({ id: text, weight: count, archived: bool });
 const attempt = shaped<Attempt>({
   skillId: text,
@@ -106,6 +108,7 @@ const snapshotShape: Shape<StateSnapshot> = {
   timezone: oneOf('America/Sao_Paulo'),
   skills: listOf(skill),
   memory: listOf(memoryItem),
+  traps: listOf(trap),
   subjects: listOf(subject),
   attempts: listOf(attempt),
 };

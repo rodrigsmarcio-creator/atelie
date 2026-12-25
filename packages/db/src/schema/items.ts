@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  type AnySQLiteColumn,
+} from 'drizzle-orm/sqlite-core';
 import { timestamps } from './columns';
 import { materials } from './materials';
 import { skills } from './skills';
@@ -49,6 +56,14 @@ export const items = sqliteTable(
     }),
     sourcePage: integer('source_page'),
     archivedAt: text('archived_at'),
+    // Armadilha (D-113, D-124): cartão de alternativas ligado ao exercício de origem, do
+    // mesmo Ofício; `trap_lure` é o índice da alternativa errada que parece certa. A regra
+    // "mesmo Ofício, origem é exercício" fica nos gatilhos da migration 0001, que o
+    // drizzle não conhece.
+    trapOf: text('trap_of').references((): AnySQLiteColumn => items.id, {
+      onDelete: 'cascade',
+    }),
+    trapLure: integer('trap_lure'),
     ...timestamps(),
   },
   (t) => [
@@ -107,6 +122,16 @@ export const items = sqliteTable(
     check(
       'items_explicacao_only_aberta',
       sql`COALESCE(dimension, '') <> 'explicacao' OR kind = 'aberta'`,
+    ),
+    check(
+      'items_trap_only_choice_card',
+      sql`trap_of IS NULL OR (kind = 'cartao' AND options_json IS NOT NULL)`,
+    ),
+    check('items_trap_lure_iff_trap_of', sql`(trap_lure IS NULL) = (trap_of IS NULL)`),
+    // `answer` guarda o índice da certa como texto.
+    check(
+      'items_trap_lure_range',
+      sql`trap_lure IS NULL OR (trap_lure BETWEEN 0 AND 3 AND CAST(trap_lure AS text) <> answer)`,
     ),
     check('items_origin_enum', sql`origin IN ('manual','ia','import')`),
     check('items_reviewed_by_user_bool', sql`reviewed_by_user IN (0,1)`),

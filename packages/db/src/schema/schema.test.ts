@@ -93,10 +93,11 @@ test('skill_prereqs aponta duas vezes para skills com ON DELETE CASCADE', () => 
   ]);
 });
 
-test('items aponta para skills (CASCADE) e para materials (SET NULL)', () => {
+test('items aponta para skills (CASCADE), materials (SET NULL) e a origem da armadilha (CASCADE)', () => {
   expect(foreignKeys(items)).toEqual([
     { columns: ['skill_id'], target: 'skills(id)', onDelete: 'cascade' },
     { columns: ['source_material_id'], target: 'materials(id)', onDelete: 'set null' },
+    { columns: ['trap_of'], target: 'items(id)', onDelete: 'cascade' },
   ]);
 });
 

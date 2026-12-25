@@ -34,6 +34,7 @@ test('banco vazio devolve listas vazias', async () => {
     timezone: TIMEZONE,
     skills: [],
     memory: [],
+    traps: [],
     subjects: [],
     attempts: [],
   });
@@ -129,6 +130,50 @@ test('item arquivado sai da memória, mas a tentativa dele fica', async () => {
   const { memory, attempts } = await snapshot();
   expect(memory).toEqual([]);
   expect(attempts).toHaveLength(1);
+});
+
+describe('armadilhas (D-124)', () => {
+  // Cartão de alternativas ligado ao exercício `item-1`; a alternativa 2 engana.
+  const trap = (id: string, row: Row = {}): Row => ({
+    ...baseRows.items,
+    id,
+    kind: 'cartao',
+    answer: '0',
+    trap_of: 'item-1',
+    trap_lure: 2,
+    ...row,
+  });
+
+  test('a armadilha sai de memory e entra em traps; a tentativa nela é de cartão', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await addLog('log-trap', { item_id: 'trap-1', correct: 0 });
+    const { memory, traps, attempts, skills } = await snapshot();
+    expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
+    expect(traps).toEqual([
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false },
+    ]);
+    expect(attempts).toMatchObject([{ itemId: 'trap-1', kind: 'cartao' }]);
+    // Erro na armadilha não vai para o reforço: é cartão.
+    expect(skills[0]?.errors).toEqual([]);
+  });
+
+  test('armadilha arquivada fica, marcada; a de origem arquivada sai', async () => {
+    await addContent();
+    await insertRow(db.$client, 'items', { ...baseRows.items, id: 'item-2' });
+    await insertRow(db.$client, 'items', trap('trap-2', { archived_at: NOW }));
+    await insertRow(db.$client, 'items', trap('trap-1'));
+    await insertRow(db.$client, 'items', trap('trap-3', { trap_of: 'item-2' }));
+    await db.$client.execute(
+      "UPDATE items SET archived_at = '2026-01-09T12:00:00.000Z' WHERE id = 'item-2'",
+    );
+    const { memory, traps } = await snapshot();
+    expect(memory.map(({ itemId }) => itemId)).toEqual(['item-1']);
+    expect(traps).toEqual([
+      { itemId: 'trap-1', skillId: 'skill-1', trapOf: 'item-1', archived: false },
+      { itemId: 'trap-2', skillId: 'skill-1', trapOf: 'item-1', archived: true },
+    ]);
+  });
 });
 
 test('cartão incompleto no banco é "sem revisão agendada"', async () => {
