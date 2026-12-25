@@ -187,7 +187,7 @@ export type ParamValue =
   number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
 // Por que um Ofício está aguardando (D-119).
-export type WaitCause = 'nota_da_jane' | 'sem_problemas';
+export type WaitCause = 'nota_da_jane' | 'sem_problemas' | 'sem_exercicios';
 
 // Ofício candidato ao bloco 2 sem nada que o aluno possa fazer nele hoje. Não é estado da Árvore.
 export interface WaitingSkill {

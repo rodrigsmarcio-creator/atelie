@@ -170,7 +170,7 @@ arquivo mais os já importados do Ofício, sem os arquivados. Dimensão marcada 
 |---|---|---|
 | Autonomia | 1 exercício (ME ou aberta), com ou sem `dimension` | um acerto válido basta |
 | Compreensão conceitual | 4 exercícios conceituais, um de cada `evidence` | 3 de 4 evidências, com a discriminação obrigatória |
-| Fluência procedimental | 12 exercícios de fluência | 9 certos nos últimos 10, em 2 dias, 4 por dia |
+| Fluência procedimental | 12 exercícios de fluência | 9 certos nos últimos 10, em 2 dias, 4 por dia, com 6 diferentes; abaixo de 6 o Gregor deixa a Fluência parada (`docs/03-gregor.md`, seção 5) |
 | Resolução de problemas | 5 problemas: 2 `rotineira`, 2 `nao_rotineira`, 1 `transferencia`. Aviso à parte abaixo de 8 | a rodada usa 5 inéditos; quem reprova gasta os 5, e com menos de 8 sobra pouco para a próxima rodada (10 garantem uma repetição inteira) |
 | Explicação | 1 item com `followup` e `rubric` | avaliado pela Jane |
 

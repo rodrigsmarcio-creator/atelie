@@ -41,16 +41,15 @@ const PROBLEMS: ItemCategory[] = [
   'transferencia',
 ];
 
-// Por Ofício: 2 conceituais, 3 de fluência, uma rodada de problemas, 1 geral e 1 Explicação.
+// Por Ofício: 2 conceituais, 6 de fluência (o mínimo de diferentes da prova, D-121), uma
+// rodada de problemas, 1 geral e 1 Explicação.
 function itemsOf(skillId: ULID): MemoryItem[] {
   const item = (suffix: string, overrides: Partial<MemoryItem> = {}) =>
     makeItem(`${skillId}-${suffix}`, { skillId, ...overrides });
   return [
     item('c1', { dimension: 'conceitual' }),
     item('c2', { dimension: 'conceitual' }),
-    item('f1', { dimension: 'fluencia' }),
-    item('f2', { dimension: 'fluencia' }),
-    item('f3', { dimension: 'fluencia' }),
+    ...[1, 2, 3, 4, 5, 6].map((n) => item(`f${n}`, { dimension: 'fluencia' })),
     ...PROBLEMS.map((category, i) => item(`p${i + 1}`, { dimension: 'problemas', category })),
     item('g1'),
     item('x1', { dimension: 'explicacao' }),

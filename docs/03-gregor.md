@@ -213,7 +213,7 @@ export type ParamValue =
   number | boolean | string | readonly number[] | Readonly<Record<string, number>>;
 
 // Por que um Ofício está aguardando (D-119).
-export type WaitCause = 'nota_da_jane' | 'sem_problemas';
+export type WaitCause = 'nota_da_jane' | 'sem_problemas' | 'sem_exercicios';
 
 // Ofício candidato ao bloco 2 sem nada que o aluno possa fazer nele hoje. Não é estado da Árvore.
 export interface WaitingSkill {
@@ -503,28 +503,36 @@ enche até ele e termina antes se faltar o que estudar.
   `cartoesNovos` e `origem` (1, 2 ou 3), e a tela distingue os novos por ele.
 - Bloco 4 sem vencido nem novo é pulado com "nenhum cartão vencido nem novo hoje"; no usuário
   novo, com "nenhum cartão vencido; cartões novos aparecem depois da primeira resposta".
-- **Ofício aguardando** (`planner/waiting.ts`, D-119): uma dimensão que falta está
-  **parada** em dois casos. A Explicação, quando a tentativa de Explicação mais recente do
-  Ofício sem solução vista tem `awaitingGrade` ("Explicação: esperando a nota da Jane"); todas
-  as tentativas do snapshot valem, sem filtrar por `now`. A Resolução de problemas, quando
-  `problemRound` não fecha uma rodada ("Resolução de problemas: sem problemas novos", seguido
-  do motivo da rodada, como "faltam problemas inéditos: 1 de transferência", para a Jane saber
-  o que gerar); "sem nenhum problema" e "esgotados" dão a mesma causa. As outras dimensões
-  nunca param: dá para praticar repetindo itens. `stalledDimensions(skill, state)` devolve as
-  paradas, com a causa e o motivo.
+- **Ofício aguardando** (`planner/waiting.ts`, D-119, D-121): uma dimensão que falta está
+  **parada** em três casos. A Fluência procedimental, quando o Ofício tem menos de
+  `FLUENCY_MIN_DISTINCT_ITEMS` (6) itens de fluência ativos, porque a prova pede 6 diferentes
+  (seção 9): "Fluência procedimental: sem exercícios diferentes para a prova", seguido de
+  "faltam N exercícios de Fluência: peça à Jane". Os ativos são os de `state.memory`, que
+  `activeFluencyItems(skill, state)` devolve. A Resolução de problemas, quando `problemRound`
+  não fecha uma rodada ("Resolução de problemas: sem problemas novos", seguido do motivo da
+  rodada, como "faltam problemas inéditos: 1 de transferência", para a Jane saber o que
+  gerar); "sem nenhum problema" e "esgotados" dão a mesma causa. A Explicação, quando a
+  tentativa de Explicação mais recente do Ofício sem solução vista tem `awaitingGrade`
+  ("Explicação: esperando a nota da Jane"); todas as tentativas do snapshot valem, sem filtrar
+  por `now`. A Compreensão conceitual e a Autonomia nunca param: dá para praticar repetindo
+  itens. `stalledDimensions(skill, state)` devolve as paradas, com a causa e o motivo.
 - O Ofício fica **aguardando** quando **todas** as dimensões que faltam estão paradas. Sai do
-  bloco 2 e vai para `DaySession.waiting`, com as causas (`nota_da_jane`, `sem_problemas`), a
-  hora da Explicação pendente em `since` (`null` sem ela) e o motivo. Se sobra uma dimensão
-  que dá para fazer, ele fica no bloco 2 e o `reason` dele ganha a linha da dimensão parada.
+  bloco 2 e vai para `DaySession.waiting`, com as causas na ordem das dimensões
+  (`sem_exercicios`, `sem_problemas`, `nota_da_jane`), a hora da Explicação pendente em
+  `since` (`null` sem ela) e o motivo. Se sobra uma dimensão que dá para fazer, ele fica no
+  bloco 2 e o `reason` dele ganha a linha da dimensão parada.
   Como a Compreensão conceitual e a Autonomia sempre se aplicam e nunca param, o aguardando já
   abriu os dependentes (seção 2).
 - **Aguardando não é estado da Árvore**: é marca da sessão, como "precisa revisar". A
   revisão e o reforço do Ofício seguem normais. Quando a nota chega (aprovada ou reprovada) ou
-  entram problemas inéditos, o snapshot muda, o plano do dia é refeito (D-099) e o Ofício
+  entram problemas inéditos ou exercícios de Fluência, o snapshot muda, o plano do dia é refeito (D-099) e o Ofício
   volta à ordem como antes.
 - O bloco 2 com Ofícios aguardando diz quantos ficaram de fora.
-- **Limite conhecido:** dimensão sem nenhum item cadastrado (por exemplo, a Explicação) não
-  para o Ofício; a importação já avisa a falta.
+- **Limite conhecido:** fora a Fluência, dimensão sem nenhum item cadastrado (a Compreensão
+  conceitual, a Autonomia ou a Explicação) não para o Ofício; a importação já avisa a falta.
+  A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
+  para a prova, que olha o histórico, mas não conta para o bloco 2, que olha só os ativos:
+  com 6 ativos, um arquivado pode deixar o Ofício aguardando até a Jane mandar outro.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
   Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
   itens entram.
@@ -540,6 +548,11 @@ Casos de borda obrigatórios:
   é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
   13 e 12 na Curta.
 - Nenhum Ofício disponível nem em andamento: bloco 2 pulado com motivo.
+- Ofício com menos de 6 exercícios de Fluência ativos e a Fluência por provar: a Fluência
+  fica parada (`sem_exercicios`); com outra dimensão possível ele segue no bloco 2 com a
+  linha no motivo, e com tudo parado fica aguardando. Com 0 itens de fluência e a Compreensão
+  conceitual por fazer, como nos Ofícios do seed, o motivo ganha "faltam 6 exercícios de
+  Fluência: peça à Jane".
 - Todos os candidatos aguardando: bloco 2 pulado com "nenhum Ofício para estudar: N
   aguardando", e `waiting` com todos; os blocos 1, 3 e 4 seguem normais. O tempo do bloco 2
   não vai para outro bloco.
@@ -727,7 +740,7 @@ Todos os números desta seção são **hipótese** (D-043, C-19), ficam em
 |---|---|---|
 | Autonomia | um acerto válido em exercício, com `answerMs >= FAST_ANSWER_MS` (3.000) ou raciocínio escrito (mínimo `REASONING_MIN_CHARS = 15`). É a dimensão de entrada: a única que um acerto isolado conquista | C-01, C-05, C-06 |
 | Compreensão conceitual | acertos válidos em itens conceituais de pelo menos `CONCEPT_MIN_EVIDENCES = 3` das 4 evidências (`reconhecimento`, `interpretacao`, `representacao`, `discriminacao`), com a **discriminação obrigatória**, em pelo menos `CONCEPT_MIN_DAYS = 2` dias de calendário diferentes; o último registro de cada evidência usada tem de ser acerto. A `interpretacao` é de múltipla escolha ("qual reformulação mantém o significado?"), para não repetir a Explicação | C-18, C-19 |
-| Fluência procedimental | `FLUENCY_MIN_CORRECT = 9` acertos nos últimos `FLUENCY_WINDOW = 10` exercícios de procedimento, sem ajuda, em pelo menos `FLUENCY_MIN_DAYS = 2` dias diferentes e no mínimo `FLUENCY_MIN_PER_DAY = 4` por dia. Item com `expected_seconds` só conta como acerto até `FLUENCY_TIME_FACTOR = 2` vezes esse tempo; item sem tempo esperado não tem relógio | C-10, C-19 |
+| Fluência procedimental | `FLUENCY_MIN_CORRECT = 9` acertos nos últimos `FLUENCY_WINDOW = 10` exercícios de procedimento, sem ajuda, em pelo menos `FLUENCY_MIN_DAYS = 2` dias diferentes e no mínimo `FLUENCY_MIN_PER_DAY = 4` por dia, com pelo menos `FLUENCY_MIN_DISTINCT_ITEMS = 6` itens diferentes entre os da janela. Item com `expected_seconds` só conta como acerto até `FLUENCY_TIME_FACTOR = 2` vezes esse tempo; item sem tempo esperado não tem relógio | C-10, C-19, D-114 |
 | Resolução de problemas | um conjunto de 5 problemas **inéditos** no Ofício (`PROBLEM_ROUND`: 2 rotineiros, 2 não rotineiros, 1 de transferência), sem ajuda; `PROBLEM_MIN_CORRECT = 4` acertos, com a **transferência obrigatória**. Quem reprova gasta os 5 itens e recebe outros | C-08, C-19 |
 | Explicação | item com rubrica e pergunta complementar, avaliado pela Jane (fora do app, depois importado): 5 critérios de 0 a 2 (Correção, Justificativa, Coerência, Aplicação, Limitações); soma `EXPLAIN_MIN_TOTAL = 8` de 10, Correção e Justificativa em 2, Coerência e Aplicação pelo menos 1, Limitações pelo menos 0 (`EXPLAIN_MIN_SCORES`). Sem avaliação, fica "aguardando avaliação" e não conta | C-07, C-19 |
 
@@ -736,6 +749,12 @@ Pontos de desenho:
 - **Fluência por dia:** os 4 por dia são **exercícios**, certos ou não, dentro da
   janela dos últimos 10. Com 9 feitos e 9 certos, já vale. Acerto acima do tempo
   ocupa lugar na janela e não conta como acerto (D-085).
+- **Fluência variada** (D-114, D-121): os 6 diferentes também são exercícios, certos ou não,
+  contados por item dentro da mesma janela. Repetir um item ocupa lugar na janela e pode
+  empurrar para fora um acerto antigo; 10 respostas ao mesmo item não provam. O exercício que
+  completa os 6 diferentes pode ser um erro, como o 10º da janela. Prova já gravada não é
+  recalculada, então a conquistada repetindo continua (D-091). Ofício com menos de 6 itens
+  de fluência ativos tem a Fluência parada (seção 5).
 - **Dias da Compreensão conceitual:** saem dos acertos das evidências cujo último
   registro é acerto (D-085).
 - **Rodada de problemas:** só vale a primeira tentativa em item nunca tentado, e
@@ -797,7 +816,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `ERROR_PENALTY_EACH`, `ERROR_PENALTY_MAX`, `FAST_ANSWER_MS`,
 `REASONING_MIN_CHARS`, `CONCEPT_MIN_EVIDENCES`, `CONCEPT_MIN_DAYS`,
 `FLUENCY_WINDOW`, `FLUENCY_MIN_CORRECT`, `FLUENCY_MIN_DAYS`,
-`FLUENCY_MIN_PER_DAY`, `FLUENCY_TIME_FACTOR`, `PROBLEM_ROUND`,
+`FLUENCY_MIN_PER_DAY`, `FLUENCY_MIN_DISTINCT_ITEMS`, `FLUENCY_TIME_FACTOR`, `PROBLEM_ROUND`,
 `PROBLEM_MIN_CORRECT`, `EXPLAIN_MIN_TOTAL`, `EXPLAIN_MIN_SCORES`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,

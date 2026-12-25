@@ -42,6 +42,8 @@ export const FLUENCY_MIN_CORRECT = 9;
 export const FLUENCY_MIN_DAYS = 2;
 /** HIPÓTESE (D-043): exercícios por dia, no mínimo, na Fluência. C-19. */
 export const FLUENCY_MIN_PER_DAY = 4;
+/** HIPÓTESE (D-114, D-121): exercícios diferentes, certos ou não, entre os da janela da Fluência. C-19. */
+export const FLUENCY_MIN_DISTINCT_ITEMS = 6;
 /** HIPÓTESE (D-043): o acerto conta até este múltiplo do tempo esperado do item. C-10. */
 export const FLUENCY_TIME_FACTOR = 2;
 /** HIPÓTESE (D-043): composição da rodada de problemas inéditos. C-08 sustenta a transferência, não os números. */

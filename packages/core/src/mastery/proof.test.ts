@@ -233,6 +233,20 @@ describe('Fluência procedimental', () => {
     expect(earned(history(...attempts))).toEqual(expected);
   });
 
+  // Os 9 acertos em 5 e 4 por dia, num conjunto de itens que se repete (D-121).
+  const cycling = (distinct: number) =>
+    [...on(DAY_1, 5), ...on(DAY_2, 4)].map((attempt, i) => ({
+      ...attempt,
+      itemId: `f${(i % distinct) + 1}`,
+    }));
+
+  test.each([
+    [5, []],
+    [6, ['fluencia:t9']],
+  ])('itens diferentes na janela: %i', (distinct, expected) => {
+    expect(earned(history(...cycling(distinct)))).toEqual(expected);
+  });
+
   test.each<[string, number | null, number, boolean]>([
     ['exatamente 2 vezes o tempo esperado', 1, 2000, true],
     ['1 ms acima', 1, 2001, false],

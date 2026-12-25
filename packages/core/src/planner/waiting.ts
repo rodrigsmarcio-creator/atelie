@@ -1,12 +1,15 @@
 import { applicableDimensions, DIMENSION_NAMES, provenDimensions } from '../mastery/mastery';
+import { FLUENCY_MIN_DISTINCT_ITEMS } from '../params';
 import type {
   Attempt,
+  MemoryItem,
   ProofKind,
   SkillState,
   StateSnapshot,
   WaitCause,
   WaitingSkill,
 } from '../types';
+import { plural } from './order';
 import { problemRound } from './round';
 
 // Ofício aguardando (docs/03-gregor.md, seção 5; D-119): candidato ao bloco 2 que não tem
@@ -29,19 +32,40 @@ function latestExplanation(skill: SkillState, { attempts }: StateSnapshot): Atte
   );
 }
 
+/**
+ * Os itens de Fluência do Ofício no banco de questões de hoje (`state.memory` só traz os
+ * ativos). A prova conta o histórico inteiro, com itens já arquivados; aqui só os ativos.
+ */
+export function activeFluencyItems(skill: SkillState, { memory }: StateSnapshot): MemoryItem[] {
+  return memory.filter((item) => item.skillId === skill.id && item.dimension === 'fluencia');
+}
+
 function missingDimensions(skill: SkillState): ProofKind[] {
   const proven = provenDimensions(skill);
   return applicableDimensions(skill).filter((kind) => !proven.includes(kind));
 }
 
 /**
- * As dimensões que faltam provar e que o aluno não consegue avançar hoje: a Explicação que
- * espera a nota da Jane e a Resolução de problemas sem problemas inéditos para uma rodada.
- * As outras dimensões nunca param: dá para praticar repetindo itens.
+ * As dimensões que faltam provar e que o aluno não consegue avançar hoje: a Fluência com
+ * menos itens ativos que os diferentes que a prova pede (D-121), a Resolução de problemas sem
+ * problemas inéditos para uma rodada e a Explicação que espera a nota da Jane. A Compreensão
+ * conceitual e a Autonomia nunca param: dá para praticar repetindo itens.
  */
 export function stalledDimensions(skill: SkillState, state: StateSnapshot): StalledDimensions {
   const missing = missingDimensions(skill);
   const stalled: StalledDimensions = {};
+  if (missing.includes('fluencia')) {
+    const lacking = FLUENCY_MIN_DISTINCT_ITEMS - activeFluencyItems(skill, state).length;
+    if (lacking > 0) {
+      stalled.fluencia = {
+        cause: 'sem_exercicios',
+        reason: [
+          `${DIMENSION_NAMES.fluencia}: sem exercícios diferentes para a prova`,
+          `${lacking === 1 ? 'falta' : 'faltam'} ${plural(lacking, 'exercício', 'exercícios')} de Fluência: peça à Jane`,
+        ],
+      };
+    }
+  }
   if (missing.includes('problemas')) {
     const round = problemRound(skill, state);
     if (round.itemIds.length === 0) {

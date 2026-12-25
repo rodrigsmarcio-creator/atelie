@@ -28,6 +28,12 @@ const explanationItem = (skillId: string): MemoryItem =>
 const explained = (skillId: string, at: string, overrides: Partial<Attempt> = {}): Attempt =>
   makeAttempt(`${skillId}-expl`, at, { skillId, correct: null, awaitingGrade: true, ...overrides });
 
+// `count` itens de Fluência ativos; a prova pede 6 diferentes (D-121).
+const fluencyItems = (skillId: string, count: number): MemoryItem[] =>
+  Array.from({ length: count }, (_, i) =>
+    makeItem(`${skillId}-f${i + 1}`, { skillId, dimension: 'fluencia' }),
+  );
+
 const problem = (skillId: string, n: number, category: ItemCategory): MemoryItem =>
   makeItem(`${skillId}-p${n}`, { skillId, dimension: 'problemas', category });
 // Uma rodada inteira de inéditos: 2 rotineiros, 2 não rotineiros e 1 de transferência.
@@ -189,7 +195,7 @@ describe('as duas causas e as outras provas', () => {
     });
     const state = makeState({
       skills: [skill],
-      memory: [explanationItem('W')],
+      memory: [explanationItem('W'), ...fluencyItems('W', 6)],
       attempts: [explained('W', YESTERDAY)],
     });
     const session = planSession(state, 'completa');
@@ -214,6 +220,71 @@ describe('as duas causas e as outras provas', () => {
       attempts: [makeAttempt('x', NOW)],
     });
     expect(planSession(state, 'completa').waiting.map((w) => w.skillId)).toEqual(['B', 'A']);
+  });
+});
+
+describe('Fluência sem exercícios diferentes para a prova (D-121)', () => {
+  // W já provou o resto: só falta a Fluência.
+  const onlyFluency = makeSkill({
+    id: 'W',
+    name: 'Ofício W',
+    proofs: ['conceitual', 'autonomia'],
+    notApplicable: ['problemas', 'explicacao'],
+  });
+  const stateWith = (count: number) =>
+    makeState({ skills: [onlyFluency, next], memory: fluencyItems('W', count) });
+
+  test.each([
+    [0, 'faltam 6 exercícios de Fluência: peça à Jane'],
+    [1, 'faltam 5 exercícios de Fluência: peça à Jane'],
+    [5, 'falta 1 exercício de Fluência: peça à Jane'],
+  ])('%i itens ativos: aguarda, com quantos faltam', (count, lacking) => {
+    const session = planSession(stateWith(count), 'completa');
+    expect(session.waiting).toEqual([
+      {
+        skillId: 'W',
+        causes: ['sem_exercicios'],
+        since: null,
+        reason: ['Fluência procedimental: sem exercícios diferentes para a prova', lacking],
+      },
+    ]);
+    expect(studied(stateWith(count))).toEqual(['N']);
+  });
+
+  test('6 itens ativos: fica no bloco 2', () => {
+    const state = stateWith(6);
+    expect(stalledDimensions(onlyFluency, state)).toEqual({});
+    expect(planSession(state, 'completa').waiting).toEqual([]);
+    expect(studied(state)?.[0]).toBe('W');
+  });
+
+  test('item de outro Ofício ou de outra dimensão não conta', () => {
+    const memory = [
+      ...fluencyItems('W', 5),
+      makeItem('N-f1', { skillId: 'N', dimension: 'fluencia' }),
+      makeItem('W-c1', { skillId: 'W', dimension: 'conceitual' }),
+    ];
+    const state = makeState({ skills: [onlyFluency, next], memory });
+    expect(stalledDimensions(onlyFluency, state).fluencia?.cause).toBe('sem_exercicios');
+  });
+
+  test('Fluência já provada não para', () => {
+    const proven = makeSkill({
+      id: 'W',
+      proofs: ['conceitual', 'autonomia', 'fluencia'],
+      notApplicable: ['problemas', 'explicacao'],
+    });
+    expect(stalledDimensions(proven, stateWith(0))).toEqual({});
+  });
+
+  test('com a Compreensão conceitual por fazer: fica no bloco 2, com a linha da Fluência', () => {
+    const skill = makeSkill({ id: 'W', name: 'Ofício W' });
+    const state = makeState({ skills: [skill], memory: fluencyItems('W', 2) });
+    const session = planSession(state, 'completa');
+    expect(session.waiting).toEqual([]);
+    expect(session.blocks[1]?.items[0]?.reason).toContain(
+      'faltam 4 exercícios de Fluência: peça à Jane',
+    );
   });
 });
 

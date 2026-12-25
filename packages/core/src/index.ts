@@ -11,6 +11,7 @@ export * from './params';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
+export { activeFluencyItems } from './planner/waiting';
 export { planSession } from './planner/session';
 export { streak } from './streak/streak';
 export type * from './types';
