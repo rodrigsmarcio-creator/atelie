@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest';
-import { DAY_MS } from '../calendar';
+import { calendarDays, DAY_MS } from '../calendar';
 import { applicableDimensions, provenDimensions } from '../mastery/mastery';
 import { skillStatus } from '../mastery/status';
+import { schedule } from '../memory/fsrs-adapter';
+import { gradeOf } from '../memory/review';
 import { streak } from '../streak/streak';
 import { makeAttempt, makeItem, makeSkill, makeState } from '../testing/builders';
 import type {
   Attempt,
+  DaySession,
   ItemCategory,
   MemoryItem,
   ProofKind,
@@ -216,8 +219,8 @@ describe('a Jane nunca avalia, por 6 semanas', () => {
     for (const { day, streak: current } of run.days.slice(0, firstEmpty)) {
       expect(current).toBe(day + 1);
     }
-    // Depois disso só sobram as Explicações sem nota: a ofensiva depende dos cartões novos
-    // (D-111), fora deste cenário.
+    // Depois disso só sobram as Explicações sem nota. Sem cartões neste cenário, a ofensiva
+    // para aqui; a corrida "seguindo a sessão inteira", abaixo, mede com os cartões novos.
   });
 });
 
@@ -286,5 +289,143 @@ describe('todos aguardando', () => {
     expect(session.waiting.map((w) => w.skillId)).toEqual(['C2', 'C3', 'R1', 'R2']);
     const c1 = state.skills.find((skill) => skill.id === 'C1');
     expect(c1 && skillStatus(c1, state.skills).status).toBe('dominado');
+  });
+});
+
+// Segunda corrida (D-120): cada Ofício tem também 10 cartões, e o aluno segue a sessão
+// inteira. Responde, certo e com nota Bom, tudo o que os blocos 1, 3 e 4 trouxeram e uma vez
+// cada Ofício do bloco 2; `memory` acompanha pelo `gradeOf` e pelo `schedule`. As respostas
+// dos blocos 1, 3 e 4 não somam prova: só o bloco 2 anda no domínio, como na primeira corrida.
+
+const CARDS_PER_SKILL = 10;
+const cardsOf = (skillId: ULID): MemoryItem[] =>
+  Array.from({ length: CARDS_PER_SKILL }, (_, i) =>
+    makeItem(`${skillId}-k${String(i + 1).padStart(2, '0')}`, { skillId, kind: 'cartao' }),
+  );
+
+/** A tentativa entra no histórico e, com nota, agenda a revisão pelo FSRS. */
+function remember(state: StateSnapshot, attempt: Attempt): StateSnapshot {
+  const grade = gradeOf(attempt);
+  return {
+    ...state,
+    attempts: [...state.attempts, attempt],
+    memory:
+      grade === null
+        ? state.memory
+        : state.memory.map((item) =>
+            item.itemId === attempt.itemId
+              ? { ...item, card: schedule(item.card, grade, attempt.at, TZ) }
+              : item,
+          ),
+  };
+}
+
+interface FollowedDay {
+  day: number;
+  session: DaySession;
+  // Havia cartão vencido ou novo possível na hora do plano (calculado à parte do Gregor).
+  cardPossible: boolean;
+  streak: number;
+}
+
+const dayOf = calendarDays(TZ);
+
+function followTheApp() {
+  const base = startState();
+  let state: StateSnapshot = {
+    ...base,
+    memory: [...base.memory, ...base.skills.flatMap((skill) => cardsOf(skill.id))],
+  };
+  const days: FollowedDay[] = [];
+  for (let day = 0; day < 42; day++) {
+    const at = dayAt(day);
+    state = { ...state, now: at };
+    const tried = new Set(state.attempts.map((attempt) => attempt.skillId));
+    const cardPossible = state.memory.some(
+      (item) =>
+        item.kind === 'cartao' &&
+        (item.card === null ? tried.has(item.skillId) : dayOf(item.card.dueAt) <= dayOf(at)),
+    );
+    const session = planSession(state, 'completa');
+    const [review, study, reinforcement, cards] = session.blocks;
+    for (const block of [review, reinforcement]) {
+      for (const { skillId, itemIds } of block?.items ?? []) {
+        for (const itemId of itemIds) state = remember(state, makeAttempt(itemId, at, { skillId }));
+      }
+    }
+    for (const { skillId } of study?.items ?? []) {
+      const skill = state.skills.find((s) => s.id === skillId);
+      if (skill === undefined) continue;
+      const answered = answer(state, skill, at);
+      const attempt = answered.attempts.at(-1);
+      if (attempt !== undefined)
+        state = remember({ ...answered, attempts: state.attempts }, attempt);
+    }
+    for (const { skillId, itemIds } of cards?.items ?? []) {
+      for (const itemId of itemIds) {
+        state = remember(state, makeAttempt(itemId, at, { skillId, kind: 'cartao', grade: 3 }));
+      }
+    }
+    days.push({ day, session, cardPossible, streak: streak(state.attempts, at, TZ).current });
+  }
+  return { state, days };
+}
+
+const followed = followTheApp();
+
+describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
+  const { state, days } = followed;
+
+  test('todo cartão de Ofício tentado é respondido ao menos uma vez', () => {
+    const tried = new Set(state.attempts.map((attempt) => attempt.skillId));
+    const answered = new Set(
+      state.attempts.filter((a) => a.kind === 'cartao').map((attempt) => attempt.itemId),
+    );
+    const cards = state.memory.filter((item) => item.kind === 'cartao');
+    expect(tried.size).toBe(5);
+    expect(cards.filter((item) => !answered.has(item.itemId))).toEqual([]);
+  });
+
+  test('o bloco 4 só é pulado em dia sem cartão vencido nem novo possível', () => {
+    for (const { day, session, cardPossible } of days) {
+      expect(session.blocks[3]?.skipped, `dia ${day}`).toBe(!cardPossible);
+    }
+  });
+
+  test('o bloco 4 nunca passa do limite de cartões novos por dia', () => {
+    for (const { session } of days) {
+      const fresh = (session.blocks[3]?.items ?? []).reduce(
+        (sum, item) => sum + (item.breakdown.cartoesNovos ?? 0),
+        0,
+      );
+      expect(fresh).toBeLessThanOrEqual(5);
+    }
+  });
+
+  // Registro da medição (D-120): os cartões esticam a ofensiva além do primeiro dia sem
+  // bloco 2, mas ela ainda zera. Com a Jane sem avaliar e o aluno sempre certo, tudo fica
+  // com intervalo longo do FSRS (~8 e ~32 dias) e não entra conteúdo novo. O cenário não é
+  // ajustado para passar: o dia fica escrito aqui.
+  const firstNoStudy = days.findIndex(({ session }) => session.blocks[1]?.skipped);
+  const firstNothing = days.findIndex(({ session }) => session.blocks.every((b) => b.skipped));
+
+  test('a ofensiva é inteira até o primeiro dia sem nada, que vem depois do bloco 2 vazio', () => {
+    expect(firstNoStudy).toBe(27);
+    expect(firstNothing).toBe(34);
+    for (const { day, streak: current } of days.slice(0, firstNothing)) {
+      expect(current, `dia ${day}`).toBe(day + 1);
+    }
+  });
+
+  test('no dia 34 os 4 blocos são pulados, e no dia 35 a ofensiva está zerada', () => {
+    expect(days[firstNothing]?.session.reason).toEqual(['nada a estudar agora']);
+    expect(days[firstNothing]?.session.blocks.map((block) => block.reason)).toEqual([
+      ['nenhum exercício com revisão vencida hoje'],
+      ['nenhum Ofício para estudar: 5 aguardando'],
+      ['nenhum ponto fraco para reforçar hoje'],
+      ['nenhum cartão vencido nem novo hoje'],
+    ]);
+    expect(days[firstNothing]?.streak).toBe(34); // a de ontem: o dia ainda não acabou
+    expect(days[firstNothing + 1]?.streak).toBe(0);
   });
 });
