@@ -807,7 +807,9 @@ enche até ele e termina antes se faltar o que estudar.
   (`SUBJECT_MIN_MINUTES`, 10) é o tamanho da Explicação: a matéria presa no piso só a faz num dia
   sem a fase Aprender, depois das outras dimensões. Ofício com
   dimensão sem item cadastrado ocupa o bloco só com a prática (limite da D-119). Exercício
-  de hoje feito no bloco 1 ou 3 também desconta do bloco 2.
+  de hoje feito no bloco 1, no 3 ou no 4 (o substituto ou o próprio exercício, no teste de
+  fixação) também desconta do bloco 2 e marca a matéria como "começou hoje"; a armadilha, que é
+  cartão, não.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
   Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
   itens entram. Na lista do bloco 2, só troca de lugar os itens nunca feitos de uma mesma

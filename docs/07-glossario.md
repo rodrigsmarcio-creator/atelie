@@ -95,6 +95,10 @@ registro bruto. Nunca é editado ou apagado.
 **Tentativa válida** — tentativa sem `viewed_solution`. Só estas contam para
 domínio, XP e reforço. Todas contam para a ofensiva.
 
+**Abertura** (`openedAt`) — quando a questão foi aberta na tela. A resposta enviada pouco
+depois da meia-noite conta no dia da abertura, até `OPENING_TOLERANCE_MINUTES` depois dela
+(D-116, D-125, D-126).
+
 **Inédito** — item sem nenhuma tentativa, nem com a solução vista. Não é o mesmo
 que estar sem revisão agendada (`card: null`).
 
@@ -106,11 +110,22 @@ antes, contando por dia de calendário, não por hora.
 Revisão pré-matéria (mini exercícios), Estudo da matéria nova, Reforço em
 pontos fracos e Revisão com cartões. Dois modos: **Completa** e **Curta**.
 
-**Reforço** — fila de Ofícios com erro recente, praticados no bloco 3.
+**Reforço** — exercícios com erro ainda não acertado ou com teste de fixação errado,
+praticados no bloco 3, por Ofício. O erro nunca corrigido sai depois da janela de erro recente
+(D-113, D-130).
+
+**Fixação** (`fixationStates`) — fase do exercício acertado no reforço: ele prova que fixou por
+testes no bloco 4, um por dia, nas datas do FSRS. O teste usa uma armadilha dele; sem
+armadilha, outro exercício do mesmo Ofício e dimensão; sem outro, o próprio exercício. Três
+acertos seguidos fixam; um erro o devolve ao reforço (D-113, D-130).
 
 **Plano recomendado** (`recommendPlan`, `StudyPlan`) — a sessão do dia lida como escolhas
 editáveis: tempo total, matérias com os minutos de cada uma e minutos por método, cada escolha
 com o motivo. É o que a janela de montar o estudo abre preenchido (D-117, D-127).
+
+**Plano personalizado** (`CustomPlan`) — o plano que o aluno muda na janela: tempo, matérias e
+minutos por método. O Gregor monta a sessão dentro dele, ajusta o que não cabe com o motivo e
+avisa o que ficou de fora, sem bloquear nada (D-117, D-118, D-128, D-129).
 
 **Métodos** (`StudyMethod`) — as quatro partes do plano: **leitura** (a fase Aprender do bloco
 2), **exercícios** (o resto do bloco 2), **revisões** (blocos 1 e 3: revisão pré-matéria e
@@ -133,9 +148,9 @@ os dependentes), **Dominado** (todas as dimensões que se aplicam).
 recuperabilidade média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
 
 **Aguardando** — marca da sessão, não estado da Árvore: Ofício sem nada que o aluno possa
-fazer nele hoje, porque as provas que faltam esperam a nota da Jane na Explicação ou
-problemas inéditos. Sai da matéria nova e volta sozinho quando a nota ou os problemas chegam
-(D-119).
+fazer nele hoje, porque as provas que faltam esperam a nota da Jane na Explicação,
+problemas inéditos ou exercícios de Fluência (menos de 6 ativos no Ofício). Sai da matéria
+nova e volta sozinho quando a nota, os problemas ou os exercícios chegam (D-119, D-121).
 
 **Desbloqueio** — um Ofício abre quando cada pré-requisito tem pelo menos 2
 dimensões diferentes provadas, uma delas a Compreensão conceitual.
