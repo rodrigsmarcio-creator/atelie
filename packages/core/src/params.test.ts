@@ -31,6 +31,11 @@ test('a Fluência é alcançável dentro da janela', () => {
   );
 });
 
+test('a tolerância da abertura é positiva e menor que um dia: só puxa para o dia anterior', () => {
+  expect(params.OPENING_TOLERANCE_MINUTES).toBeGreaterThan(0);
+  expect(params.OPENING_TOLERANCE_MINUTES).toBeLessThan(24 * 60);
+});
+
 test('há um teto de nota para cada tentativa do cartão', () => {
   expect(params.CARD_GRADE_CAP_BY_TRY).toHaveLength(params.CARD_MAX_TRIES);
 });

@@ -22,6 +22,15 @@ export const QUESTION_GRADE_WRONG = 1 satisfies Grade;
 /** HIPÓTESE: nota do FSRS para questão certa. C-03 sustenta o FSRS, não a conversão. */
 export const QUESTION_GRADE_CORRECT = 3 satisfies Grade;
 
+// Dia da tentativa
+
+/**
+ * HIPÓTESE (D-116, D-126): a resposta enviada depois da meia-noite conta no dia da abertura
+ * quando foi aberta no dia anterior até estes minutos antes do envio (inclusive). Sem C-xx. Com
+ * 120, a abertura que conta é depois das 22h e o envio antes das 2h.
+ */
+export const OPENING_TOLERANCE_MINUTES = 120;
+
 // Provas (docs/03-gregor.md, seção 9)
 
 /** EVIDÊNCIA: C-04. Validador recusa item sem explicação. */

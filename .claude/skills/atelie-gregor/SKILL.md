@@ -27,7 +27,7 @@ isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
 skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
 findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard   // null = primeira revisão
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string, sentAt?: ISODate) -> MemoryCard   // null = primeira revisão; now = countedAt
 retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
@@ -36,6 +36,7 @@ streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number
 xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
+countedAt(attempt: { at, openedAt? }, timezone: string) -> ISODate   // o instante do dia da tentativa (D-126)
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca
@@ -115,6 +116,10 @@ erro recente.
 
 - O reforço traz os errados de todos os Ofícios antes de qualquer vencido (D-107), e o
   "Precisa revisar" conta por dia de calendário (D-108).
+- Toda regra por dia usa o dia da tentativa (`countedAt`, `attemptDays`): a abertura do dia
+  anterior até `OPENING_TOLERANCE_MINUTES` antes do envio, senão o envio (D-126). As checagens
+  que evitam repetir o que ele acabou de fazer (acerto de hoje, cartões novos, Fluência e
+  Explicação de hoje, "começou hoje") contam também o dia do envio (`touchesDay`).
 - Erro **baixa a confiança**, nunca as dimensões, e põe o Ofício na fila de
   reforço (bloco 3). Só exercício errado conta; cartão "Errei" não (D-038).
 - Prova conquistada **nunca é removida**. O decaimento é o marcador "Precisa

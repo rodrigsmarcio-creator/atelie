@@ -1,5 +1,6 @@
 // Gregor: motor determinístico do Ateliê. Puro: sem I/O, sem Date.now(),
 // sem Math.random(). Regras em docs/03-gregor.md.
+export { countedAt } from './calendar';
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';

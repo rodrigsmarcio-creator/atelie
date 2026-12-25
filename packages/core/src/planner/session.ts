@@ -1,4 +1,4 @@
-import { calendarDays } from '../calendar';
+import { attemptDays, calendarDays, touchesDay } from '../calendar';
 import { provenDimensions } from '../mastery/mastery';
 import * as params from '../params';
 import type {
@@ -59,12 +59,12 @@ type StudyEntry = RankedSkill & {
   exercises: PlannedExercise[];
 };
 
-// Ofícios com alguma tentativa antes de hoje, no dia de calendário do fuso.
+// Ofícios com alguma tentativa antes de hoje, pelo dia da tentativa no fuso (D-126).
 function triedBeforeToday(state: StateSnapshot): ReadonlySet<ULID> {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
+  const today = calendarDays(state.timezone)(state.now);
+  const dayOf = attemptDays(state.timezone);
   return new Set(
-    state.attempts.filter((attempt) => dayOf(attempt.at) < today).map((attempt) => attempt.skillId),
+    state.attempts.filter((attempt) => dayOf(attempt) < today).map((attempt) => attempt.skillId),
   );
 }
 
@@ -98,28 +98,29 @@ function planLearning(
 }
 
 // Dias de calendário do fuso com alguma tentativa, antes de hoje: a vez do rodízio (D-123).
+// O dia é o da tentativa (D-126).
 function studyDaysBefore(state: StateSnapshot): number {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
-  return new Set(state.attempts.map((attempt) => dayOf(attempt.at)).filter((day) => day < today))
-    .size;
+  const today = calendarDays(state.timezone)(state.now);
+  const dayOf = attemptDays(state.timezone);
+  return new Set(state.attempts.map(dayOf).filter((day) => day < today)).size;
 }
 
 /**
  * As matérias que concorrem ao bloco 2: as que têm Ofício candidato, aguardando ou não. Pronta
  * é a que tem um que não aguarda. Começou hoje a que tem hoje, até `now`, uma resposta de
- * exercício num Ofício candidato dela, já feito antes ou não.
+ * exercício num Ofício candidato dela, já feito antes ou não; é de hoje a resposta contada hoje
+ * ou enviada hoje (`touchesDay`, D-126).
  */
 function subjectsToSplit(
   state: StateSnapshot,
   checked: readonly { skill: SkillState; waiting: WaitingSkill | null }[],
 ): SplitSubject[] {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
+  const today = calendarDays(state.timezone)(state.now);
+  const isOn = touchesDay(state.timezone);
   const subjectOf = new Map(checked.map(({ skill }) => [skill.id, skill.subjectId]));
   const started = new Set(
     state.attempts
-      .filter((a) => a.kind === 'exercicio' && a.at <= state.now && dayOf(a.at) === today)
+      .filter((a) => a.kind === 'exercicio' && a.at <= state.now && isOn(a, today))
       .flatMap((attempt) => subjectOf.get(attempt.skillId) ?? []),
   );
   const ids = [...new Set(checked.map(({ skill }) => skill.subjectId))];

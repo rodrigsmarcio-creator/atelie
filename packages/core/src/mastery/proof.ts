@@ -1,3 +1,4 @@
+import { attemptDays } from '../calendar';
 import {
   CONCEPT_MIN_DAYS,
   CONCEPT_MIN_EVIDENCES,
@@ -30,8 +31,8 @@ import { applicableDimensions } from './mastery';
 
 // Critérios das 5 provas (docs/03-gregor.md, seção 9; D-043, D-085; C-05 a C-10, C-18, C-19).
 
-// Tentativa em exercício, com o dia de calendário no fuso do usuário.
-type Exercise = ReviewHistoryEntry & { day: string };
+// Tentativa em exercício, com o dia da tentativa no fuso do usuário (`attemptDays`, D-126).
+type Exercise = ReviewHistoryEntry & { day: number };
 
 // Diz se o critério está cumprido com as tentativas feitas até ali.
 type Criterion = (exercises: readonly Exercise[]) => boolean;
@@ -137,10 +138,10 @@ export function evaluateProofs(
   now: ISODate,
   timezone: string,
 ): EarnedProof[] {
-  const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+  const dayOf = attemptDays(timezone);
   const exercises: Exercise[] = history
     .filter((entry) => entry.kind !== 'cartao' && Date.parse(entry.at) <= Date.parse(now))
-    .map((entry) => ({ ...entry, day: dayFormat.format(new Date(entry.at)) }));
+    .map((entry) => ({ ...entry, day: dayOf(entry) }));
 
   return applicableDimensions(skill)
     .filter((kind) => !skill.proofs.some((proof) => proof.kind === kind))

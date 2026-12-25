@@ -146,6 +146,7 @@ export interface ReviewHistoryEntry {
   category: ItemCategory | null; // só em item de problemas
   expectedSeconds: number | null; // só em item de fluência; null = sem relógio
   rubric: RubricScores | null; // null = sem avaliação da Jane
+  openedAt?: ISODate | null; // como em Attempt: a abertura registrada pelo servidor
 }
 
 // O histórico de um Ofício só, em ordem. Fica fora do StateSnapshot: só as provas o usam.

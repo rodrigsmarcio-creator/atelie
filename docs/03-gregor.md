@@ -172,6 +172,7 @@ export interface ReviewHistoryEntry {
   category: ItemCategory | null; // só em item de problemas
   expectedSeconds: number | null; // só em item de fluência; null = sem relógio
   rubric: RubricScores | null; // null = sem avaliação da Jane
+  openedAt?: ISODate | null; // como em Attempt: a abertura registrada pelo servidor
 }
 
 // O histórico de um Ofício só, em ordem. Fica fora do StateSnapshot: só as provas o usam.
@@ -273,8 +274,30 @@ reprovada, foi importada até `now` (`imports.ran_at`). `correct` continua `null
 
 `openedAt` é a hora em que o servidor registrou a abertura da questão (`POST /api/openings`),
 nunca a do aparelho (D-116, D-125). Vem só na tentativa enviada com a abertura; o snapshot não
-põe o campo nas outras. Vale `openedAt <= at`. Nenhuma regra do Gregor o usa ainda: o dia da
-tentativa continua sendo o de `at`.
+põe o campo nas outras. Vale `openedAt <= at`. `ReviewHistoryEntry.openedAt` é o mesmo campo,
+no histórico das provas.
+
+**Dia da tentativa** (D-116, D-126). Toda regra que pensa em "dia" de uma tentativa usa
+`countedAt(attempt, timezone)` (`calendar.ts`), pelo dia de calendário do fuso
+(`attemptDays(timezone)`): é a abertura quando ela é do **dia anterior** ao do envio e veio até
+`OPENING_TOLERANCE_MINUTES` (120, inclusive) antes dele; senão é o envio. Aberta às 23h50 e
+enviada às 00h05, a tentativa é de ontem; aberta às 21h59 e enviada às 00h01, ou aberta às
+23h59 e enviada dois dias depois, é do dia do envio. Abertura no mesmo dia não muda nada, e
+nunca se puxa mais de um dia. Usam o dia da tentativa: ofensiva, XP por dia, provas (dias da
+conceitual, mínimo por dia da Fluência), o FSRS (seção 3), a fase Aprender, a vez do rodízio,
+o desconto do que já foi feito hoje e o "feito há N dias" da lista do bloco 2. Continuam pelo
+envio (`at`): o filtro "até `now`" (D-095), a ordem das tentativas e a janela de erros recentes
+(D-083).
+
+As checagens que existem para **não repetir o que ele acabou de fazer** contam a tentativa
+quando o dia contado **ou** o dia do envio é hoje (`touchesDay`): acerto de hoje
+(`settledToday`), cota de cartões novos, teto de Fluência de hoje, Explicação de hoje e
+"começou hoje" da divisão do bloco 2. Assim a resposta das 00h05 aberta às 23h50 conta ontem
+para a ofensiva e também sai do plano refeito de hoje.
+
+Limites aceitos (D-126): às 00h05 a ofensiva mostra o dia anterior mantido e
+`activeToday: false`; a fase Aprender e a vez do rodízio do plano refeito depois da meia-noite
+podem mudar, porque passam a ver a tentativa como de ontem.
 
 ## 1. Domínio e confiança (`mastery/`)
 
@@ -367,7 +390,7 @@ Base: C-02, C-03, C-17.
 Não existe v0 com intervalos fixos. O adaptador `fsrs-adapter.ts` expõe:
 
 ```ts
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string, sentAt?: ISODate) -> MemoryCard
 retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 ```
 
@@ -377,6 +400,12 @@ retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 - O `timezone` define o dia (D-090). O `ts-fsrs` conta os dias em UTC, que vira às
   21h de São Paulo; o adaptador entrega a ele o dia de calendário do usuário e soma
   o intervalo devolvido ao `now` de verdade.
+- `now` é o instante que vale para o dia da tentativa (`countedAt`, "Entrada e saída";
+  D-126): dele saem o dia, o `lastReviewAt` e o intervalo de um dia ou mais, e a revisão
+  seguinte conta os dias a partir do dia da abertura. O intervalo menor que um dia (o passo
+  curto de 10 minutos) conta do envio, `sentAt` (padrão: `now`), para o item nunca vencer
+  antes de ter sido respondido. Quem recalcula do histórico agenda as tentativas na ordem de
+  `countedAt` (empate pelo envio e pelo ID), para uma revisão nunca ficar antes da última.
 - Nunca armazenar recuperabilidade; calcular do tempo decorrido, em dias de calendário
   do usuário: o marcador não muda no meio do dia (D-108).
 - `memory_states` é cache de `review_logs` e pode ser reconstruído
@@ -406,7 +435,8 @@ needsReview(skill, memory, now, timezone) = recuperabilidadeDoOficio < RETENTION
   passou, seja qual for a hora. O atraso conta em dias (0 = vence hoje; D-092).
 - **Acerto de hoje sai da fila.** O FSRS marca a volta do primeiro acerto para 10 minutos
   depois; o item cuja última tentativa válida de hoje foi acerto só volta amanhã, se ainda
-  vencer. Cartão com nota final Errei não é acerto.
+  vencer. Cartão com nota final Errei não é acerto. É de hoje a tentativa contada hoje ou
+  enviada hoje (D-126).
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
 - **Cartão novo** (D-111, D-120): cartão sem revisão agendada (`card: null`) nunca vence, então
@@ -717,7 +747,10 @@ streak(attempts, now, timezone) -> { current, best, activeToday }
   solução vista. **Ler material não conta** (D-013).
 - O dia é o calendário do `timezone` (`America/Sao_Paulo`). `now` entra como
   parâmetro; o Gregor nunca olha o relógio.
-- Tentativa com data posterior a `now` não conta, como nas provas e nos erros (D-095).
+- O dia de cada tentativa é o dia da tentativa ("Entrada e saída", D-126): aberta às 23h50 e
+  enviada às 00h05, conta ontem, e a ofensiva não perde o dia. Às 00h05 ela mostra o dia
+  anterior mantido, com `activeToday: false`.
+- Tentativa enviada depois de `now` não conta, como nas provas e nos erros (D-095).
 - `current` = dias consecutivos terminando hoje; se hoje ainda não tem
   tentativa, conta a sequência que terminou ontem (o dia de hoje ainda não
   acabou). `best` = maior sequência da história. Sem proteção de dia perdido no
@@ -729,11 +762,14 @@ Base: nenhuma (hipótese de produto; D-021).
 
 ```
 xpOf(attempt) -> number
-totalXp(attempts, now) -> number   // a soma; tentativa posterior a `now` não conta
+totalXp(attempts, now, timezone) -> number   // a soma; tentativa enviada depois de `now` não conta
 level(totalXp) -> { level, xpInLevel, xpToNext }
 ```
 
 `xpToNext` é o que falta para o próximo nível, não o custo dele (D-096).
+
+"No dia" (D-106) é o dia da tentativa ("Entrada e saída", D-126): o acerto das 00h05 aberto às
+23h50 é do dia anterior, e não paga de novo se o item já tinha sido acertado naquele dia.
 
 Dão XP: acerto **válido** em exercício, prova conquistada, cartão respondido
 (o XP vem das **tentativas** ou do texto escrito, nunca da nota que o Márcio se
@@ -896,6 +932,8 @@ Pontos de desenho:
   de fluência ativos tem a Fluência parada (seção 5).
 - **Dias da Compreensão conceitual:** saem dos acertos das evidências cujo último
   registro é acerto (D-085).
+- **Dia nas provas** (D-126): os dias da conceitual e o mínimo por dia da Fluência contam o dia
+  da tentativa ("Entrada e saída"), como a ofensiva. A ordem do histórico continua pelo envio.
 - **Rodada de problemas:** só vale a primeira tentativa em item nunca tentado, e
   item visto só com a solução já não é inédito. As categorias têm de fechar 2, 2 e
   1. Ver a solução de qualquer item invalida a rodada inteira (D-085).
@@ -961,13 +999,15 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`, `XP_CORRECT`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`,
+`OPENING_TOLERANCE_MINUTES`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.
 
-Valores que as outras seções não trazem: `FAST_ANSWER_MS = 3000` (C-06, D-042) e
-`CARD_WRITTEN_MIN_CHARS = 20` (D-043).
+Valores que as outras seções não trazem: `FAST_ANSWER_MS = 3000` (C-06, D-042),
+`CARD_WRITTEN_MIN_CHARS = 20` (D-043) e `OPENING_TOLERANCE_MINUTES = 120` (hipótese, D-116,
+D-126: a abertura que conta é depois das 22h e o envio antes das 2h).
 
 `DaySession.params` recebe uma cópia desses valores. Mudou parâmetro, sessões
 antigas continuam auditáveis.

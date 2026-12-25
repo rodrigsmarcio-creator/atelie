@@ -12,12 +12,18 @@ export const MEMORY_ALGO_VERSION = `fsrs-${FSRSVersion.replace(/^v(\S+).*$/, '$1
 // Sem o sorteio de intervalo (`enable_fuzz`): a mesma entrada dá sempre a mesma saída.
 const scheduler = fsrs({ request_retention: RETENTION_TARGET, enable_fuzz: false });
 
-/** O cartão depois da revisão feita em `now`. `null` é a primeira revisão do item. */
+/**
+ * O cartão depois da revisão feita em `now`. `null` é a primeira revisão do item. `now` é o
+ * instante que vale para o dia da tentativa (`countedAt`, D-126): dele saem o dia, o
+ * `lastReviewAt` e o intervalo de um dia ou mais. `sentAt`, o envio, é de onde conta o
+ * intervalo menor que um dia (o passo curto), para o item não vencer antes de respondido.
+ */
 export function schedule(
   card: MemoryCard | null,
   grade: Grade,
   now: ISODate,
   timezone: string,
+  sentAt: ISODate = now,
 ): MemoryCard {
   // No mesmo dia a biblioteca não perceberia: ela só compara os dias.
   if (card !== null && Date.parse(now) < Date.parse(card.lastReviewAt)) {
@@ -46,8 +52,9 @@ export function schedule(
   const next = scheduler.next(current, today, grade).card;
   // O intervalo sai da biblioteca e conta a partir da hora de verdade.
   const interval = next.due.getTime() - today.getTime();
+  const from = interval < DAY_MS ? sentAt : now;
   return {
-    dueAt: new Date(Date.parse(now) + interval).toISOString(),
+    dueAt: new Date(Date.parse(from) + interval).toISOString(),
     stability: next.stability,
     difficulty: next.difficulty,
     scheduledDays: next.scheduled_days,

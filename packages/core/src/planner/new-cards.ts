@@ -1,4 +1,4 @@
-import { calendarDays } from '../calendar';
+import { calendarDays, touchesDay } from '../calendar';
 import { gradeOf } from '../memory/review';
 import { NEW_CARDS_PER_DAY } from '../params';
 import type { SkillState, StateSnapshot, ULID, WaitingSkill } from '../types';
@@ -14,15 +14,16 @@ interface TodayAttempts {
   gradedBefore: Set<ULID>; // cartões com tentativa com nota antes de hoje
 }
 
+// É de hoje a tentativa contada hoje ou enviada hoje (`touchesDay`, D-126): a de 00h05 aberta
+// às 23h50 gasta o limite de hoje e não volta como nova; ela não tem nota "antes de hoje".
 function todayAttempts(state: StateSnapshot): TodayAttempts {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
+  const today = calendarDays(state.timezone)(state.now);
+  const isOn = touchesDay(state.timezone);
   const now = Date.parse(state.now);
   const result: TodayAttempts = { today: new Set(), gradedBefore: new Set() };
   for (const attempt of state.attempts) {
     if (Date.parse(attempt.at) > now) continue;
-    const day = dayOf(attempt.at);
-    if (day === today) result.today.add(attempt.itemId);
+    if (isOn(attempt, today)) result.today.add(attempt.itemId);
     else if (attempt.kind === 'cartao' && gradeOf(attempt) !== null) {
       result.gradedBefore.add(attempt.itemId);
     }

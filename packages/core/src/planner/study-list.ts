@@ -1,4 +1,4 @@
-import { calendarDays } from '../calendar';
+import { attemptDays, calendarDays, touchesDay } from '../calendar';
 import { DIMENSION_NAMES, provenDimensions } from '../mastery/mastery';
 import { EXPLANATIONS_PER_DAY, FLUENCY_MIN_PER_DAY, FLUENCY_WINDOW, ITEM_MINUTES } from '../params';
 import type {
@@ -32,11 +32,12 @@ export const FLUENCY_PER_DAY = FLUENCY_WINDOW - FLUENCY_MIN_PER_DAY;
 
 /**
  * Os exercícios válidos de Fluência do Ofício hoje (dia de calendário do fuso), até `now`:
- * o que já conta para o teto de `FLUENCY_PER_DAY`.
+ * o que já conta para o teto de `FLUENCY_PER_DAY`. É de hoje a tentativa contada hoje ou
+ * enviada hoje (`touchesDay`, D-126).
  */
 export function fluencyDoneToday(skillId: ULID, state: StateSnapshot): number {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
+  const today = calendarDays(state.timezone)(state.now);
+  const isOn = touchesDay(state.timezone);
   const now = Date.parse(state.now);
   const fluencyIds = new Set(
     state.memory
@@ -50,7 +51,7 @@ export function fluencyDoneToday(skillId: ULID, state: StateSnapshot): number {
       !attempt.viewedSolution &&
       fluencyIds.has(attempt.itemId) &&
       Date.parse(attempt.at) <= now &&
-      dayOf(attempt.at) === today,
+      isOn(attempt, today),
   ).length;
 }
 
@@ -78,22 +79,28 @@ export function studyList(
   minutes: number,
   rng?: Rng,
 ): StudyList {
-  const dayOf = calendarDays(state.timezone);
-  const today = dayOf(state.now);
+  const today = calendarDays(state.timezone)(state.now);
+  const dayOf = attemptDays(state.timezone);
+  const isOn = touchesDay(state.timezone);
   const now = Date.parse(state.now);
   const memoryById = new Map(state.memory.map((item) => [item.itemId, item]));
   const everTried = new Set(state.attempts.map((attempt) => attempt.itemId)); // como em problemRound
 
-  const lastAt = new Map<ULID, number>(); // última tentativa de cada item, até `now`
+  const lastAt = new Map<ULID, number>(); // envio da última tentativa de cada item, até `now`
+  const lastAttempt = new Map<ULID, Attempt>(); // a mesma tentativa, para o dia dela
   const doneToday: Attempt[] = []; // exercícios válidos do Ofício hoje, até `now`
   let explanationsToday = 0;
   for (const attempt of state.attempts) {
     const time = Date.parse(attempt.at);
     if (time > now) continue;
-    lastAt.set(attempt.itemId, Math.max(time, lastAt.get(attempt.itemId) ?? time));
+    if (time >= (lastAt.get(attempt.itemId) ?? time)) {
+      lastAt.set(attempt.itemId, time);
+      lastAttempt.set(attempt.itemId, attempt);
+    }
     if (attempt.skillId !== skill.id || attempt.kind !== 'exercicio') continue;
-    if (dayOf(attempt.at) !== today) continue;
-    if (attempt.correct === null) explanationsToday++; // a Explicação (D-100)
+    // A Explicação de hoje (D-100) não se repete: conta a enviada hoje também (D-126).
+    if (attempt.correct === null && isOn(attempt, today)) explanationsToday++;
+    if (dayOf(attempt) !== today) continue;
     if (!attempt.viewedSolution) doneToday.push(attempt);
   }
 
@@ -115,9 +122,9 @@ export function studyList(
     own.filter((item) => item.dimension === dimension);
 
   const lastSeen = (item: MemoryItem): string => {
-    const at = lastAt.get(item.itemId);
-    if (at === undefined) return 'ainda não feito';
-    const days = today - dayOf(new Date(at).toISOString());
+    const last = lastAttempt.get(item.itemId);
+    if (last === undefined) return 'ainda não feito';
+    const days = today - dayOf(last);
     return days === 0 ? 'feito hoje' : `feito há ${plural(days, 'dia', 'dias')}`;
   };
   const toProve = (goal: ProofKind) => (item: MemoryItem) => [

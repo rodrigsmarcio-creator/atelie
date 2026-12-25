@@ -1,4 +1,4 @@
-import { calendarDays } from '../calendar';
+import { calendarDays, touchesDay } from '../calendar';
 import { countRecentErrors, isRecentError } from '../mastery/mastery';
 import { gradeOf, needsReview } from '../memory/review';
 import type { SkillState, StateSnapshot, ULID } from '../types';
@@ -35,16 +35,16 @@ export function activeSkills(state: StateSnapshot): SkillState[] {
  * Os itens acertados hoje (D-092). O 1º acerto vence de novo em 10 minutos (passo curto do
  * FSRS); sem esta regra, refazer a sessão no mesmo dia mandaria repetir o que ele acabou de
  * acertar. Vale a última tentativa válida de hoje, até `now`; cartão com nota final Errei (1)
- * não é acerto.
+ * não é acerto. É de hoje a tentativa contada hoje ou enviada hoje (`touchesDay`, D-126).
  */
 export function settledToday({ attempts, now, timezone }: StateSnapshot): Set<ULID> {
-  const dayOf = calendarDays(timezone);
-  const today = dayOf(now);
+  const today = calendarDays(timezone)(now);
+  const isOn = touchesDay(timezone);
   const last = new Map<ULID, { at: number; settled: boolean }>();
   for (const attempt of attempts) {
     const at = Date.parse(attempt.at);
     const grade = gradeOf(attempt);
-    if (grade === null || at > Date.parse(now) || dayOf(attempt.at) !== today) continue;
+    if (grade === null || at > Date.parse(now) || !isOn(attempt, today)) continue;
     if (at >= (last.get(attempt.itemId)?.at ?? at)) {
       last.set(attempt.itemId, { at, settled: grade > 1 });
     }
