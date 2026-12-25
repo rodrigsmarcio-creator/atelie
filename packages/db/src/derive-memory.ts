@@ -35,6 +35,7 @@ export type HistoryLog = Pick<
   | 'reasoning'
   | 'attempt'
   | 'roundId'
+  | 'openedAt'
 > & { item: ExamFields };
 
 export type HistoryGrade = Pick<

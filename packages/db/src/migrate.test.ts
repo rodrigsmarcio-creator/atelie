@@ -17,6 +17,7 @@ const readDown = (tag: string) =>
   readFileSync(fileURLToPath(new URL(`../drizzle/${tag}.down.sql`, import.meta.url)), 'utf8');
 const DOWN_0000 = readDown('0000_schema_v1');
 const DOWN_0001 = readDown('0001_armadilhas');
+const DOWN_0002 = readDown('0002_hora_abertura');
 
 async function tableNames(db: Client = client) {
   const result = await db.execute(
@@ -25,7 +26,24 @@ async function tableNames(db: Client = client) {
   return result.rows.map((row) => String(row['name']));
 }
 
-// Banco com uma linha em cada tabela e o down da 0000 já rodado.
+async function triggerNames(db: Client) {
+  const { rows } = await db.execute(
+    "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+  );
+  return rows.map((row) => String(row['name']));
+}
+
+async function migrationCount(db: Client) {
+  const { rows } = await db.execute('SELECT count(*) AS n FROM __drizzle_migrations');
+  return Number(rows[0]?.['n']);
+}
+
+async function columnsOf(db: Client, table: string) {
+  const { rows } = await db.execute(`PRAGMA table_info(${table})`);
+  return rows.map((row) => String(row['name']));
+}
+
+// Banco com uma linha em cada tabela e os downs rodados do último ao da 0000.
 async function seededThenDown() {
   const db = await openMigratedDb();
   await seedEveryTable(db);
@@ -34,15 +52,18 @@ async function seededThenDown() {
     const { rows } = await db.execute(`SELECT count(*) AS n FROM "${table}"`);
     expect(rows[0], `linha em ${table}`).toMatchObject({ n: table === 'skills' ? 2 : 1 });
   }
+  await db.executeMultiple(DOWN_0002);
+  await db.executeMultiple(DOWN_0001);
   await db.executeMultiple(DOWN_0000);
   return db;
 }
 
-// As 15 tabelas do MVP mais o registro do migrator, em ordem alfabética.
+// As 15 tabelas do MVP, a das aberturas (0002) e o registro do migrator, em ordem alfabética.
 const EXPECTED_TABLES = [
   '__drizzle_migrations',
   'explanation_grades',
   'imports',
+  'item_openings',
   'items',
   'material_skills',
   'materials',
@@ -58,7 +79,7 @@ const EXPECTED_TABLES = [
   'subjects',
 ];
 
-test('a 0000 cria as 15 tabelas do MVP, sem notes nem availability', async () => {
+test('as migrations criam as 16 tabelas, sem notes nem availability', async () => {
   await runMigrations(client);
   expect(await tableNames()).toEqual(EXPECTED_TABLES);
 });
@@ -79,7 +100,7 @@ test('a chave estrangeira continua ligada depois da migration', async () => {
   }
 });
 
-test('o down da 0000, com dados em todas as tabelas, deixa o banco vazio', async () => {
+test('os downs, com dados em todas as tabelas, deixam o banco vazio', async () => {
   const db = await seededThenDown();
   try {
     // Nada sobra: nem tabela, nem índice, nem o registro do migrator.
@@ -90,7 +111,7 @@ test('o down da 0000, com dados em todas as tabelas, deixa o banco vazio', async
   }
 });
 
-test('depois do down, a 0000 se aplica de novo e as tabelas voltam vazias', async () => {
+test('depois dos downs, as migrations se aplicam de novo e as tabelas voltam vazias', async () => {
   const db = await seededThenDown();
   try {
     await runMigrations(db);
@@ -113,25 +134,10 @@ describe('0001_armadilhas', () => {
     'items_trap_origin_update',
   ];
   const ARCHIVED_BEFORE = '2026-01-05T12:00:00.000Z';
+  const itemColumns = (db: Client) => columnsOf(db, 'items');
 
-  async function itemColumns(db: Client) {
-    const { rows } = await db.execute('PRAGMA table_info(items)');
-    return rows.map((row) => String(row['name']));
-  }
-
-  async function triggerNames(db: Client) {
-    const { rows } = await db.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
-    );
-    return rows.map((row) => String(row['name']));
-  }
-
-  async function migrationCount(db: Client) {
-    const { rows } = await db.execute('SELECT count(*) AS n FROM __drizzle_migrations');
-    return Number(rows[0]?.['n']);
-  }
-
-  // Banco com tudo da base, uma armadilha ativa e uma já arquivada, e o down da 0001 rodado.
+  // Banco com tudo da base, uma armadilha ativa e uma já arquivada, e os downs da 0002 e da
+  // 0001 rodados.
   async function withTrapsThenDown() {
     const db = await openMigratedDb();
     await seedEveryTable(db);
@@ -144,6 +150,7 @@ describe('0001_armadilhas', () => {
     };
     await insertRow(db, 'items', { ...trap, id: 'trap-1' });
     await insertRow(db, 'items', { ...trap, id: 'trap-2', archived_at: ARCHIVED_BEFORE });
+    await db.executeMultiple(DOWN_0002);
     await db.executeMultiple(DOWN_0001);
     return db;
   }
@@ -152,8 +159,7 @@ describe('0001_armadilhas', () => {
     const db = await openMigratedDb();
     try {
       expect(await itemColumns(db)).toEqual(expect.arrayContaining(['trap_of', 'trap_lure']));
-      expect(await triggerNames(db)).toEqual(TRIGGERS);
-      expect(await migrationCount(db)).toBe(2);
+      expect(await triggerNames(db)).toEqual(expect.arrayContaining(TRIGGERS));
     } finally {
       db.close();
     }
@@ -183,12 +189,98 @@ describe('0001_armadilhas', () => {
     try {
       await runMigrations(db);
       expect(await itemColumns(db)).toEqual(expect.arrayContaining(['trap_of', 'trap_lure']));
-      expect(await triggerNames(db)).toEqual(TRIGGERS);
-      expect(await migrationCount(db)).toBe(2);
+      expect(await triggerNames(db)).toEqual([...TRIGGERS, 'review_logs_opening_match'].sort());
+      expect(await migrationCount(db)).toBe(3);
       const { rows } = await db.execute(
         "SELECT count(*) AS n FROM items WHERE id LIKE 'trap-%' AND trap_of IS NULL AND archived_at IS NOT NULL",
       );
       expect(rows[0]).toMatchObject({ n: 2 });
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('0002_hora_abertura', () => {
+  const OPENING_COLUMNS = ['opening_id', 'opened_at'];
+  const logColumns = (db: Client) => columnsOf(db, 'review_logs');
+
+  async function indexNames(db: Client) {
+    const { rows } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'review_logs' ORDER BY name",
+    );
+    return rows.map((row) => String(row['name']));
+  }
+
+  async function count(db: Client, table: string) {
+    const { rows } = await db.execute(`SELECT count(*) AS n FROM "${table}"`);
+    return Number(rows[0]?.['n']);
+  }
+
+  // Banco com tudo da base, uma tentativa com abertura (a das 23h50 de 05/01 em São Paulo,
+  // enviada às 00h05) e o down da 0002 rodado.
+  async function withOpeningThenDown() {
+    const db = await openMigratedDb();
+    await seedEveryTable(db);
+    await insertRow(db, 'item_openings', {
+      ...baseRows.item_openings,
+      id: 'opening-2',
+      opened_at: '2026-01-06T02:50:00.000Z',
+    });
+    await insertRow(db, 'review_logs', {
+      ...baseRows.review_logs,
+      id: 'log-2',
+      reviewed_at: '2026-01-06T03:05:00.000Z',
+      opening_id: 'opening-2',
+      opened_at: '2026-01-06T02:50:00.000Z',
+    });
+    await db.executeMultiple(DOWN_0002);
+    return db;
+  }
+
+  test('o up cria a tabela das aberturas, as duas colunas, o índice e o gatilho', async () => {
+    const db = await openMigratedDb();
+    try {
+      expect(await tableNames(db)).toContain('item_openings');
+      expect(await logColumns(db)).toEqual(expect.arrayContaining(OPENING_COLUMNS));
+      expect(await indexNames(db)).toContain('review_logs_opening_id_unique');
+      expect(await triggerNames(db)).toContain('review_logs_opening_match');
+      expect(await migrationCount(db)).toBe(3);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('o down tira tabela, colunas, índice, gatilho e o registro, e guarda as tentativas', async () => {
+    const db = await withOpeningThenDown();
+    try {
+      expect(await tableNames(db)).not.toContain('item_openings');
+      for (const column of OPENING_COLUMNS) expect(await logColumns(db)).not.toContain(column);
+      expect(await indexNames(db)).not.toContain('review_logs_opening_id_unique');
+      expect(await triggerNames(db)).not.toContain('review_logs_opening_match');
+      expect(await migrationCount(db)).toBe(2);
+      const { rows } = await db.execute('SELECT id, reviewed_at FROM review_logs ORDER BY id');
+      expect(rows.map((row) => [row['id'], row['reviewed_at']])).toEqual([
+        ['log-1', baseRows.review_logs.reviewed_at],
+        ['log-2', '2026-01-06T03:05:00.000Z'],
+      ]);
+      expect(await count(db, 'explanation_grades')).toBe(1);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('depois do down, a 0002 se aplica de novo, com as colunas e a tabela vazias', async () => {
+    const db = await withOpeningThenDown();
+    try {
+      await runMigrations(db);
+      expect(await migrationCount(db)).toBe(3);
+      expect(await count(db, 'item_openings')).toBe(0);
+      const { rows } = await db.execute(
+        'SELECT count(*) AS n FROM review_logs WHERE opening_id IS NULL AND opened_at IS NULL',
+      );
+      expect(rows[0]).toMatchObject({ n: 2 });
+      expect(await triggerNames(db)).toContain('review_logs_opening_match');
     } finally {
       db.close();
     }

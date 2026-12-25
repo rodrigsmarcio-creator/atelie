@@ -22,6 +22,7 @@ Convenções:
 programs ──< subjects (program_id opcional)
 subjects ──< skills ──< items ──< review_logs ──< explanation_grades (1:1)
               │  │        │
+              │  │        ├──< item_openings ── review_logs (opening_id, no máximo 1)
               │  │        └──< memory_states (1:1, cache)
               │  └──< proofs
               └──< skill_prereqs (auto-relação)
@@ -209,9 +210,19 @@ teste de constraints falha.
 | round_id | text | ULID da **rodada** da Resolução de problemas: o app o calcula do Ofício e do histórico quando o Gregor monta o conjunto de 5 itens, e grava nas 5 tentativas; pedir a rodada duas vezes dá o mesmo (D-101). Nulo fora da rodada |
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
 | session_id | text | agrupa tentativas de uma sessão do dia |
+| opening_id | text FK → item_openings ON DELETE RESTRICT | abertura da questão registrada pelo servidor (D-116, D-125); nula quando o app não mandou abertura. `UNIQUE` (`review_logs_opening_id_unique`): uma abertura serve a uma tentativa só |
+| opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at` |
 | created_at | text NOT NULL | |
 
 **Sem `updated_at`. Sem UPDATE. Sem DELETE.** Índice: `review_logs(item_id, reviewed_at)` e `review_logs(skill_id, reviewed_at)`.
+
+O gatilho `review_logs_opening_match` (BEFORE INSERT, só com `opening_id`) recusa a
+tentativa cuja abertura não existe, é de outro item ou tem hora diferente da registrada. Ele
+roda antes da chave estrangeira e dos CHECKs: abertura inexistente e `opening_id` sem
+`opened_at` saem com o nome dele; `opened_at` sem `opening_id` sai pelo CHECK do par. As
+datas são comparadas como texto, o que vale porque as duas saem de `toISOString()` no
+servidor. O drizzle não conhece gatilho: recriar `review_logs` numa migration futura o
+apaga, e o teste de constraints falha.
 
 Os **2 dias diferentes** das provas Compreensão conceitual e Fluência não têm
 coluna: o Gregor tira o dia de calendário de `reviewed_at` com o fuso de
@@ -220,6 +231,20 @@ histórico inteiro do Ofício pelo `review_logs(skill_id, reviewed_at)`.
 
 É daqui que saem a **ofensiva** (qualquer linha conta como dia) e o **XP**
 (derivados pelo Gregor; ver "O que não está no banco").
+
+### `item_openings` — quando a questão foi aberta. Só INSERT.
+
+| coluna | tipo | regra |
+|---|---|---|
+| id | text PK | ULID gerado pelo servidor |
+| item_id | text NOT NULL FK → items ON DELETE RESTRICT | nunca apagar item com histórico (D-062) |
+| opened_at | text NOT NULL | hora do servidor ao registrar a abertura, nunca a do aparelho (D-116) |
+| created_at | text NOT NULL | |
+
+Cada pedido de abertura é uma linha nova; abrir de novo a mesma questão não é erro. "Usada"
+não é coluna (seria UPDATE): é haver linha em `review_logs` com aquele `opening_id`, e o
+`UNIQUE` de lá impede o reuso. Abertura que não virou resposta fica sem uso. Sem expiração:
+quem decide se uma abertura antiga conta para o dia é o Gregor.
 
 ### `explanation_grades` — notas da Jane para a Explicação. Append-only.
 
@@ -437,6 +462,17 @@ itens que já existiam, atualizados ou idênticos (D-066).
   (`trap_lure` primeiro) e a linha da 0001 em `__drizzle_migrations` (`created_at`
   igual ao `when` do journal), para o migrate seguinte aplicá-la de novo. As
   colunas voltam vazias: as armadilhas arquivadas pelo down ficam arquivadas.
+- `0002_hora_abertura` (D-125) cria `item_openings` e acrescenta
+  `review_logs.opening_id`, `review_logs.opened_at`, o índice `UNIQUE` e o gatilho
+  `review_logs_opening_match`, escrita à mão só com `CREATE TABLE`, `ADD COLUMN`,
+  `CREATE UNIQUE INDEX` e `CREATE TRIGGER`: o `drizzle-kit` recria `review_logs`, o registro
+  que não se apaga. O snapshot e o journal são os gerados. O down apaga o gatilho,
+  `opened_at` (os CHECKs dela leem `opening_id`), o índice, `opening_id`, a tabela e a linha
+  da 0002 em `__drizzle_migrations`. Perde as horas de abertura: as tentativas ficam e o dia
+  delas volta a ser o do envio.
+- Os downs rodam do último para o primeiro. O migrator só aplica migration mais nova que a
+  última registrada: desfazer a 0001 com a 0002 ainda registrada faz o migrate seguinte pular
+  a 0001.
 - Migration inicial (`0000_schema_v1`) cria tudo acima exceto o que a seção
   "Fora do MVP" lista, inclusive `programs`, `subjects.program_id`, os
   `UNIQUE` de `materials` e as colunas `study_*` de `skills` (ATL-123): não há
@@ -505,6 +541,7 @@ dele, que contam para a ofensiva e o XP.
 | histórico de um Ofício (domínio) | `review_logs(skill_id, reviewed_at)` |
 | sessão do dia | `plan_items(plan_id, scheduled_start)` |
 | explicações aguardando avaliação: `review_logs` de item `explicacao` sem linha em `explanation_grades` | `explanation_grades(review_log_id)` (o `UNIQUE`) |
+| abertura já usada: `review_logs WHERE opening_id = ?` (D-125) | `review_logs(opening_id)` (o `UNIQUE`) |
 
 Índice novo só com a consulta que o justifica.
 

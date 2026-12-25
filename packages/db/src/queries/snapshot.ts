@@ -152,6 +152,7 @@ export async function getStateSnapshot(
           response: reviewLogs.response,
           options: items.optionsJson,
           roundId: reviewLogs.roundId,
+          openedAt: reviewLogs.openedAt,
         })
         .from(reviewLogs)
         .innerJoin(items, eq(items.id, reviewLogs.itemId))
@@ -243,6 +244,8 @@ export async function getStateSnapshot(
       roundId: log.roundId,
       proofsEarned: proofsByLog.get(log.id) ?? [],
       awaitingGrade: log.dimension === 'explicacao' && !log.viewedSolution && !isGraded(log.id),
+      // Só com abertura gravada: sem ela, a tentativa sai como antes da D-125.
+      ...(log.openedAt === null ? {} : { openedAt: log.openedAt }),
     })),
   };
 }

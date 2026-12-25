@@ -105,6 +105,21 @@ test('tentativas em ordem de data e, no empate, de ID', async () => {
   ]);
 });
 
+test('openedAt só aparece na tentativa que tem abertura (D-125)', async () => {
+  await addContent();
+  const opened = '2026-01-06T02:50:00.000Z';
+  await insertRow(db.$client, 'item_openings', { ...baseRows.item_openings, opened_at: opened });
+  await addLog('log-a');
+  await addLog('log-b', {
+    reviewed_at: '2026-01-06T03:05:00.000Z',
+    opening_id: 'opening-1',
+    opened_at: opened,
+  });
+  const { attempts } = await snapshot();
+  expect(attempts[0]).not.toHaveProperty('openedAt');
+  expect(attempts[1]).toMatchObject({ at: '2026-01-06T03:05:00.000Z', openedAt: opened });
+});
+
 test('uma tentativa pode levar duas provas, e só o tamanho do texto sai', async () => {
   await addContent();
   await db.$client.execute("UPDATE items SET kind = 'aberta', options_json = NULL");

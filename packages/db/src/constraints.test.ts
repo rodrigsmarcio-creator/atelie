@@ -320,13 +320,98 @@ describe('items: armadilhas (D-113, D-124)', () => {
 
   test('os três gatilhos existem no banco', async () => {
     const { rows } = await db.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'items' ORDER BY name",
     );
     expect(rows.map((row) => row['name'])).toEqual([
       'items_trap_origin_insert',
       'items_trap_origin_locked',
       'items_trap_origin_update',
     ]);
+  });
+});
+
+describe('review_logs: hora de abertura (D-116, D-125)', () => {
+  // Aberta às 23h50 de 05/01 em São Paulo e enviada às 00h05.
+  const OPENED = '2026-01-06T02:50:00.000Z';
+  const opening: Row = { ...baseRows.item_openings, opened_at: OPENED };
+  const log: Row = {
+    ...baseRows.review_logs,
+    reviewed_at: '2026-01-06T03:05:00.000Z',
+    opening_id: 'opening-1',
+    opened_at: OPENED,
+  };
+  const MATCH_RULE = 'review_logs_opening_match';
+
+  beforeEach(async () => {
+    await insertRow(db, 'items', baseRows.items);
+    await insertRow(db, 'items', { ...baseRows.items, id: 'item-2' });
+    await insertRow(db, 'item_openings', opening);
+  });
+
+  test('grava a tentativa com a abertura do mesmo item e a mesma hora', async () => {
+    await insertRow(db, 'review_logs', log);
+    const { rows } = await db.execute('SELECT opening_id, opened_at, reviewed_at FROM review_logs');
+    expect(rows[0]).toMatchObject({
+      opening_id: 'opening-1',
+      opened_at: OPENED,
+      reviewed_at: '2026-01-06T03:05:00.000Z',
+    });
+  });
+
+  test('sem abertura grava como sempre', async () => {
+    await insertRow(db, 'review_logs', baseRows.review_logs);
+    expect(await count('review_logs')).toBe(1);
+  });
+
+  test('abertura depois do envio é recusada', async () => {
+    await expectCheckRefused(
+      'review_logs',
+      { ...log, reviewed_at: '2026-01-06T02:49:59.999Z' },
+      'review_logs_opened_before_review',
+    );
+  });
+
+  test('opened_at sem opening_id é recusado', async () => {
+    await expectCheckRefused(
+      'review_logs',
+      { ...log, opening_id: null },
+      'review_logs_opening_pair',
+    );
+  });
+
+  // O gatilho roda antes da chave estrangeira e dos CHECKs: é ele que recusa estes casos.
+  test.each<[string, Row]>([
+    ['opening_id sem opened_at', { opened_at: null }],
+    ['abertura que não existe', { opening_id: 'opening-x' }],
+    ['abertura de outro item', { item_id: 'item-2' }],
+    ['hora diferente da registrada', { opened_at: '2026-01-06T02:49:00.000Z' }],
+  ])('%s é recusada pelo gatilho', async (_, change) => {
+    await expect(insertRow(db, 'review_logs', { ...log, ...change })).rejects.toThrow(MATCH_RULE);
+    expect(await count('review_logs')).toBe(0);
+  });
+
+  test('a mesma abertura não serve a duas tentativas', async () => {
+    await insertRow(db, 'review_logs', log);
+    await expect(insertRow(db, 'review_logs', { ...log, id: 'log-2' })).rejects.toThrow(
+      'UNIQUE constraint failed: review_logs.opening_id',
+    );
+  });
+
+  test('abertura de item que não existe é recusada', async () => {
+    await expect(
+      insertRow(db, 'item_openings', { ...opening, id: 'opening-2', item_id: 'item-x' }),
+    ).rejects.toThrow(FK_FAILED);
+  });
+
+  test('apagar item aberto é recusado (RESTRICT)', async () => {
+    await expect(remove('items', 'item-1')).rejects.toThrow(FK_FAILED);
+  });
+
+  test('o gatilho existe no banco', async () => {
+    const { rows } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'review_logs'",
+    );
+    expect(rows.map((row) => row['name'])).toEqual([MATCH_RULE]);
   });
 });
 

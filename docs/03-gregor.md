@@ -137,6 +137,9 @@ export interface Attempt {
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
   // Explicação sem solução vista e sem nota da Jane importada até `now`; false no resto (D-119).
   awaitingGrade: boolean;
+  // Hora em que o servidor registrou a abertura da questão (D-116, D-125); ausente ou null
+  // quando o app não mandou abertura, e aí vale `at`.
+  openedAt?: ISODate | null;
 }
 
 export interface StateSnapshot {
@@ -267,6 +270,11 @@ o tamanho.
 `awaitingGrade` tem o sentido do `ReviewOutcome.awaitingGrade` da gravação (Explicação sem
 solução vista), mais a regra da nota: deixa de aguardar quando a nota da Jane, aprovada ou
 reprovada, foi importada até `now` (`imports.ran_at`). `correct` continua `null` (D-100).
+
+`openedAt` é a hora em que o servidor registrou a abertura da questão (`item_openings`),
+nunca a do aparelho (D-116, D-125). Vem só na tentativa enviada com a abertura; o snapshot não
+põe o campo nas outras. Vale `openedAt <= at`. Nenhuma regra do Gregor o usa ainda: o dia da
+tentativa continua sendo o de `at`.
 
 ## 1. Domínio e confiança (`mastery/`)
 

@@ -333,6 +333,8 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
       roundId: input.roundId ?? null,
       timed: input.timed,
       sessionId: input.sessionId ?? null,
+      openingId: null,
+      openedAt: null,
       createdAt: reviewedAt,
     } satisfies LogRow;
 

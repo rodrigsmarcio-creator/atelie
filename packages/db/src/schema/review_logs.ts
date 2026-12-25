@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { createdAt } from './columns';
+import { itemOpenings } from './item_openings';
 import { items } from './items';
 import { skills } from './skills';
 
@@ -39,11 +40,19 @@ export const reviewLogs = sqliteTable(
       .notNull()
       .default(sql`0`),
     sessionId: text('session_id'),
+    // Abertura da questão registrada pelo servidor (D-116, D-125); as duas nulas quando o app
+    // não mandou abertura, e aí vale `reviewed_at`. `opened_at` é cópia da abertura: o gatilho
+    // `review_logs_opening_match` da migration 0002, que o drizzle não conhece, confere que é
+    // do mesmo item e com a mesma hora.
+    openingId: text('opening_id').references(() => itemOpenings.id, { onDelete: 'restrict' }),
+    openedAt: text('opened_at'),
     createdAt: createdAt(),
   },
   (t) => [
     index('review_logs_item_reviewed_idx').on(t.itemId, t.reviewedAt),
     index('review_logs_skill_reviewed_idx').on(t.skillId, t.reviewedAt),
+    // Uma abertura serve a uma tentativa só.
+    uniqueIndex('review_logs_opening_id_unique').on(t.openingId),
     check('review_logs_mode_enum', sql`mode IN ('prova','retoque','sessao','simulado')`),
     check('review_logs_correct_bool', sql`correct IN (0,1)`),
     check('review_logs_grade_range', sql`grade IS NULL OR grade BETWEEN 1 AND 4`),
@@ -51,5 +60,7 @@ export const reviewLogs = sqliteTable(
     check('review_logs_viewed_solution_bool', sql`viewed_solution IN (0,1)`),
     check('review_logs_attempt_range', sql`attempt IS NULL OR attempt BETWEEN 1 AND 3`),
     check('review_logs_timed_bool', sql`timed IN (0,1)`),
+    check('review_logs_opened_before_review', sql`opened_at IS NULL OR opened_at <= reviewed_at`),
+    check('review_logs_opening_pair', sql`(opening_id IS NULL) = (opened_at IS NULL)`),
   ],
 );

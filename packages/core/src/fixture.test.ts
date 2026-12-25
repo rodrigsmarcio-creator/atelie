@@ -37,16 +37,21 @@ const nullOr =
   (check: Check): Check =>
   (v) =>
     v === null || check(v);
-// Exatamente os campos do tipo: nem a mais, nem a menos, e cada um com valor válido.
+// Campo opcional do tipo: pode faltar na linha.
+const optional =
+  (check: Check): Check =>
+  (v) =>
+    v === undefined || check(v);
+// Exatamente os campos do tipo: nem a mais, nem a menos (salvo os opcionais), e cada um com
+// valor válido. Campo que falta chega como `undefined`, que só `optional` aceita.
 const shaped =
   <T>(shape: Shape<T>): Check =>
   (v) => {
     if (typeof v !== 'object' || v === null) return false;
-    const fields = Object.entries<Check>(shape);
     const row = v as Record<string, unknown>;
     return (
-      Object.keys(row).length === fields.length &&
-      fields.every(([key, check]) => key in row && check(row[key]))
+      Object.keys(row).every((key) => key in shape) &&
+      Object.entries<Check>(shape).every(([key, check]) => check(row[key]))
     );
   };
 
@@ -102,6 +107,7 @@ const attempt = shaped<Attempt>({
   roundId: nullOr(text),
   proofsEarned: listOf(proofKind),
   awaitingGrade: bool,
+  openedAt: optional(nullOr(iso)),
 });
 const snapshotShape: Shape<StateSnapshot> = {
   now: iso,

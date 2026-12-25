@@ -111,6 +111,9 @@ export interface Attempt {
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
   // Explicação sem solução vista e sem nota da Jane importada até `now`; false no resto (D-119).
   awaitingGrade: boolean;
+  // Hora em que o servidor registrou a abertura da questão (D-116, D-125); ausente ou `null`
+  // quando o app não mandou abertura, e aí vale `at`.
+  openedAt?: ISODate | null;
 }
 
 export interface StateSnapshot {
