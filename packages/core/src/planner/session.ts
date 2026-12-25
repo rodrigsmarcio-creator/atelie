@@ -128,6 +128,7 @@ function readingShares(placed: readonly PlacedSkill[], reading: number): Map<ULI
 function chosenLearning(
   hasStudy: boolean,
   triedBefore: boolean,
+  triedToday: boolean,
   learnMinutes: number,
 ): { learnMinutes: number; reason: string[] } {
   if (!hasStudy) {
@@ -147,7 +148,9 @@ function chosenLearning(
     reason: [
       triedBefore
         ? `releitura: ${learnMinutes} min de leitura escolhidos`
-        : `fase Aprender: ${learnMinutes} min de leitura escolhidos, antes da prova`,
+        : triedToday
+          ? `fase Aprender: ${learnMinutes} min de leitura escolhidos, contados no dia da primeira resposta`
+          : `fase Aprender: ${learnMinutes} min de leitura escolhidos, antes da prova`,
     ],
   };
 }
@@ -278,6 +281,7 @@ function planNewMaterial(
         : chosenLearning(
             entry.skill.hasStudy,
             triedBefore.has(entry.skill.id),
+            tried.has(entry.skill.id),
             reading.get(entry.skill.id) ?? 0,
           );
     const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
@@ -419,6 +423,8 @@ function heldReason(state: StateSnapshot, held: readonly ULID[]): string[] {
   });
 }
 
+const NO_WEAK = 'nenhum ponto fraco para reforçar hoje';
+
 const withReason = (block: SessionBlock, lines: string[]): SessionBlock =>
   lines.length === 0 ? block : { ...block, reason: [...block.reason, ...lines] };
 
@@ -442,9 +448,9 @@ interface Built {
 
 /**
  * Os 4 blocos. Sem `custom`, os tetos são os do modo. No plano personalizado (D-128), os tetos
- * vêm dos métodos escolhidos, só as matérias escolhidas entram (a revisão pré-matéria também
- * traz os pré-requisitos diretos do bloco 2, de qualquer matéria), e o bloco 3 fica com as
- * revisões que o bloco 1 não usou.
+ * vêm dos métodos escolhidos e só as matérias escolhidas entram (a revisão pré-matéria também
+ * traz os pré-requisitos diretos do bloco 2, de qualquer matéria). Os minutos de revisões vão
+ * primeiro ao bloco 1, até onde as vencidas precisam, e o bloco 3 fica com o resto (D-129).
  */
 function buildSession(
   state: StateSnapshot,
@@ -506,20 +512,35 @@ function buildSession(
       .filter((id) => !used.has(id)),
   );
   const weakHeld = overFluencyCap(state, used, [...weak]);
+  // As revisões do plano personalizado são uma só: o bloco 3 fica com o que o bloco 1 não usou.
+  const reviews = custom?.methods.revisoes.minutes ?? null;
+  const reinforcementCeiling = reviews === null ? ceilings.reforco : reviews - review.minutes;
+  const reinforcementBlock = planPractice(
+    orderReinforcement(queues, new Set([...used, ...weakHeld])),
+    {
+      kind: 'reforco',
+      ceiling: reinforcementCeiling,
+      minutesEach: params.MIN_PER_MINI,
+      names: ['exercício', 'exercícios'],
+      empty: NO_WEAK,
+    },
+    rng,
+  );
+  // No plano personalizado, o motivo diz quantos minutos de revisões sobraram das vencidas.
+  const afterReview = (block: SessionBlock): SessionBlock => {
+    if (reviews === null || review.minutes === 0 || block.reason[0] === NO_WEAK) return block;
+    return reinforcementCeiling === 0
+      ? makeBlock(
+          'reforco',
+          [],
+          [`os ${reviews} min de revisões ficaram com as revisões vencidas do bloco 1`],
+        )
+      : withReason(block, [
+          `${reinforcementCeiling} dos ${reviews} min de revisões, os que as vencidas do bloco 1 não usaram`,
+        ]);
+  };
   const reinforcement = withReason(
-    planPractice(
-      orderReinforcement(queues, new Set([...used, ...weakHeld])),
-      {
-        kind: 'reforco',
-        // As revisões do plano personalizado são uma só: o que o bloco 1 não usou vai ao 3.
-        ceiling:
-          custom === null ? ceilings.reforco : custom.methods.revisoes.minutes - review.minutes,
-        minutesEach: params.MIN_PER_MINI,
-        names: ['exercício', 'exercícios'],
-        empty: 'nenhum ponto fraco para reforçar hoje',
-      },
-      rng,
-    ),
+    afterReview(reinforcementBlock),
     // O vencido que o teto já tirou do bloco 1 tem o motivo lá.
     heldReason(
       state,
@@ -567,12 +588,11 @@ function buildSession(
   // Método com 0 min no plano escolhido: o bloco é pulado com o motivo.
   const outside = (block: SessionBlock, chosen: number, method: string): SessionBlock =>
     chosen > 0 ? block : makeBlock(block.kind, [], [`fora do plano escolhido: 0 min de ${method}`]);
-  const reviews = custom.methods.revisoes.minutes;
   return {
     blocks: [
-      outside(review, reviews, 'revisões'),
+      outside(review, reviews ?? 0, 'revisões'),
       outside(study, ceilings.materia_nova, 'leitura e exercícios'),
-      outside(reinforcement, reviews, 'revisões'),
+      outside(reinforcement, reviews ?? 0, 'revisões'),
       outside(cards, ceilings.cartoes, 'cartões'),
     ],
     waiting,
@@ -618,6 +638,18 @@ function recommendedSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
 }
 
 /**
+ * Os tetos do plano personalizado (D-128, D-129): leitura + exercícios no bloco 2; todos os
+ * minutos de revisões no bloco 1, que usa só o que as vencidas precisam (o bloco 3 fica com o
+ * resto, em `buildSession`); cartões no bloco 4.
+ */
+const customCeilings = ({ methods }: NormalizedPlan): Ceilings => ({
+  revisao_previa: methods.revisoes.minutes,
+  materia_nova: methods.leitura.minutes + methods.exercicios.minutes,
+  reforco: 0,
+  cartoes: methods.cartoes.minutes,
+});
+
+/**
  * O plano personalizado (D-128): normalizado contra o recomendado do mesmo modo, que é montado
  * sem `rng`. Igual ao recomendado, é a sessão do modo. Senão, a sessão dentro do plano, com os
  * avisos do que ficou de fora.
@@ -628,25 +660,21 @@ function customSession(state: StateSnapshot, custom: CustomPlan, rng?: Rng): Day
   const plan = normalizePlan(state, custom, mode, base.plan);
   if (plan.sameAsRecommended) return recommendedSession(state, mode, rng);
 
-  const { leitura, exercicios, revisoes, cartoes } = plan.methods;
-  // As revisões se repartem entre os blocos 1 e 3 como nos tetos da Completa (15 e 30).
-  const [first = 0] = byWeight(
-    [params.BLOCK_MINUTES_FULL.revisao_previa, params.BLOCK_MINUTES_FULL.reforco],
-    revisoes.minutes,
-  );
-  const built = buildSession(
-    state,
-    {
-      revisao_previa: first,
-      materia_nova: leitura.minutes + exercicios.minutes,
-      reforco: revisoes.minutes - first,
-      cartoes: cartoes.minutes,
-    },
-    plan,
-    rng,
-  );
+  const built = buildSession(state, customCeilings(plan), plan, rng);
   const session = daySession(state, mode, built, customPlanOf(state, plan, built), []);
-  return { ...session, notices: customNotices(state, plan, base, session, built.slices) };
+  // Os avisos refazem os blocos com outros minutos de um método para dizer com quantos tudo entra.
+  // Sem `rng`: ele só muda a ordem dentro de um Ofício, nunca quem entra.
+  const rebuild = (method: 'revisoes' | 'cartoes', minutes: number): SessionBlock[] => {
+    const changed: NormalizedPlan = {
+      ...plan,
+      methods: { ...plan.methods, [method]: { ...plan.methods[method], minutes } },
+    };
+    return buildSession(state, customCeilings(changed), changed, undefined).blocks;
+  };
+  return {
+    ...session,
+    notices: customNotices(state, plan, base, session, built.slices, rebuild),
+  };
 }
 
 /**

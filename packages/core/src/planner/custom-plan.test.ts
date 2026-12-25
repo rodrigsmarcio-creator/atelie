@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../../test/fixtures/seed.json';
 import * as params from '../params';
-import { makeAttempt, makeItem, makeSkill, makeState, NOW } from '../testing/builders';
+import { ALL_PROOFS, makeAttempt, makeItem, makeSkill, makeState, NOW } from '../testing/builders';
 import type { CustomPlan, DaySession, StateSnapshot } from '../types';
 import { planSession, recommendPlan } from './session';
 import { splitByWeight } from './split';
@@ -123,16 +123,110 @@ describe('a sessão dentro do plano', () => {
     expect(block(session, 'materia_nova').minutes).toBe(30);
   });
 
-  test('revisões repartidas 1:2 entre os blocos 1 e 3; o que o 1 não usa vai ao 3', () => {
+  test('revisões vão primeiro às vencidas do bloco 1; o que sobra vai ao 3', () => {
     const session = planSession(seed, { methods: { revisoes: 30 } });
     const review = block(session, 'revisao_previa');
     const reinforcement = block(session, 'reforco');
-    expect(review.minutes).toBeLessThanOrEqual(10);
-    expect(review.minutes + reinforcement.minutes).toBeLessThanOrEqual(30);
-    // No recomendado o reforço tem 2 min; aqui fica com os 20 dele mais a sobra do bloco 1.
-    expect(reinforcement.minutes).toBeGreaterThanOrEqual(
-      recommendPlan(seed, 'completa').methods.revisoes.minutes - review.minutes,
+    const recommended = planSession(seed, 'completa');
+    // Todas as vencidas do recomendado entram no bloco 1; o reforço fica com o resto.
+    expect(review.items.flatMap((i) => i.itemIds)).toEqual(
+      expect.arrayContaining(block(recommended, 'revisao_previa').items.flatMap((i) => i.itemIds)),
     );
+    expect(reinforcement.minutes).toBeLessThanOrEqual(30 - review.minutes);
+    expect(review.minutes + reinforcement.minutes).toBeLessThanOrEqual(30);
+  });
+
+  // Ofício A provado com as vencidas `due`; Ofício W provado, com erro ontem em `wrong`. Dois
+  // cartões vencidos de A enchem os 3 min de cartões, para o aviso de sobra só falar de revisões.
+  function reviewsState(due: string[], wrong: string[]): StateSnapshot {
+    const yesterday = new Date(Date.parse(NOW) - 86_400_000).toISOString();
+    return makeState({
+      skills: [
+        makeSkill({ id: 'A', proofs: ALL_PROOFS }),
+        makeSkill({
+          id: 'W',
+          proofs: ALL_PROOFS,
+          errors: wrong.length > 0 ? [yesterday] : [],
+        }),
+      ],
+      memory: [
+        ...due.map((id) => makeItem(id, { dueAt: NOW })),
+        ...['k1', 'k2'].map((id) => makeItem(id, { kind: 'cartao', dueAt: NOW })),
+        ...wrong.map((id) => makeItem(id, { skillId: 'W' })),
+      ],
+      attempts: wrong.map((id) => makeAttempt(id, yesterday, { skillId: 'W', correct: false })),
+    });
+  }
+  const reviewIds = (session: DaySession) =>
+    ['revisao_previa', 'reforco'].flatMap((kind) =>
+      block(session, kind).items.flatMap((item) => item.itemIds),
+    );
+  const neededOf = (session: DaySession): number | null => {
+    const notice = session.notices.find((n) => n.includes('de revisão'));
+    const match = notice?.match(/com (\d+) min de revisões/);
+    return match?.[1] === undefined ? null : Number(match[1]);
+  };
+
+  test.each([0, 6, 12, 18])(
+    '3 vencidas e nenhum ponto fraco, com %i min: o aviso diz o menor número que traz todas',
+    (minutes) => {
+      const state = reviewsState(['r1', 'r2', 'r3'], []);
+      const plan = (revisoes: number): CustomPlan => ({ methods: { cartoes: 3, revisoes } });
+      const session = planSession(state, plan(minutes));
+      const needed = neededOf(session);
+      if (minutes >= 6) {
+        expect(reviewIds(session).sort()).toEqual(['r1', 'r2', 'r3']);
+        expect(needed).toBeNull();
+      } else {
+        expect(needed).toBe(6);
+      }
+      // Com o número do aviso entram as 3; com 1 min a menos, não.
+      expect(reviewIds(planSession(state, plan(6))).sort()).toEqual(['r1', 'r2', 'r3']);
+      expect(reviewIds(planSession(state, plan(5)))).toHaveLength(2);
+      // Enquanto deixa vencida de fora, nada "sobra"; com todas dentro, sobra o que elas não usam.
+      expect(session.notices.filter((n) => n.includes('sobram'))).toEqual(
+        minutes > 6
+          ? [`a sessão tem 9 dos ${minutes + 3} min escolhidos: sobram ${minutes - 6} min`]
+          : [],
+      );
+    },
+  );
+
+  test('vencidas e reforço juntos: o bloco 1 primeiro, o 3 com o resto, o aviso exato', () => {
+    const state = reviewsState(['r1', 'r2'], ['w1', 'w2']);
+    const plan = (revisoes: number): CustomPlan => ({ methods: { cartoes: 3, revisoes } });
+    const recommended = planSession(state, 'completa');
+    expect(
+      block(recommended, 'reforco')
+        .items.flatMap((i) => i.itemIds)
+        .sort(),
+    ).toEqual(['w1', 'w2']);
+
+    const four = planSession(state, plan(4));
+    expect(
+      block(four, 'revisao_previa')
+        .items.flatMap((i) => i.itemIds)
+        .sort(),
+    ).toEqual(['r1', 'r2']);
+    expect(block(four, 'reforco').reason).toEqual([
+      'os 4 min de revisões ficaram com as revisões vencidas do bloco 1',
+    ]);
+    expect(four.notices).toContain(
+      '2 exercícios de revisão ficaram de fora: com 8 min de revisões eles entram',
+    );
+
+    const six = planSession(state, plan(6));
+    expect(block(six, 'reforco').items.flatMap((i) => i.itemIds)).toHaveLength(1);
+    expect(block(six, 'reforco').reason).toContain(
+      '2 dos 6 min de revisões, os que as vencidas do bloco 1 não usaram',
+    );
+    expect(neededOf(six)).toBe(8);
+    expect(six.notices.some((n) => n.includes('sobram'))).toBe(false);
+
+    const eight = planSession(state, plan(8));
+    expect(reviewIds(eight).sort()).toEqual(['r1', 'r2', 'w1', 'w2']);
+    expect(neededOf(eight)).toBeNull();
+    expect(reviewIds(planSession(state, plan(7)))).toHaveLength(3);
   });
 
   test('minutos por matéria: a fatia é a escolhida, sem piso, com "N min escolhidos"', () => {
@@ -227,6 +321,17 @@ describe('a sessão dentro do plano', () => {
     expect(session.plan.methods.leitura.minutes).toBe(30);
     expect(session.notices).toContain(
       'a leitura coube em 20 dos 30 min escolhidos: o resto fica nos exercícios',
+    );
+  });
+
+  test('Ofício respondido hoje pela primeira vez: leitura contada no dia da primeira resposta', () => {
+    const state = makeState({
+      skills: [makeSkill({ id: 'A', estimatedMinutes: 20, hasStudy: true })],
+      attempts: [makeAttempt('a0', NOW)],
+    });
+    const session = planSession(state, { methods: { leitura: 8, exercicios: 12 } });
+    expect(block(session, 'materia_nova').items[0]?.reason).toContain(
+      'fase Aprender: 8 min de leitura escolhidos, contados no dia da primeira resposta',
     );
   });
 

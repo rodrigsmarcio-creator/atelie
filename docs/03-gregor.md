@@ -564,8 +564,8 @@ enche até ele e termina antes se faltar o que estudar.
   calculados.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
-  blocos. A única exceção é o plano personalizado, em que as revisões são um método só: o que o
-  bloco 1 não usa vai ao bloco 3 (D-128).
+  blocos. A única exceção é o plano personalizado, em que as revisões são um método só: os
+  minutos vão primeiro ao bloco 1 e o que ele não usa vai ao bloco 3 (D-128, D-129).
 - **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
   bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
   passa do teto.
@@ -799,7 +799,7 @@ revisões são 6 min, não 45.
   `recommendPlan` só lê a sessão do modo: não muda bloco nenhum. Completa e Curta são os dois
   pontos de partida.
 
-### Plano personalizado (`planner/custom-plan.ts`, D-117, D-118, D-128)
+### Plano personalizado (`planner/custom-plan.ts`, D-117, D-118, D-128, D-129)
 
 ```
 planSession(state, plan: CustomPlan, rng?) -> DaySession   // DaySession.plan.source = 'personalizado'
@@ -827,19 +827,23 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   de 0 min; onde há minutos, os mesmos) são os do recomendado do mesmo modo, a sessão é a do
   modo, com `source: 'recomendado'` e sem avisos. A comparação vem antes de os minutos virarem
   peso, e o recomendado comparado é montado sem `rng`.
-- **Orçamento por método:** leitura + exercícios = teto do bloco 2; revisões = blocos 1 e 3,
-  repartidas 1:2 pelos tetos da Completa (`byWeight([15, 30], revisões)`), e o que o bloco 1
-  não usar vai ao 3 (só nesse sentido: o 3 é calculado depois); cartões = bloco 4. Método com 0
-  min: o bloco é pulado com "fora do plano escolhido: 0 min de revisões".
+- **Orçamento por método:** leitura + exercícios = teto do bloco 2; revisões = blocos 1 e 3:
+  todos os minutos de revisões são o teto do bloco 1, que usa só o que as revisões vencidas
+  precisam, e o resto é o teto do bloco 3, o reforço (D-129; só nesse sentido: o 3 é calculado
+  depois). O motivo do bloco 3 diz quantos minutos sobraram das vencidas ("2 dos 6 min de
+  revisões, os que as vencidas do bloco 1 não usaram") ou que todos ficaram com elas. Cartões =
+  bloco 4. Método com 0 min: o bloco é pulado com "fora do plano escolhido: 0 min de
+  revisões".
 - **Só as matérias escolhidas:** os candidatos do bloco 2, o reforço e os cartões são filtrados
   por elas; a revisão pré-matéria também traz os pré-requisitos diretos dos Ofícios do bloco 2,
   de qualquer matéria. O estado não muda: o limite de cartões novos do dia (D-120), os
   `unlocks` da ordem e os pré-requisitos contam todas as matérias.
 - **Leitura:** os minutos de leitura vão para os Ofícios do bloco 2 com texto, já começados ou
   não, pelos minutos de cada um (`byWeight`), sem `LEARN_MINUTES` nem `LEARN_MAX_SHARE` (a
-  escolha é dele). Ofício já começado ganha "releitura: 6 min de leitura escolhidos". A leitura
-  de um Ofício nunca passa dos minutos dele; o que não couber, ou a leitura sem nenhum Ofício
-  com texto, fica nos exercícios do bloco 2, com aviso. No plano recomendado, a fase Aprender
+  escolha é dele). Ofício já começado ganha "releitura: 6 min de leitura escolhidos"; o
+  respondido hoje pela primeira vez, "fase Aprender: 6 min de leitura escolhidos, contados no
+  dia da primeira resposta". A leitura de um Ofício nunca passa dos minutos dele; o que não
+  couber, ou a leitura sem nenhum Ofício com texto, fica nos exercícios do bloco 2, com aviso. No plano recomendado, a fase Aprender
   segue a regra de cima.
 - **`DaySession.plan`:** os métodos como ficaram depois dos ajustes, com o motivo de cada um
   ("15 min escolhidos", "ajustado de 30 para 23 min, pelo tempo total", "0 min: método não
@@ -850,8 +854,12 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   do mesmo modo traria nos blocos 1, 3 e 4 e ficou de fora, separado por causa: de matéria
   fora do plano ("2 cartões ficaram de fora, de matéria fora do plano: inclua a matéria para
   revê-los") ou por falta de minutos ("4 exercícios de revisão ficaram de fora: com 8 min de
-  revisões eles entram", com o custo dos itens somado ao método); sessão menor que o tempo
-  escolhido ("sobram 6 min").
+  revisões eles entram"). O N é o menor número de minutos do método com que todos os de fora
+  entram: o Gregor refaz os blocos com mais minutos, a partir do que a sessão já traz mais o
+  custo dos que faltam, até caberem todos (D-129); se nem o teto do plano os traz, o aviso diz
+  "nem com mais minutos de revisões eles entram hoje". Sessão menor que o tempo escolhido
+  ("sobram 6 min"); os minutos de um método que ainda deixa itens de fora não contam como sobra
+  (são a fração que não comporta mais um item), e o aviso diz "fora das revisões".
 - **O plano vale o dia (D-099):** mesma entrada, mesma sessão. O Gregor não guarda o plano: quem
   grava é o banco, com o `CustomPlan` recebido no hash (D-128).
 

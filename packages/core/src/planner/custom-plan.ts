@@ -1,5 +1,6 @@
 import * as params from '../params';
 import type {
+  BlockKind,
   CustomPlan,
   DaySession,
   PlanChoice,
@@ -314,43 +315,98 @@ export function customPlanOf(
 
 const itemsOf = (blocks: readonly SessionBlock[]) => blocks.flatMap((block) => block.items);
 
+/** Os blocos da sessão com outros minutos num método, o resto do plano igual. */
+export type Rebuild = (method: 'revisoes' | 'cartoes', minutes: number) => readonly SessionBlock[];
+
+interface LeftOutRule {
+  method: 'revisoes' | 'cartoes';
+  names: [one: string, many: string];
+  kinds: readonly BlockKind[]; // os blocos do método
+  takenIn: readonly BlockKind[]; // onde o item conta como trazido (o bloco 2 também traz vencidos)
+  cost: number;
+}
+
+/**
+ * O menor número de minutos do método com que todos os `wanted` entram (D-129), refazendo os
+ * blocos: o custo dos itens somado aos minutos não basta, porque o bloco 1 corta pelo teto e o
+ * cartão custa 1,5. Começa no mínimo possível (o que a sessão já traz mais os que faltam) e
+ * sobe de 1 em 1. `null` quando nem o teto do plano, menos os outros métodos, os traz.
+ */
+function minutesForAll(
+  plan: NormalizedPlan,
+  session: readonly SessionBlock[],
+  wanted: readonly ULID[],
+  { method, kinds, takenIn, cost }: LeftOutRule,
+  rebuild: Rebuild,
+): number | null {
+  const fits = (minutes: number) => {
+    const blocks = rebuild(method, minutes).filter((block) => takenIn.includes(block.kind));
+    const taken = new Set(itemsOf(blocks).flatMap((item) => item.itemIds));
+    return wanted.every((itemId) => taken.has(itemId));
+  };
+  const chosen = plan.methods[method].minutes;
+  const cap = params.PLAN_MAX_MINUTES - (plan.minutes - chosen);
+  const already = itemsOf(session.filter((block) => kinds.includes(block.kind))).flatMap(
+    (item) => item.itemIds,
+  ).length;
+  const start = Math.max(chosen + 1, Math.ceil((already + wanted.length) * cost));
+  if (start > cap || !fits(cap)) return null;
+  for (let minutes = start; minutes < cap; minutes++) {
+    if (fits(minutes)) return minutes;
+  }
+  return cap;
+}
+
 /**
  * O que o recomendado do mesmo modo traria e o plano deixou de fora, separado por causa (D-128):
- * matéria não escolhida ("inclua a matéria") ou falta de minutos ("com N min ... entram").
+ * matéria não escolhida ("inclua a matéria") ou falta de minutos ("com N min ... entram", o
+ * menor N que traz todos, D-129). `short` conta os de fora por falta de minutos.
  */
 function leftOut(
   state: StateSnapshot,
   plan: NormalizedPlan,
   recommended: readonly SessionBlock[],
   session: readonly SessionBlock[],
-  [one, many]: [string, string],
-  method: 'revisoes' | 'cartoes',
-  cost: number,
-): string[] {
-  const taken = new Set(itemsOf(session).flatMap((item) => item.itemIds));
+  rule: LeftOutRule,
+  rebuild: Rebuild,
+): { lines: string[]; short: number } {
+  const [one, many] = rule.names;
+  const taken = new Set(
+    itemsOf(session.filter((block) => rule.takenIn.includes(block.kind))).flatMap(
+      (item) => item.itemIds,
+    ),
+  );
   const subjectOf = new Map(state.skills.map((skill) => [skill.id, skill.subjectId]));
   const chosen = (skillId: ULID) =>
     plan.scope === null || plan.scope.some((entry) => entry.subjectId === subjectOf.get(skillId));
   let outside = 0;
-  let short = 0;
-  for (const item of itemsOf(recommended)) {
-    const missing = item.itemIds.filter((itemId) => !taken.has(itemId)).length;
-    if (chosen(item.skillId)) short += missing;
-    else outside += missing;
+  const wanted: ULID[] = [];
+  for (const item of itemsOf(recommended.filter((block) => rule.kinds.includes(block.kind)))) {
+    const missing = item.itemIds.filter((itemId) => !taken.has(itemId));
+    if (chosen(item.skillId)) wanted.push(...missing);
+    else outside += missing.length;
   }
+  const short = wanted.length;
   const left = (n: number) => `${plural(n, one, many)} ${n === 1 ? 'ficou' : 'ficaram'} de fora`;
-  return [
-    ...(outside > 0
-      ? [
-          `${left(outside)}, de matéria fora do plano: inclua a matéria para revê-${outside === 1 ? 'lo' : 'los'}`,
-        ]
-      : []),
-    ...(short > 0
-      ? [
-          `${left(short)}: com ${plan.methods[method].minutes + Math.ceil(short * cost)} min de ${METHOD_NAMES[method]} ${short === 1 ? 'ele entra' : 'eles entram'}`,
-        ]
-      : []),
-  ];
+  const enter = short === 1 ? 'ele entra' : 'eles entram';
+  const needed = short > 0 ? minutesForAll(plan, session, wanted, rule, rebuild) : null;
+  return {
+    lines: [
+      ...(outside > 0
+        ? [
+            `${left(outside)}, de matéria fora do plano: inclua a matéria para revê-${outside === 1 ? 'lo' : 'los'}`,
+          ]
+        : []),
+      ...(short > 0
+        ? [
+            needed === null
+              ? `${left(short)}: nem com mais minutos de ${METHOD_NAMES[rule.method]} ${enter} hoje`
+              : `${left(short)}: com ${needed} min de ${METHOD_NAMES[rule.method]} ${enter}`,
+          ]
+        : []),
+    ],
+    short,
+  };
 }
 
 /**
@@ -364,6 +420,7 @@ export function customNotices(
   base: DaySession,
   session: DaySession,
   slices: readonly SubjectSlice[],
+  rebuild: Rebuild,
 ): string[] {
   const study = blockOf(session.blocks, 'materia_nova');
   const noSkill = (plan.scope ?? []).flatMap((entry) => {
@@ -395,33 +452,67 @@ export function customNotices(
             `nenhum Ofício de hoje tem texto de estudo: os ${chosenReading} min de leitura ficam nos exercícios`,
           ];
 
-  const pick = (blocks: readonly SessionBlock[], kinds: readonly string[]) =>
-    blocks.filter((block) => kinds.includes(block.kind));
   const reviews = leftOut(
     state,
     plan,
-    pick(base.blocks, ['revisao_previa', 'reforco']),
-    pick(session.blocks, ['revisao_previa', 'materia_nova', 'reforco']),
-    ['exercício de revisão', 'exercícios de revisão'],
-    'revisoes',
-    params.MIN_PER_MINI,
+    base.blocks,
+    session.blocks,
+    {
+      method: 'revisoes',
+      names: ['exercício de revisão', 'exercícios de revisão'],
+      kinds: ['revisao_previa', 'reforco'],
+      takenIn: ['revisao_previa', 'materia_nova', 'reforco'],
+      cost: params.MIN_PER_MINI,
+    },
+    rebuild,
   );
   const cards = leftOut(
     state,
     plan,
-    pick(base.blocks, ['cartoes']),
-    pick(session.blocks, ['cartoes']),
-    ['cartão', 'cartões'],
-    'cartoes',
-    params.MIN_PER_CARD,
+    base.blocks,
+    session.blocks,
+    {
+      method: 'cartoes',
+      names: ['cartão', 'cartões'],
+      kinds: ['cartoes'],
+      takenIn: ['cartoes'],
+      cost: params.MIN_PER_CARD,
+    },
+    rebuild,
   );
 
+  // Os minutos de um método que ainda deixa itens de fora não sobram: são a fração que não
+  // comporta mais um item (D-129). O aviso conta só o tempo dos outros.
+  const unused = (kinds: readonly BlockKind[], chosen: number) =>
+    chosen -
+    sum(session.blocks.filter((block) => kinds.includes(block.kind)).map((block) => block.minutes));
   const minutes = sum(session.blocks.map((block) => block.minutes));
-  const spare =
-    minutes < plan.minutes
+  const held = [
+    ...(reviews.short > 0
       ? [
-          `a sessão tem ${minutes} dos ${plan.minutes} min escolhidos: sobram ${plan.minutes - minutes} min`,
+          {
+            name: 'das revisões',
+            minutes: unused(['revisao_previa', 'reforco'], plan.methods.revisoes.minutes),
+          },
+        ]
+      : []),
+    ...(cards.short > 0
+      ? [{ name: 'dos cartões', minutes: unused(['cartoes'], plan.methods.cartoes.minutes) }]
+      : []),
+  ].filter((entry) => entry.minutes > 0);
+  const spare = plan.minutes - minutes - sum(held.map((entry) => entry.minutes));
+  const spareNotice =
+    spare > 0
+      ? [
+          `a sessão tem ${minutes} dos ${plan.minutes} min escolhidos: sobram ${spare} min${held.length > 0 ? `, fora ${held.map((entry) => entry.name).join(' e ')}` : ''}`,
         ]
       : [];
-  return [...plan.notices, ...noSkill, ...readingNotice, ...reviews, ...cards, ...spare];
+  return [
+    ...plan.notices,
+    ...noSkill,
+    ...readingNotice,
+    ...reviews.lines,
+    ...cards.lines,
+    ...spareNotice,
+  ];
 }
