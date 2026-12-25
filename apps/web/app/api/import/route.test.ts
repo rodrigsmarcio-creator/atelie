@@ -14,6 +14,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   db.$client.close();
+  vi.restoreAllMocks();
 });
 
 const CONTEUDO = readFileSync(
@@ -252,14 +253,27 @@ test('caractere nulo em .md ou .json é recusado, sem cortar o texto', async () 
   expect(await contar('items')).toBe(0);
 });
 
-test('o mesmo arquivo novo duas vezes ao mesmo tempo: um entra, o outro é conflito', async () => {
+test('outra importação do mesmo arquivo novo passa na frente: conflito, e não erro', async () => {
   // Um material citado por nome: os dois pedidos tentam criá-lo.
   const arquivo = JSON.parse(CONTEUDO) as { skills: { source?: unknown }[] };
   const [oficio] = arquivo.skills;
   if (oficio !== undefined) oficio.source = { material: 'livro.pdf' };
   const corpo = JSON.stringify(arquivo);
-  const status = await Promise.all(
-    [0, 1].map(async () => (await POST(pedido('calculo.json', corpo))).status),
-  );
-  expect(status.toSorted()).toEqual([200, 409]);
+
+  // Roda a outra importação logo antes do lote que grava, sem depender de sorte. A
+  // gravação é o único lote que começa pela guarda (`db.run`).
+  const batch = db.batch.bind(db) as (...args: unknown[]) => Promise<never>;
+  let outra: number | undefined;
+  let entrou = false;
+  vi.spyOn(db, 'batch').mockImplementation((async (...args: unknown[]) => {
+    const [first] = args[0] as object[];
+    if (!entrou && first?.constructor.name === 'SQLiteRaw') {
+      entrou = true;
+      outra = (await POST(pedido('calculo.json', corpo))).status;
+    }
+    return batch(...args);
+  }) as never);
+
+  expect(await recusa(pedido('calculo.json', corpo))).toEqual([409, 'conflito']);
+  expect(outra).toBe(200);
 });
