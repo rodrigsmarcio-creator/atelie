@@ -44,6 +44,8 @@ describe('com o seed', () => {
   };
   // Só falta a Explicação, sem item: a lista é a prática, o conceitual primeiro (D-122).
   const list = ['I01', 'I02', 'I03', 'I04', 'I06', 'I07', 'I05'];
+  // Redes entra pela fatia dela (D-123); os vencidos I01-I03 ficam no bloco 1.
+  const ipv4 = ['I04', 'I05', 'I06', 'I07'];
   // Os 2 vencidos e, depois, os 5 cartões novos: bloco 2, depois pela primeira tentativa.
   const cards = (minutes: number, last: string[]) => [
     'cartoes',
@@ -51,8 +53,8 @@ describe('com o seed', () => {
     [
       ['Endereço IPv4 e máscara', 3, ['I08', 'I09']],
       ['Regra do produto e do quociente', 2, ['I10']],
-      ['Regra da cadeia', 1, ['I10']],
-      ['Endereço IPv4 e máscara', 2, ['I10']],
+      ['Endereço IPv4 e máscara', 1, ['I10']],
+      ['Regra da cadeia', 2, ['I10']],
       ['Máximos e mínimos', last.length === 2 ? 3 : 1, last],
     ],
   ];
@@ -64,9 +66,10 @@ describe('com o seed', () => {
       [
         'materia_nova',
         50,
+        // Cálculo usa 25 dos 30 da fatia e os 5 que sobram vão para Redes, de 20 a 25.
         [
           ['Regra do produto e do quociente', 25, list],
-          ['Regra da cadeia', 25, list],
+          ['Endereço IPv4 e máscara', 25, ipv4],
         ],
       ],
       practice.reinforcement,
@@ -91,7 +94,14 @@ describe('com o seed', () => {
   test('Curta', () => {
     expect(table(planSession(seed, 'curta'))).toEqual([
       practice.review,
-      ['materia_nova', 25, [['Regra do produto e do quociente', 25, list]]],
+      [
+        'materia_nova',
+        25,
+        [
+          ['Regra do produto e do quociente', 15, list],
+          ['Endereço IPv4 e máscara', 10, ipv4],
+        ],
+      ],
       practice.reinforcement,
       cards(9, ['I09']), // 6 cabem nos 10 min: o corte tira um novo
     ]);
@@ -156,19 +166,32 @@ describe('bloco 2', () => {
         ['A1', 35],
         ['B1', 15],
       ]);
+      // Pelo peso 60/40 (D-123), e não por igual.
       expect(minutesOf(newcomer(30, 30), 'curta')).toEqual([
-        ['A1', 13],
-        ['B1', 12],
+        ['A1', 15],
+        ['B1', 10],
+      ]);
+      expect(minutesOf(newcomer(30, 30), 'completa')).toEqual([
+        ['A1', 30],
+        ['B1', 20],
       ]);
     });
 
-    test('mais matérias que minutos: as primeiras da ordem, com 1 minuto cada', () => {
+    test('mais matérias que vagas: as da vez no rodízio, com a fatia mínima ou mais', () => {
       const many = Array.from({ length: 30 }, (_, i) => `m${String(i).padStart(2, '0')}`);
       const state = makeState({
         subjects: many.map((id) => ({ id, weight: 1, archived: false })),
         skills: many.map((id) => makeSkill({ id, subjectId: id })),
       });
-      expect(minutesOf(state, 'curta')).toEqual(many.slice(0, 25).map((id) => [id, 1]));
+      expect(minutesOf(state, 'curta')).toEqual([
+        ['m00', 13],
+        ['m01', 12],
+      ]);
+      const reason = blockOf(planSession(state, 'curta'), 'materia_nova').reason;
+      expect(reason).toHaveLength(1 + 28);
+      expect(reason[1]).toBe(
+        'matéria de "Ofício m02": fica de fora hoje, no rodízio: pelo peso seriam 1 min, abaixo de 10; volta no próximo dia de estudo',
+      );
     });
   });
 });

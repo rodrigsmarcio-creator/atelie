@@ -24,7 +24,7 @@ describe.each(MODES)('modo %s', (mode) => {
   test('usuário novo: só o bloco 2, com o primeiro Ofício de cada matéria', () => {
     const session = plan(newcomer);
     expect(skipped(session)).toEqual([true, false, true, true]);
-    const minutes = mode === 'completa' ? [25, 25] : [13, 12];
+    const minutes = mode === 'completa' ? [30, 20] : [15, 10]; // pelo peso 60/40 (D-123)
     expect(session.blocks[1]?.items.map((i) => [nameOf.get(i.skillId), i.minutes])).toEqual([
       ['Derivada e regra da potência', minutes[0]],
       ['Endereço IPv4 e máscara', minutes[1]],

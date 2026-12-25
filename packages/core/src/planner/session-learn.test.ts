@@ -162,17 +162,17 @@ const newcomer: StateSnapshot = {
 describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
   const plan = (state: StateSnapshot) => planSession(state, mode);
 
-  test('usuário novo: a fase nos dois Ofícios, repartidos', () => {
+  test('usuário novo: a fase nos dois Ofícios, repartidos pelo peso', () => {
     const items = studyBlock(withStudy(newcomer), mode)?.items;
     expect(items?.map((i) => [i.minutes, i.learnMinutes])).toEqual(
       mode === 'completa'
         ? [
-            [25, 10],
-            [25, 10],
+            [30, 10],
+            [20, 10],
           ]
         : [
-            [13, 6],
-            [12, 6],
+            [15, 7],
+            [10, 5],
           ],
     );
   });

@@ -102,20 +102,6 @@ describe('orderNewMaterial', () => {
     });
   });
 
-  test('usuário novo: o melhor de cada matéria antes dos demais', () => {
-    const skills = [
-      makeSkill({ id: 'A1' }),
-      makeSkill({ id: 'A2' }),
-      makeSkill({ id: 'B1', subjectId: 'leve' }),
-    ];
-    const state = { ...withHistory(skills), attempts: [] };
-    const ordered = orderNewMaterial(skills, state);
-    expect(ids(ordered)).toEqual(['A1', 'B1', 'A2']);
-    expect(ordered.map((entry) => entry.breakdown.primeiroDaMateria)).toEqual([1, 1, 0]);
-    // Com a primeira tentativa, volta a ordem geral.
-    expect(ids(order(skills))).toEqual(['A1', 'A2', 'B1']);
-  });
-
   test('matéria fora do snapshot falha com o nome do Ofício', () => {
     expect(() => order([makeSkill({ subjectId: 'sumiu' })])).toThrow('Ofício A');
   });

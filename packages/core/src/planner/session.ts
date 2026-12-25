@@ -10,6 +10,7 @@ import type {
   SessionItem,
   SessionMode,
   PlannedExercise,
+  SkillState,
   StateSnapshot,
   ULID,
   WaitingSkill,
@@ -29,6 +30,7 @@ import { orderNewCards } from './new-cards';
 import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
 import { FLUENCY_PER_DAY, fluencyDoneToday, studyList } from './study-list';
+import { fillSlices, splitByWeight, type SplitSubject, type SubjectSlice } from './split';
 import { checkWaiting } from './waiting';
 
 // A sessão do dia (docs/03-gregor.md, seção 5): sempre 4 blocos, na ordem fixa (D-024).
@@ -49,25 +51,6 @@ function makeBlock(kind: BlockKind, items: SessionItem[], reason: string[]): Ses
     skipped: items.length === 0,
     reason,
   };
-}
-
-/**
- * Reparte o teto entre os Ofícios: quem precisa de menos usa só o que precisa, e a sobra
- * vai para os outros. Com um Ofício só, é o estudo parcial da D-038.
- */
-function shareMinutes(entries: readonly RankedSkill[], ceiling: number): Map<ULID, number> {
-  const shares = new Map<ULID, number>();
-  // Do menor para o maior; no empate, o primeiro da ordem fica por último, com o arredondamento.
-  const byNeed = [...entries]
-    .reverse()
-    .sort((a, b) => a.skill.estimatedMinutes - b.skill.estimatedMinutes);
-  let left = ceiling;
-  byNeed.forEach(({ skill }, i) => {
-    const minutes = Math.min(skill.estimatedMinutes, Math.floor(left / (byNeed.length - i)));
-    shares.set(skill.id, minutes);
-    left -= minutes;
-  });
-  return shares;
 }
 
 type StudyEntry = RankedSkill & {
@@ -114,16 +97,83 @@ function planLearning(
   };
 }
 
+// Dias de calendário do fuso com alguma tentativa, antes de hoje: a vez do rodízio (D-123).
+function studyDaysBefore(state: StateSnapshot): number {
+  const dayOf = calendarDays(state.timezone);
+  const today = dayOf(state.now);
+  return new Set(state.attempts.map((attempt) => dayOf(attempt.at)).filter((day) => day < today))
+    .size;
+}
+
+/**
+ * As matérias que concorrem ao bloco 2: as que têm Ofício candidato, aguardando ou não. Pronta
+ * é a que tem um que não aguarda. Começou hoje a que respondeu hoje, pela primeira vez, um
+ * exercício de Ofício candidato dela: os blocos 1 e 3 só trazem itens já feitos, então a
+ * primeira resposta vem do bloco 2.
+ */
+function subjectsToSplit(
+  state: StateSnapshot,
+  checked: readonly { skill: SkillState; waiting: WaitingSkill | null }[],
+): SplitSubject[] {
+  const dayOf = calendarDays(state.timezone);
+  const today = dayOf(state.now);
+  const subjectOf = new Map(checked.map(({ skill }) => [skill.id, skill.subjectId]));
+  const doneBefore = new Set(
+    state.attempts.filter((a) => dayOf(a.at) < today).map((attempt) => attempt.itemId),
+  );
+  const started = new Set(
+    state.attempts
+      .filter(
+        (a) =>
+          a.kind === 'exercicio' &&
+          a.at <= state.now &&
+          dayOf(a.at) === today &&
+          !doneBefore.has(a.itemId),
+      )
+      .flatMap((attempt) => subjectOf.get(attempt.skillId) ?? []),
+  );
+  const ids = [...new Set(checked.map(({ skill }) => skill.subjectId))];
+  return ids.map((subjectId) => ({
+    subjectId,
+    weight: state.subjects.find((subject) => subject.id === subjectId)?.weight ?? 0,
+    ready: checked.some(({ skill, waiting }) => skill.subjectId === subjectId && waiting === null),
+    startedToday: started.has(subjectId),
+  }));
+}
+
+/**
+ * O motivo do bloco para as matérias que ficaram de fora hoje, sem nenhum Ofício no bloco.
+ * O Gregor não recebe o nome da matéria: ela é dita pelo primeiro Ofício dela na ordem.
+ */
+function restingReason(
+  slices: readonly SubjectSlice[],
+  placed: readonly RankedSkill[],
+  named: readonly RankedSkill[],
+  waiting: readonly WaitingSkill[],
+): string[] {
+  const inBlock = new Set(placed.map(({ skill }) => skill.subjectId));
+  return slices.flatMap((slice) => {
+    if (slice.minutes > 0 || inBlock.has(slice.subjectId)) return [];
+    const skills = named.filter(({ skill }) => skill.subjectId === slice.subjectId);
+    const first = skills[0];
+    if (first === undefined) return [];
+    const aside = skills.filter(({ skill }) => waiting.some((w) => w.skillId === skill.id)).length;
+    const count = aside > 0 && aside === skills.length ? ` (${aside} aguardando)` : '';
+    return slice.reason.map((line) => `matéria de "${first.skill.name}"${count}: ${line}`);
+  });
+}
+
 /**
  * O bloco 2: os candidatos aguardando (D-119) saem antes da ordem, e o próximo entra no
- * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo. Cada Ofício leva a
- * lista de exercícios (D-122) nos minutos que sobram da fase Aprender.
+ * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo. O tempo é dividido
+ * pelo peso das matérias e cada uma recebe o Ofício dela (D-123). Cada Ofício leva a lista de
+ * exercícios (D-122) nos minutos que sobram da fase Aprender.
  */
 function planNewMaterial(
   state: StateSnapshot,
   ceiling: number,
   rng: Rng | undefined,
-): { study: StudyEntry[]; waiting: WaitingSkill[] } {
+): { study: StudyEntry[]; waiting: WaitingSkill[]; resting: string[] } {
   const checked = newMaterialCandidates(state).map((skill) => ({
     skill,
     ...checkWaiting(skill, state),
@@ -134,29 +184,20 @@ function planNewMaterial(
       checked.filter((entry) => (entry.waiting !== null) === isWaiting).map(({ skill }) => skill),
       state,
     );
-  const waiting = orderOf(true).flatMap(({ skill }) => byId.get(skill.id)?.waiting ?? []);
+  const waitingOrder = orderOf(true);
+  const waiting = waitingOrder.flatMap(({ skill }) => byId.get(skill.id)?.waiting ?? []);
   const ordered = orderOf(false).map((entry) => ({
     ...entry,
     reason: [...entry.reason, ...(byId.get(entry.skill.id)?.notes ?? [])],
   }));
-  // Só estes podem entrar parciais: o primeiro ou, no usuário novo, um de cada matéria.
-  // Com mais matérias que minutos, entram as primeiras da ordem.
-  const opening = isNewUser(state)
-    ? ordered.filter((entry) => entry.breakdown.primeiroDaMateria === 1).slice(0, ceiling)
-    : ordered.slice(0, 1);
-  const shares = shareMinutes(opening, ceiling);
+  const slices = splitByWeight(subjectsToSplit(state, checked), ceiling, studyDaysBefore(state));
+  const placed = fillSlices(slices, ordered);
   const triedBefore = triedBeforeToday(state);
   const tried = new Set(state.attempts.map((attempt) => attempt.skillId));
-  let left = ceiling - [...shares.values()].reduce((sum, minutes) => sum + minutes, 0);
 
-  const study = ordered.flatMap((entry) => {
+  const study = placed.map((entry) => {
+    const { minutes } = entry;
     const needed = entry.skill.estimatedMinutes;
-    let minutes = shares.get(entry.skill.id);
-    if (minutes === undefined) {
-      if (needed > left) return [];
-      minutes = needed;
-      left -= needed;
-    }
     const partial = minutes < needed ? [`estudo parcial: ${minutes} de ${needed} min`] : [];
     const learning = planLearning(
       entry.skill.hasStudy,
@@ -165,25 +206,28 @@ function planNewMaterial(
       minutes,
     );
     const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
-    return [
-      {
-        ...entry,
-        minutes,
-        learnMinutes: learning.learnMinutes,
-        exercises: list.exercises,
-        reason: [...entry.reason, ...partial, ...learning.reason, ...list.reason],
-      },
-    ];
+    return {
+      ...entry,
+      learnMinutes: learning.learnMinutes,
+      exercises: list.exercises,
+      reason: [...entry.reason, ...partial, ...learning.reason, ...list.reason],
+    };
   });
-  return { study, waiting };
+  return {
+    study,
+    waiting,
+    resting: restingReason(slices, placed, [...ordered, ...waitingOrder], waiting),
+  };
 }
 
-function studyReason(studied: number, waiting: number): string[] {
+function studyReason(studied: number, waiting: number, resting: readonly string[]): string[] {
   const aside =
     waiting > 0
       ? [`${plural(waiting, 'Ofício aguardando', 'Ofícios aguardando')}, fora do bloco`]
       : [];
-  if (studied > 0) return [`${plural(studied, 'Ofício', 'Ofícios')} para estudar`, ...aside];
+  if (studied > 0) {
+    return [`${plural(studied, 'Ofício', 'Ofícios')} para estudar`, ...aside, ...resting];
+  }
   return waiting > 0
     ? [`nenhum Ofício para estudar: ${waiting} aguardando`]
     : ['nenhum Ofício disponível nem em andamento'];
@@ -322,7 +366,11 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
 
   // O bloco 2 vem primeiro na conta: a revisão começa pelos pré-requisitos dele.
   // Item da lista do bloco 2 não se repete nos blocos 1 e 3.
-  const { study: newMaterial, waiting } = planNewMaterial(state, ceilings.materia_nova, rng);
+  const {
+    study: newMaterial,
+    waiting,
+    resting,
+  } = planNewMaterial(state, ceilings.materia_nova, rng);
   const planned = new Set(
     newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
   );
@@ -411,7 +459,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
       reason,
       breakdown,
     })),
-    studyReason(newMaterial.length, waiting.length),
+    studyReason(newMaterial.length, waiting.length, resting),
   );
 
   const blocks = [review, study, reinforcement, cards];

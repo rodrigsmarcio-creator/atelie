@@ -103,6 +103,12 @@ export const LEARN_MAX_SHARE = 0.5;
 /** HIPÓTESE (D-111): cartões novos (sem revisão agendada) por dia de calendário no bloco 4. Sem C-xx. */
 export const NEW_CARDS_PER_DAY = 5;
 /**
+ * HIPÓTESE (D-123): fatia mínima de cada matéria no bloco 2. Sem C-xx. 10 é o que mantém a
+ * divisão 60/40 inteira na Curta (25 × 0,4 = 10); cabem 5 matérias na Completa e 2 na Curta,
+ * e as outras entram em rodízio.
+ */
+export const SUBJECT_MIN_MINUTES = 10;
+/**
  * HIPÓTESE (D-122): minutos por exercício na lista do bloco 2, pela dimensão do item; `geral`
  * é o exercício sem dimensão. Sem C-xx. O teto de Fluência por dia não é parâmetro: sai de
  * `FLUENCY_WINDOW − FLUENCY_MIN_PER_DAY`, o que um dia pode pôr na janela junto com o outro.

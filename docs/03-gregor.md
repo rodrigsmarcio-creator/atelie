@@ -418,8 +418,10 @@ matéria arquivada. A sessão tira depois os **aguardando** (seção 5, D-119), 
 ordem entra no lugar. `orderNewMaterial(candidates, state)` só ordena; ordena também a lista
 dos aguardando. O motivo separa "Ofício em
 andamento" (tem prova), "Ofício já começado, ainda sem prova" e "Ofício novo, sem nenhuma
-tentativa"; os dois últimos ficam juntos na ordem. Para o **usuário novo**
-(nenhuma tentativa), o melhor Ofício de cada matéria vem antes dos demais (D-092).
+tentativa"; os dois últimos ficam juntos na ordem. A ordem não escolhe uma matéria só: o
+tempo do bloco 2 é dividido pelo peso das matérias (seção 5, D-123), e na fatia de cada uma
+entra o primeiro Ofício dela nesta ordem (o peso é o mesmo: valem em andamento, `unlocksCount`
+e `depth`). A ordem geral decide os Ofícios inteiros que entram no tempo que sobra.
 
 Os outros blocos (D-092):
 
@@ -455,7 +457,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 | # | Bloco | Faixa de duração | O que entra |
 |---|---|---|---|
 | 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
-| 2 | Estudo da matéria nova | 40 a 50 min | O Ofício (ou Ofícios) de maior ordem na seção 4, sem os aguardando, até preencher a faixa |
+| 2 | Estudo da matéria nova | 40 a 50 min | Um Ofício de cada matéria do dia, na fatia dela pelo peso, sem os aguardando; no que sobra, Ofícios inteiros pela ordem da seção 4 |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Ofícios com erro recente (fila de reforço) e, depois, os "Precisa revisar" que não couberam no bloco 1 |
 | 4 | Revisão com flashcards | 15 a 20 min | Cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
 
@@ -485,13 +487,54 @@ enche até ele e termina antes se faltar o que estudar.
   reforço não repete item do bloco 1. Bloco com item de fora diz quantos ficaram.
 - Itens de revisão custam `MIN_PER_MINI` minutos (hipótese, 2) e cartões
   `MIN_PER_CARD` (hipótese, 1,5). Entram até preencher o tempo do bloco.
-- Um Ofício do bloco 2 usa `estimatedMinutes`. Se sobrar tempo no bloco, entra o
-  próximo candidato que caiba.
-- **Estudo parcial:** se o primeiro candidato do bloco 2 não cabe (por exemplo,
-  Ofício de 40 min no bloco de 25 da Curta), ele entra mesmo assim com os
-  minutos do bloco, e o `reason` diz que é parcial. Na sessão seguinte ele
-  volta, porque a ordenação é determinística (D-038). Só o primeiro candidato
-  ganha essa exceção, salvo no usuário novo (casos de borda, abaixo).
+- **Divisão pelo peso** (`planner/split.ts`, D-112, D-123): concorrem as matérias ativas com
+  algum Ofício candidato (desbloqueado e não Dominado), aguardando ou não. `splitByWeight(subjects,
+  minutes, studyDays, { rotation? })` decide quem entra e a fatia de cada uma, e `fillSlices(slices,
+  ordered)` põe os Ofícios dentro das fatias. O plano personalizado (ATL-190) usa as duas.
+- **Vagas e piso:** cabem `floor(teto ÷ SUBJECT_MIN_MINUTES)` matérias (5 na Completa, 2 na
+  Curta). Se todas as que têm Ofício para hoje cabem, todas entram. A fatia é teto × peso ÷ soma
+  dos pesos de quem entra, em minutos inteiros pelo acumulado arredondado para cima, na ordem
+  peso maior e depois `id`. Quem fica abaixo de `SUBJECT_MIN_MINUTES` é preso nele e o resto é
+  redividido pelo peso, de novo, até ninguém ficar abaixo; a soma é o teto. Exemplos: 60/40 dá
+  30 e 20 na Completa e 15 e 10 na Curta; 70/20/10 na Completa dá 30, 10 e 10; 30/30/20/10/10
+  dá 10 a cada uma. Todas com peso 0: partes iguais.
+- **Rodízio**, só quando há mais matérias com Ofício para hoje que vagas: fixas são as de parte
+  pelo peso de ao menos o mínimo, contadas todas as matérias que concorrem (no máximo vagas −
+  1); as outras se revezam nas vagas livres, na ordem peso, `id`. A vez começa em (dias de
+  estudo antes de hoje × vagas livres) mod tamanho do rodízio. Dia de estudo é dia de
+  calendário do fuso com alguma tentativa: dia sem estudo não gasta a vez, e a vez não muda no
+  meio do dia (D-099). O rodízio conta as matérias aguardando, e quando a vez cai numa sem Ofício
+  para hoje, passa para a próxima. A matéria que já respondeu hoje, pela primeira vez, um
+  exercício de Ofício dela fica no plano refeito mesmo que o rodízio mude (os blocos 1 e 3 só
+  trazem itens já feitos: essa resposta veio do bloco 2). As que entram passam pela divisão com
+  piso: na Curta com 50/30/20, a de 50 é fixa e fica com 15, e a da vez com 10.
+- **Limite do rodízio:** com as mesmas matérias, uma matéria com Ofício para hoje fica fora no
+  máximo `ceil(tamanho do rodízio ÷ vagas livres) − 1` dias de estudo seguidos. Com 2 matérias
+  nunca fica fora; com 4 na Curta (40/30/20/10), no máximo 2.
+- **Peso 0** (o padrão da importação): com alguma matéria de peso, a de peso 0 não é fixa nem
+  disputa o rodízio. Entra no piso só numa vaga que sobrou depois de todas as de peso; sem vaga,
+  só pela sobra, com Ofício inteiro.
+- **Ofícios na fatia:** o primeiro Ofício de cada matéria, na ordem da seção 4, recebe
+  `min(fatia, estimatedMinutes)` e pode ser **estudo parcial** (D-038, D-123), com o motivo
+  "estudo parcial: 20 de 30 min"; na sessão seguinte ele volta, porque a ordem é
+  determinística. Quem precisa de menos cede a sobra às outras matérias do dia, pelo peso, até o
+  que cada uma precisa, pela mesma conta inteira. O que ainda sobra vai a Ofícios **inteiros**
+  que caibam, na ordem da seção 4, de qualquer matéria (também a que ficou de fora hoje): um
+  segundo Ofício nunca é parcial. O bloco lista os primeiros de cada matéria e depois os da
+  sobra, cada grupo na ordem da seção 4.
+- **Matéria sem Ofício para hoje** (todos os candidatos aguardando): sai da conta, e a fatia
+  dela vai para as outras do bloco 2 (D-118). O tempo não vai para outro bloco.
+- **Motivo:** o primeiro Ofício de cada matéria ganha "30 min pelo peso 60 da matéria", "10 min,
+  a fatia mínima (pelo peso seriam 7)", "vez da matéria no rodízio", "+5 min que sobraram de
+  outra matéria" ou "o Ofício precisa de 25 min; os outros 5 foram para o resto do bloco"; os
+  da sobra, "entra no tempo que sobrou no bloco". O `breakdown` ganha `fatia` e `rodizio`
+  (1 = entrou pela vez). O Gregor não recebe o nome da matéria, então o motivo do bloco diz quem
+  ficou de fora pelo primeiro Ofício dela: `matéria de "Camada de enlace": fica de fora hoje, no
+  rodízio: pelo peso seriam 3 min, abaixo de 10; volta no próximo dia de estudo`, ou `matéria de
+  "Sub-redes" (1 aguardando): nenhum Ofício para hoje; o tempo foi para as outras matérias`. A
+  linha só aparece se a matéria não entrou nem pela sobra e o bloco não foi pulado.
+- **Sem rodízio** (`rotation: false`, para o plano personalizado): todas as matérias passadas
+  com Ofício para hoje entram, com piso `min(SUBJECT_MIN_MINUTES, floor(minutos ÷ matérias))`.
 - **Fase Aprender** (D-052, D-094, D-122): Ofício do bloco 2 **sem nenhuma tentativa antes de
   hoje** (nem errada, nem de cartão, nem com solução vista; dia de calendário do fuso) e com
   texto de estudo (`hasStudy`) começa pela leitura. No dia da primeira tentativa a fase continua
@@ -600,8 +643,9 @@ enche até ele e termina antes se faltar o que estudar.
   de outro dia e impediria a prova. O resto volta amanhã, e o motivo do bloco diz "Ofício X: N
   exercícios de Fluência para amanhã, pelo teto de 6 por dia".
 - **Limites conhecidos:** num Ofício de 10 min, a Explicação (10) ocupa o dia inteiro e fica
-  para depois das outras dimensões, que sempre cabem antes; quem decide a fatia mínima é a
-  divisão do bloco 2. Ofício com
+  para depois das outras dimensões, que sempre cabem antes. A fatia mínima da divisão
+  (`SUBJECT_MIN_MINUTES`, 10) é o tamanho da Explicação: a matéria presa no piso só a faz num dia
+  sem a fase Aprender, depois das outras dimensões. Ofício com
   dimensão sem item cadastrado ocupa o bloco só com a prática (limite da D-119). Exercício
   de hoje feito no bloco 1 ou 3 também desconta do bloco 2.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
@@ -613,12 +657,10 @@ enche até ele e termina antes se faltar o que estudar.
 
 Casos de borda obrigatórios:
 
-- Usuário novo (zero tentativas): blocos 1, 3 e 4 pulados; o bloco 2 traz o
-  primeiro Ofício de cada matéria, por peso, sem passar do teto. Depois da primeira resposta,
-  o plano refeito (D-099) já traz os cartões novos daquele Ofício. Se não cabem inteiros, o
-  tempo é repartido por igual, quem precisa de menos cede a sobra, e quem não entra inteiro
-  é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
-  13 e 12 na Curta.
+- Usuário novo (zero tentativas): blocos 1, 3 e 4 pulados; o bloco 2 segue a divisão pelo
+  peso, com o primeiro Ofício de cada matéria, sem passar do teto. Depois da primeira resposta,
+  o plano refeito (D-099) já traz os cartões novos daquele Ofício. Exemplo, com pesos 60 e 40:
+  dois Ofícios de 30 min ficam com 30 e 20 na Completa e 15 e 10 na Curta (D-123).
 - Nenhum Ofício disponível nem em andamento: bloco 2 pulado com motivo.
 - Ofício com menos de 6 exercícios de Fluência ativos e a Fluência por provar: a Fluência
   fica parada (`sem_exercicios`); com outra dimensão possível ele segue no bloco 2 com a
@@ -894,7 +936,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`, `XP_CORRECT`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.

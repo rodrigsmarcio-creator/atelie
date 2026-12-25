@@ -29,7 +29,7 @@ test('bloco que não comporta nenhum item é pulado com motivo; o bloco 2, nunca
   expect(blocks.map((block) => block.skipped)).toEqual([true, false, true, true]);
   expect(blocks.map((block) => block.reason[0])).toEqual([
     'o bloco de 1 min não comporta nenhum exercício',
-    '1 Ofício para estudar',
+    '2 Ofícios para estudar', // Cálculo e Redes, pelo peso (D-123)
     'o bloco de 1 min não comporta nenhum exercício',
     'o bloco de 1 min não comporta nenhum cartão',
   ]);

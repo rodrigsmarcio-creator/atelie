@@ -20,6 +20,8 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
+splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo
+fillSlices(slices: SubjectSlice[], ordered: RankedSkill[]) -> PlacedSkill[]   // o primeiro Ofício de cada matéria na fatia, a sobra em Ofícios inteiros
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
@@ -128,8 +130,13 @@ erro recente.
 4 blocos fixos, nesta ordem: revisão pré-matéria com mini exercícios (10–15
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
-com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não cabe
-entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093).
+com motivo; o tempo não é redistribuído. O bloco 2 é dividido pelo peso das matérias com Ofício
+para hoje (`planner/split.ts`, D-123): fatia mínima `SUBJECT_MIN_MINUTES` (10), presa e redividida
+até ninguém ficar abaixo; com mais matérias que vagas (5 na Completa, 2 na Curta), rodízio por dia
+de estudo, que passa adiante quem não tem Ofício hoje e mantém quem já começou hoje; peso 0 só
+numa vaga que sobrou ou na sobra. O primeiro Ofício de cada matéria entra na fatia, parcial se
+preciso; quem precisa de menos cede a sobra pelo peso; o resto vai a Ofícios inteiros. Motivo sem
+o nome da matéria (o Gregor não o recebe).
 Ofício cujas provas que faltam estão todas paradas (Fluência com menos de 6 itens ativos, sem problemas
 inéditos para a rodada, Explicação esperando a nota da Jane) fica **aguardando**: sai do bloco 2 para
 `DaySession.waiting`, com causa e motivo, e o próximo entra; não é estado da Árvore (D-119, D-121;

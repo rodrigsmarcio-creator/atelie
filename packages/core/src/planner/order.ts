@@ -32,7 +32,7 @@ function rank<T extends RankedSkill>(entries: readonly T[], keys: (entry: T) => 
     .map(({ entry }) => entry);
 }
 
-/** Sem nenhuma tentativa: a sessão começa por um Ofício de cada matéria. */
+/** Sem nenhuma tentativa: o bloco 4 ainda não tem cartão novo. */
 export const isNewUser = (state: StateSnapshot): boolean => state.attempts.length === 0;
 
 /** Ofícios com alguma tentativa, de qualquer tipo: certa, errada, cartão ou solução vista. */
@@ -84,29 +84,12 @@ export function orderNewMaterial(
       ],
     };
   });
-  const ordered = rank(entries, ({ breakdown: b }) => [
+  return rank(entries, ({ breakdown: b }) => [
     -(b.emAndamento ?? 0),
     -(b.peso ?? 0),
     -(b.unlocks ?? 0),
     b.depth ?? 0,
   ]);
-  if (!isNewUser(state)) return ordered;
-
-  // O melhor Ofício de cada matéria vem antes; os demais mantêm a ordem.
-  const seen = new Set<ULID>();
-  const first: RankedSkill[] = [];
-  const others: RankedSkill[] = [];
-  for (const entry of ordered) {
-    const isFirst = !seen.has(entry.skill.subjectId);
-    seen.add(entry.skill.subjectId);
-    const breakdown = { primeiroDaMateria: isFirst ? 1 : 0, ...entry.breakdown };
-    if (isFirst) {
-      first.push({ ...entry, breakdown, reason: ['primeiro Ofício da matéria', ...entry.reason] });
-    } else {
-      others.push({ ...entry, breakdown });
-    }
-  }
-  return [...first, ...others];
 }
 
 const latest = (due: readonly DueItem[]): number => Math.max(0, ...due.map((d) => d.daysLate));
