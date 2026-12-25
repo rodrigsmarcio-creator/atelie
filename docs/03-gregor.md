@@ -502,12 +502,19 @@ enche até ele e termina antes se faltar o que estudar.
   pelo peso de ao menos o mínimo, contadas todas as matérias que concorrem (no máximo vagas −
   1); as outras se revezam nas vagas livres, na ordem peso, `id`. A vez começa em (dias de
   estudo antes de hoje × vagas livres) mod tamanho do rodízio. Dia de estudo é dia de
-  calendário do fuso com alguma tentativa: dia sem estudo não gasta a vez, e a vez não muda no
-  meio do dia (D-099). O rodízio conta as matérias aguardando, e quando a vez cai numa sem Ofício
-  para hoje, passa para a próxima. A matéria que já respondeu hoje, pela primeira vez, um
-  exercício de Ofício dela fica no plano refeito mesmo que o rodízio mude (os blocos 1 e 3 só
-  trazem itens já feitos: essa resposta veio do bloco 2). As que entram passam pela divisão com
-  piso: na Curta com 50/30/20, a de 50 é fixa e fica com 15, e a da vez com 10.
+  calendário do fuso com alguma tentativa: dia sem estudo não gasta a vez, e a vez não muda
+  enquanto as mesmas matérias concorrem; quem começou hoje continua (D-099). O rodízio conta as
+  matérias aguardando, e quando a vez cai numa sem Ofício para hoje, passa para a próxima.
+  **Começou hoje** a matéria com Ofício para hoje que tem hoje uma resposta de exercício num
+  Ofício candidato dela, já feito antes ou não. No plano refeito ela entra primeiro, antes das
+  fixas, e as fixas ficam com as vagas restantes; a fixa que fica de fora por isso ganha "fica de
+  fora hoje: as vagas do bloco são das matérias já começadas hoje; volta no próximo dia de
+  estudo". Exemplo: Curta 60/15/15/10; de manhã a de 60 aguarda e as duas de 15 entram pelo
+  rodízio e são começadas; à tarde a de 60 volta a ter Ofício e fica de fora hoje, e as de 15
+  continuam com 13 e 12. As que entram passam pela divisão com piso: na Curta com 50/30/20, a de
+  50 é fixa e fica com 15, e a da vez com 10. A que entra com 0 min (teto 0, ou mais matérias que
+  minutos no plano personalizado) fica de fora hoje, com "fica de fora hoje: não sobrou tempo no
+  bloco para ela".
 - **Limite do rodízio:** com as mesmas matérias, uma matéria com Ofício para hoje fica fora no
   máximo `ceil(tamanho do rodízio ÷ vagas livres) − 1` dias de estudo seguidos. Com 2 matérias
   nunca fica fora; com 4 na Curta (40/30/20/10), no máximo 2.

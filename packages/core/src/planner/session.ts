@@ -107,9 +107,8 @@ function studyDaysBefore(state: StateSnapshot): number {
 
 /**
  * As matérias que concorrem ao bloco 2: as que têm Ofício candidato, aguardando ou não. Pronta
- * é a que tem um que não aguarda. Começou hoje a que respondeu hoje, pela primeira vez, um
- * exercício de Ofício candidato dela: os blocos 1 e 3 só trazem itens já feitos, então a
- * primeira resposta vem do bloco 2.
+ * é a que tem um que não aguarda. Começou hoje a que tem hoje, até `now`, uma resposta de
+ * exercício num Ofício candidato dela, já feito antes ou não.
  */
 function subjectsToSplit(
   state: StateSnapshot,
@@ -118,18 +117,9 @@ function subjectsToSplit(
   const dayOf = calendarDays(state.timezone);
   const today = dayOf(state.now);
   const subjectOf = new Map(checked.map(({ skill }) => [skill.id, skill.subjectId]));
-  const doneBefore = new Set(
-    state.attempts.filter((a) => dayOf(a.at) < today).map((attempt) => attempt.itemId),
-  );
   const started = new Set(
     state.attempts
-      .filter(
-        (a) =>
-          a.kind === 'exercicio' &&
-          a.at <= state.now &&
-          dayOf(a.at) === today &&
-          !doneBefore.has(a.itemId),
-      )
+      .filter((a) => a.kind === 'exercicio' && a.at <= state.now && dayOf(a.at) === today)
       .flatMap((attempt) => subjectOf.get(attempt.skillId) ?? []),
   );
   const ids = [...new Set(checked.map(({ skill }) => skill.subjectId))];

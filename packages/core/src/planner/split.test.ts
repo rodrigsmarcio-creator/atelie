@@ -190,6 +190,68 @@ describe('splitByWeight', () => {
       ]);
     });
 
+    test('plano refeito: quem começou hoje entra antes da fixa que voltou a ter Ofício', () => {
+      // Curta 60/15/15/10, 3 dias de estudo. De manhã a A aguarda e B e C entram pelo rodízio.
+      const weights: [string, number][] = [
+        ['a', 60],
+        ['b', 15],
+        ['c', 15],
+        ['d', 10],
+      ];
+      const morning = splitByWeight(
+        weights.map(([id, weight]) => subject(id, weight, { ready: id !== 'a' })),
+        25,
+        3,
+      );
+      expect(minutesOf(morning)).toEqual([
+        ['a', 0],
+        ['b', 13],
+        ['c', 12],
+        ['d', 0],
+      ]);
+      // À tarde a A volta a ter Ofício para hoje; o aluno já começou B e C.
+      const afternoon = splitByWeight(
+        weights.map(([id, weight]) =>
+          subject(id, weight, { startedToday: id === 'b' || id === 'c' }),
+        ),
+        25,
+        3,
+      );
+      expect(minutesOf(afternoon)).toEqual(minutesOf(morning));
+      expect(afternoon[0]?.reason).toEqual([
+        'fica de fora hoje: as vagas do bloco são das matérias já começadas hoje; volta no próximo dia de estudo',
+      ]);
+      expect(afternoon[1]?.rotation).toBe(true);
+    });
+
+    test('plano refeito: a de peso 0 que começou hoje numa vaga que sobrou continua', () => {
+      // Curta 60/40/0. De manhã a B aguarda: A e a de peso 0 entram, e o aluno começa as duas.
+      const morning = splitByWeight(
+        [subject('a', 60), subject('b', 40, { ready: false }), subject('z', 0)],
+        25,
+        0,
+      );
+      expect(minutesOf(morning)).toEqual([
+        ['a', 15],
+        ['b', 0],
+        ['z', 10],
+      ]);
+      const afternoon = splitByWeight(
+        [
+          subject('a', 60, { startedToday: true }),
+          subject('b', 40),
+          subject('z', 0, { startedToday: true }),
+        ],
+        25,
+        0,
+      );
+      expect(minutesOf(afternoon)).toEqual(minutesOf(morning));
+      expect(afternoon[1]?.reason).toEqual([
+        'fica de fora hoje: as vagas do bloco são das matérias já começadas hoje; volta no próximo dia de estudo',
+      ]);
+      expect(afternoon[2]?.reason[0]).toBe('matéria de peso 0, numa vaga que sobrou no bloco');
+    });
+
     test('ninguém fica fora mais de ceil(rodízio ÷ vagas livres) − 1 dias de estudo seguidos', () => {
       // Curta com 4 matérias: a de 40 é fixa e as outras 3 dividem 1 vaga: no máximo 2 dias fora.
       const four = [subject('a', 40), subject('b', 30), subject('c', 20), subject('d', 10)];
@@ -215,6 +277,24 @@ describe('splitByWeight', () => {
         splitByWeight(subjects, 25, 0, { rotation: false }).map((slice) => slice.minutes),
       ).toEqual([9, 8, 8]);
     });
+  });
+
+  test('fatia de 0 min fica de fora hoje, com o motivo de fora', () => {
+    const out = ['fica de fora hoje: não sobrou tempo no bloco para ela'];
+    const none = splitByWeight([subject('a', 50)], 0, 0);
+    expect(none.map((slice) => [slice.minutes, slice.rotation, slice.reason])).toEqual([
+      [0, false, out],
+    ]);
+    // Sem rodízio, mais matérias que minutos: quem fica com 0 sai com o mesmo motivo.
+    const many = splitByWeight([subject('a', 10), subject('b', 10), subject('c', 10)], 2, 0, {
+      rotation: false,
+    });
+    expect(minutesOf(many)).toEqual([
+      ['a', 1],
+      ['b', 1],
+      ['c', 0],
+    ]);
+    expect(many[2]?.reason).toEqual(out);
   });
 
   test('determinismo: a mesma entrada dá a mesma saída', () => {

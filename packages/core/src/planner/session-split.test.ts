@@ -76,6 +76,24 @@ describe('rodízio na Curta, com 50/30/20', () => {
     ]);
   });
 
+  test('plano refeito: começou hoje também quem repetiu um exercício já feito antes', () => {
+    // O C1 já tinha o exercício C1-i1 feito ontem; hoje o aluno o responde de novo.
+    const yesterday = [makeAttempt('C1-i1', daysAgo(1), { skillId: 'C1' })];
+    const morning = makeState({ subjects, skills: skills(), attempts: yesterday });
+    expect(minutesOf(morning).map(([id]) => id)).toEqual(['A1', 'C1']);
+    const withD = {
+      ...morning,
+      subjects: [...subjects, { id: 'd', weight: 25, archived: false }],
+      skills: [...morning.skills, makeSkill({ id: 'D1', subjectId: 'd', estimatedMinutes: 30 })],
+    };
+    expect(minutesOf(withD).map(([id]) => id)).toEqual(['A1', 'D1']);
+    const answered = {
+      ...withD,
+      attempts: [...yesterday, makeAttempt('C1-i1', daysAgo(1 / 24), { skillId: 'C1' })],
+    };
+    expect(minutesOf(answered).map(([id]) => id)).toEqual(['A1', 'C1']);
+  });
+
   test('a de fora que entra pela sobra, com Ofício inteiro, não ganha a linha de fora', () => {
     const state = makeState({
       subjects,

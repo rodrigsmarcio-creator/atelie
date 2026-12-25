@@ -10,8 +10,8 @@ export interface SplitSubject {
   weight: number; // 0–100
   // Tem Ofício para hoje: um candidato que não está aguardando. Padrão: true.
   ready?: boolean;
-  // Já respondeu hoje, pela primeira vez, um exercício de Ofício dela: continua no plano
-  // refeito no mesmo dia (D-099), mesmo que o rodízio mude. Padrão: false.
+  // Já respondeu hoje um exercício de Ofício dela: continua no plano refeito no mesmo dia
+  // (D-099), antes das fixas e mesmo que o rodízio mude. Padrão: false.
   startedToday?: boolean;
 }
 
@@ -103,7 +103,8 @@ function daysUntilTurn(index: number, size: number, free: number, studyDays: num
  * − 1), e as outras se revezam: a vez começa em (dias de estudo antes de hoje × vagas
  * livres) mod tamanho do rodízio, e quem não tem Ofício para hoje passa a vez adiante. Com
  * alguma matéria de peso, a de peso 0 não é fixa nem disputa o rodízio: só entra numa vaga
- * que sobrou. Quem entra recebe a parte pelo peso, com piso no mínimo. A ordem é peso
+ * que sobrou. Quem já começou hoje (pronta) entra antes de todas, e as fixas ficam com as
+ * vagas restantes. Quem entra recebe a parte pelo peso, com piso no mínimo. A ordem é peso
  * maior, depois `subjectId`; quem fica de fora volta com 0 min e o motivo.
  */
 export function splitByWeight(
@@ -122,42 +123,62 @@ export function splitByWeight(
   const entering = new Map<ULID, 'peso' | 'rodizio' | 'vaga'>();
   const resting = new Map<ULID, string>();
 
-  // Enche `free` vagas com os prontos de `members`, a partir de `start`: primeiro os que já
-  // começaram hoje, depois na ordem da volta.
+  // Enche `free` vagas com os prontos de `members` que ainda não entraram, a partir de
+  // `start`, na ordem da volta.
   const take = (
     members: readonly SplitSubject[],
     start: number,
     free: number,
     kind: 'rodizio' | 'vaga',
   ) => {
-    const turn = fromStart(members, start).filter(ready);
-    const chosen = [
-      ...turn.filter((subject) => subject.startedToday === true),
-      ...turn.filter((subject) => subject.startedToday !== true),
-    ].slice(0, free);
-    chosen.forEach((subject) => entering.set(subject.subjectId, kind));
+    fromStart(members, start)
+      .filter((subject) => ready(subject) && !entering.has(subject.subjectId))
+      .slice(0, Math.max(0, free))
+      .forEach((subject) => entering.set(subject.subjectId, kind));
   };
 
   if (!rotation) {
     all.filter(ready).forEach((subject) => entering.set(subject.subjectId, 'peso'));
   } else {
     const primary = all.filter((subject) => !weighted || subject.weight > 0);
+    const zero = weighted ? all.filter((subject) => subject.weight === 0) : [];
     const readyPrimary = primary.filter(ready);
-    if (readyPrimary.length <= slots) {
-      readyPrimary.forEach((subject) => entering.set(subject.subjectId, 'peso'));
-    } else {
-      // A parte de cada uma no universo do rodízio (prontas ou não): não muda quando um
-      // Ofício passa a aguardar no meio do dia.
-      const universe = byWeight(
-        primary.map((subject) => subject.weight),
-        minutes,
+    const rotating = readyPrimary.length > slots;
+    // A parte de cada uma no universo do rodízio (prontas ou não): não muda quando um Ofício
+    // passa a aguardar no meio do dia.
+    const universe = byWeight(
+      primary.map((subject) => subject.weight),
+      minutes,
+    );
+    const fixed = rotating
+      ? primary.filter((_, i) => (universe[i] ?? 0) >= min).slice(0, slots - 1)
+      : readyPrimary;
+    const members = rotating ? primary.filter((subject) => !fixed.includes(subject)) : [];
+    const nominalFree = slots - fixed.length;
+
+    // Quem já começou hoje entra primeiro, antes das fixas: o plano refeito no mesmo dia
+    // (D-099) não tira uma matéria que o aluno já começou.
+    all
+      .filter((subject) => ready(subject) && subject.startedToday === true)
+      .slice(0, slots)
+      .forEach((subject) =>
+        entering.set(
+          subject.subjectId,
+          zero.includes(subject) ? 'vaga' : members.includes(subject) ? 'rodizio' : 'peso',
+        ),
       );
-      const fixed = primary.filter((_, i) => (universe[i] ?? 0) >= min).slice(0, slots - 1);
-      const members = primary.filter((subject) => !fixed.includes(subject));
-      const nominalFree = slots - fixed.length;
-      const start = (studyDays * nominalFree) % members.length;
-      fixed.filter(ready).forEach((subject) => entering.set(subject.subjectId, 'peso'));
-      take(members, start, slots - entering.size, 'rodizio');
+    fixed.filter(ready).forEach((subject) => {
+      if (entering.has(subject.subjectId)) return;
+      if (entering.size < slots) entering.set(subject.subjectId, 'peso');
+      else {
+        resting.set(
+          subject.subjectId,
+          'fica de fora hoje: as vagas do bloco são das matérias já começadas hoje; volta no próximo dia de estudo',
+        );
+      }
+    });
+    if (rotating) {
+      take(members, (studyDays * nominalFree) % members.length, slots - entering.size, 'rodizio');
       members.forEach((subject, index) => {
         if (entering.has(subject.subjectId) || !ready(subject)) return;
         const days = daysUntilTurn(index, members.length, nominalFree, studyDays);
@@ -171,7 +192,6 @@ export function splitByWeight(
         );
       });
     }
-    const zero = weighted ? all.filter((subject) => subject.weight === 0) : [];
     const free = slots - entering.size;
     if (free > 0 && zero.length > 0) take(zero, (studyDays * free) % zero.length, free, 'vaga');
     zero.forEach((subject) => {
@@ -192,18 +212,21 @@ export function splitByWeight(
   return all.map((subject): SubjectSlice => {
     const base = { subjectId: subject.subjectId, weight: subject.weight };
     const i = inToday.indexOf(subject);
-    if (i < 0) {
+    const share = i < 0 ? 0 : (shares[i] ?? 0);
+    if (i < 0 || share === 0) {
+      // Entrou, mas sem minuto (teto 0, ou mais matérias que minutos sem rodízio): fora hoje.
       return {
         ...base,
         minutes: 0,
         rotation: false,
         reason: [
-          resting.get(subject.subjectId) ??
-            'nenhum Ofício para hoje; o tempo foi para as outras matérias',
+          i >= 0
+            ? 'fica de fora hoje: não sobrou tempo no bloco para ela'
+            : (resting.get(subject.subjectId) ??
+              'nenhum Ofício para hoje; o tempo foi para as outras matérias'),
         ],
       };
     }
-    const share = shares[i] ?? 0;
     const kind = entering.get(subject.subjectId);
     const how =
       inToday.length === 1
