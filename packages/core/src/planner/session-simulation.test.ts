@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import { calendarDays, DAY_MS } from '../calendar';
-import { applicableDimensions, provenDimensions } from '../mastery/mastery';
 import { skillStatus } from '../mastery/status';
 import { schedule } from '../memory/fsrs-adapter';
 import { gradeOf } from '../memory/review';
@@ -11,14 +10,12 @@ import type {
   DaySession,
   ItemCategory,
   MemoryItem,
-  ProofKind,
-  SkillState,
+  SessionItem,
   StateSnapshot,
   ULID,
 } from '../types';
 import { problemRound } from './round';
 import { planSession } from './session';
-import { stalledDimensions } from './waiting';
 
 // Cenários da simulação de uso real (D-110, D-119): duas matérias com Ofícios em cadeia,
 // Cálculo (C1 → C2 → C3, peso 60) e Redes (R1 → R2, peso 40). Datas fixas, às 19h de
@@ -80,50 +77,39 @@ function startState(): StateSnapshot {
   });
 }
 
-const DIMENSION_OF: Partial<Record<ProofKind, MemoryItem['dimension']>> = {
-  conceitual: 'conceitual',
-  fluencia: 'fluencia',
-  autonomia: null, // o exercício geral
-  explicacao: 'explicacao',
-};
-
 /**
- * Uma resposta no Ofício: o primeiro item, por ID, de uma dimensão que falta e não está
- * parada; na Resolução de problemas, o da rodada. A Jane nunca avalia a Explicação.
+ * Uma resposta no Ofício: o primeiro exercício da lista do bloco 2 (D-122). A prova buscada
+ * sai na hora; a de problemas, no 5º da rodada. A prática não dá prova, e a Jane nunca
+ * avalia a Explicação.
  */
-function answer(state: StateSnapshot, skill: SkillState, at: string): StateSnapshot {
-  const stalled = stalledDimensions(skill, state);
-  const proven = provenDimensions(skill);
-  const kind = applicableDimensions(skill).find(
-    (dimension) => !proven.includes(dimension) && stalled[dimension] === undefined,
-  );
-  if (kind === undefined) throw new Error(`${skill.id} no bloco 2 sem nada a fazer`);
+function answer(state: StateSnapshot, { skillId, exercises }: SessionItem, at: string) {
+  const [exercise] = exercises;
+  if (exercise === undefined) throw new Error(`${skillId} no bloco 2 sem exercício`);
+  const { itemId, goal } = exercise;
 
   let attempt: Attempt;
-  let earned = kind !== 'explicacao' && kind !== 'problemas';
-  if (kind === 'problemas') {
-    const round = problemRound(skill, state);
-    const [itemId] = [...round.itemIds].sort();
-    if (itemId === undefined) throw new Error(`${skill.id} sem problema para a rodada`);
-    attempt = makeAttempt(itemId, at, { skillId: skill.id, roundId: round.roundId ?? skill.id });
+  let earned = goal !== null && goal !== 'explicacao' && goal !== 'problemas';
+  if (goal === 'problemas') {
+    const round = problemRound(
+      state.skills.find((skill) => skill.id === skillId) ?? makeSkill(),
+      state,
+    );
+    // O app dá o ID da rodada nova; a lista traz o da rodada aberta.
+    attempt = makeAttempt(itemId, at, { skillId, roundId: exercise.roundId ?? skillId });
     earned = round.answered + 1 === PROBLEMS.length;
   } else {
-    const [item] = state.memory
-      .filter((m) => m.skillId === skill.id && m.dimension === DIMENSION_OF[kind])
-      .sort((a, b) => (a.itemId < b.itemId ? -1 : 1));
-    if (item === undefined) throw new Error(`${skill.id} sem item de ${kind}`);
     attempt =
-      kind === 'explicacao'
-        ? makeAttempt(item.itemId, at, { skillId: skill.id, correct: null, awaitingGrade: true })
-        : makeAttempt(item.itemId, at, { skillId: skill.id });
+      goal === 'explicacao'
+        ? makeAttempt(itemId, at, { skillId, correct: null, awaitingGrade: true })
+        : makeAttempt(itemId, at, { skillId });
   }
-  if (earned) attempt = { ...attempt, proofsEarned: [kind] };
+  if (earned && goal !== null) attempt = { ...attempt, proofsEarned: [goal] };
   return {
     ...state,
     attempts: [...state.attempts, attempt],
     skills: state.skills.map((other) =>
-      other.id === skill.id && earned
-        ? { ...other, proofs: [...other.proofs, { kind, at, itemId: attempt.itemId }] }
+      other.id === skillId && earned && goal !== null
+        ? { ...other, proofs: [...other.proofs, { kind: goal, at, itemId }] }
         : other,
     ),
   };
@@ -143,12 +129,10 @@ function sixWeeks() {
   for (let day = 0; day < 42; day++) {
     state = { ...state, now: dayAt(day) };
     const session = planSession(state, 'completa');
-    const studied = session.blocks[1]?.items.map((item) => item.skillId) ?? [];
+    const items = session.blocks[1]?.items ?? [];
+    const studied = items.map((item) => item.skillId);
     const open = openSkills(state).length;
-    for (const skillId of studied) {
-      const skill = state.skills.find((s) => s.id === skillId);
-      if (skill !== undefined) state = answer(state, skill, dayAt(day));
-    }
+    for (const item of items) state = answer(state, item, dayAt(day));
     const current = streak(state.attempts, dayAt(day), TZ).current;
     days.push({ day, studied, open, waiting: session.waiting.length, streak: current });
   }
@@ -352,10 +336,8 @@ function followTheApp() {
         for (const itemId of itemIds) state = remember(state, makeAttempt(itemId, at, { skillId }));
       }
     }
-    for (const { skillId } of study?.items ?? []) {
-      const skill = state.skills.find((s) => s.id === skillId);
-      if (skill === undefined) continue;
-      const answered = answer(state, skill, at);
+    for (const item of study?.items ?? []) {
+      const answered = answer(state, item, at);
       const attempt = answered.attempts.at(-1);
       if (attempt !== undefined)
         state = remember({ ...answered, attempts: state.attempts }, attempt);
@@ -410,13 +392,13 @@ describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
 
   test('a ofensiva é inteira até o primeiro dia sem nada, que vem depois do bloco 2 vazio', () => {
     expect(firstNoStudy).toBe(27);
-    expect(firstNothing).toBe(34);
+    expect(firstNothing).toBe(35);
     for (const { day, streak: current } of days.slice(0, firstNothing)) {
       expect(current, `dia ${day}`).toBe(day + 1);
     }
   });
 
-  test('no dia 34 os 4 blocos são pulados, e no dia 35 a ofensiva está zerada', () => {
+  test('no dia 35 os 4 blocos são pulados, e no dia 36 a ofensiva está zerada', () => {
     expect(days[firstNothing]?.session.reason).toEqual(['nada a estudar agora']);
     expect(days[firstNothing]?.session.blocks.map((block) => block.reason)).toEqual([
       ['nenhum exercício com revisão vencida hoje'],
@@ -424,7 +406,7 @@ describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
       ['nenhum ponto fraco para reforçar hoje'],
       ['nenhum cartão vencido nem novo hoje'],
     ]);
-    expect(days[firstNothing]?.streak).toBe(34); // a de ontem: o dia ainda não acabou
+    expect(days[firstNothing]?.streak).toBe(35); // a de ontem: o dia ainda não acabou
     expect(days[firstNothing + 1]?.streak).toBe(0);
   });
 });
