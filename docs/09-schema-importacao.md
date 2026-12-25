@@ -173,7 +173,7 @@ que está errada. Regras:
 - De 0 a 3 armadilhas ativas por exercício, contando as do arquivo e as do banco.
 - Armadilha não conta no limite de 3 a 60 itens (validação 8) nem nos mínimos
   abaixo. Exercício sem armadilha é válido: o Gregor usa outro exercício do
-  mesmo Ofício e dimensão no lugar (ATL-187).
+  mesmo Ofício e dimensão no lugar e, sem outro, o próprio exercício.
 - Enunciado próprio (não copie o da origem), alternativas de tamanho parecido e a
   certa em posição variada, como em qualquer cartão de alternativas.
 

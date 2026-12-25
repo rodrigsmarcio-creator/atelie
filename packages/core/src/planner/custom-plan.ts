@@ -360,7 +360,8 @@ function minutesForAll(
 /**
  * O que o recomendado do mesmo modo traria e o plano deixou de fora, separado por causa (D-128):
  * matéria não escolhida ("inclua a matéria") ou falta de minutos ("com N min ... entram", o
- * menor N que traz todos, D-129). `short` conta os de fora por falta de minutos.
+ * menor N que traz todos, D-129). Os testes de fixação do bloco 4 são contados à parte dos
+ * cartões. `short` conta os de fora por falta de minutos.
  */
 function leftOut(
   state: StateSnapshot,
@@ -379,25 +380,34 @@ function leftOut(
   const subjectOf = new Map(state.skills.map((skill) => [skill.id, skill.subjectId]));
   const chosen = (skillId: ULID) =>
     plan.scope === null || plan.scope.some((entry) => entry.subjectId === subjectOf.get(skillId));
-  let outside = 0;
+  // Os testes de fixação do bloco 4 são contados à parte dos cartões (D-130).
+  const outside = { items: 0, tests: 0 };
+  const short = { items: 0, tests: 0 };
   const wanted: ULID[] = [];
   for (const item of itemsOf(recommended.filter((block) => rule.kinds.includes(block.kind)))) {
     const missing = item.itemIds.filter((itemId) => !taken.has(itemId));
+    const count = chosen(item.skillId) ? short : outside;
     if (chosen(item.skillId)) wanted.push(...missing);
-    else outside += missing.length;
+    if (item.breakdown.fixacao === undefined) count.items += missing.length;
+    else count.tests += missing.length;
   }
-  const short = wanted.length;
-  const left = (n: number) => `${plural(n, one, many)} ${n === 1 ? 'ficou' : 'ficaram'} de fora`;
-  const enter = short === 1 ? 'ele entra' : 'eles entram';
-  const needed = short > 0 ? minutesForAll(plan, session, wanted, rule, rebuild) : null;
+  const left = ({ items, tests }: { items: number; tests: number }) =>
+    `${[
+      ...(items > 0 ? [plural(items, one, many)] : []),
+      ...(tests > 0 ? [plural(tests, 'teste de fixação', 'testes de fixação')] : []),
+    ].join(' e ')} ${items + tests === 1 ? 'ficou' : 'ficaram'} de fora`;
+  const outsideCount = outside.items + outside.tests;
+  const shortCount = wanted.length;
+  const enter = shortCount === 1 ? 'ele entra' : 'eles entram';
+  const needed = shortCount > 0 ? minutesForAll(plan, session, wanted, rule, rebuild) : null;
   return {
     lines: [
-      ...(outside > 0
+      ...(outsideCount > 0
         ? [
-            `${left(outside)}, de matéria fora do plano: inclua a matéria para revê-${outside === 1 ? 'lo' : 'los'}`,
+            `${left(outside)}, de matéria fora do plano: inclua a matéria para revê-${outsideCount === 1 ? 'lo' : 'los'}`,
           ]
         : []),
-      ...(short > 0
+      ...(shortCount > 0
         ? [
             needed === null
               ? `${left(short)}: nem com mais minutos de ${METHOD_NAMES[rule.method]} ${enter} hoje`
@@ -405,7 +415,7 @@ function leftOut(
           ]
         : []),
     ],
-    short,
+    short: shortCount,
   };
 }
 

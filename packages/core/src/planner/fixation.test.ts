@@ -273,6 +273,35 @@ describe('teste contado', () => {
     // Não conta (é do dia da entrada) e o item foi tentado hoje: fica o outro.
     expect(entry).toMatchObject({ hits: 0, testItemId: 'U', daysLate: 0 });
   });
+
+  test('meia-noite na entrada: acerto aberto às 23h50 e enviado às 00h05 vence só depois do envio', () => {
+    // O acerto em X conta no dia 11, mas foi enviado no dia 12: o 1º teste vence no dia 13.
+    const hit = makeAttempt('X', '2026-12-12T03:05:00.000Z'); // 00h05 do dia 12
+    const entry = stateOf({ memory: [conceptual('X')], traps: [makeTrap('T', 'X')] }, [
+      wrong('X', day(10)),
+      { ...hit, openedAt: '2026-12-12T02:50:00.000Z' },
+    ]);
+    const early = { ...entry, now: '2026-12-12T03:20:00.000Z' }; // 00h20
+    expect(fixationStates(early)[0]).toMatchObject({ testItemId: 'T', daysLate: -1 });
+    expect(idsOf(early, 3)).toEqual([]);
+    const answered = withAnswer(early, trapAnswer('T', '2026-12-12T03:21:00.000Z'));
+    expect(fixationStates({ ...answered, now: day(12) })[0]).toMatchObject({ hits: 0 });
+    expect(fixationStates({ ...entry, now: day(12) })[0]).toMatchObject({ daysLate: -1 });
+    expect(fixationStates({ ...entry, now: day(13) })[0]).toMatchObject({ daysLate: 0 });
+  });
+
+  test('meia-noite entre testes: o teste aberto às 23h50 e enviado às 00h05 segura o dia do envio', () => {
+    const late = trapAnswer('T', '2026-12-13T03:05:00.000Z'); // 00h05 do dia 13
+    const tested = withAnswer(start, { ...late, openedAt: '2026-12-13T02:50:00.000Z' });
+    expect(fixationStates({ ...tested, now: '2026-12-13T03:10:00.000Z' })[0]).toMatchObject({
+      hits: 1,
+    });
+    // Às 00h21 do dia 13 o outro item não conta: é o dia do envio do último teste.
+    const again = withAnswer(tested, trapAnswer('U', '2026-12-13T03:21:00.000Z'));
+    const [entry] = fixationStates({ ...again, now: day(13) });
+    expect(entry?.hits).toBe(1);
+    expect(entry?.daysLate).toBeLessThan(0);
+  });
 });
 
 describe('erro volta ao reforço; sem os 3 acertos continua', () => {
@@ -359,6 +388,23 @@ describe('qual item testa', () => {
     );
     // O substituto sai do bloco 1 enquanto é teste; o outro vence normalmente.
     expect(idsOf({ ...state, now: day(31) }, 0)).toEqual(['S1']);
+  });
+
+  test('erro no substituto: o substituto e o X vão para o reforço', () => {
+    const memory = [conceptual('X'), conceptual('S')];
+    const state = stateOf({ memory }, [makeAttempt('S', day(5)), ...enter, wrong('S', day(12))]);
+    const states = fixationStates(state);
+    expect(states.find((entry) => entry.itemId === 'X')).toMatchObject({
+      phase: 'reforco',
+      testError: true,
+      lastErrorAt: day(12),
+    });
+    expect(states.find((entry) => entry.itemId === 'S')).toMatchObject({
+      phase: 'reforco',
+      testError: false,
+      lastErrorAt: day(12),
+    });
+    expect(states).toHaveLength(2);
   });
 
   test('sem armadilha nem substituto: o próprio exercício', () => {
@@ -506,6 +552,31 @@ describe('na sessão', () => {
     );
   });
 
+  test('teto de Fluência (D-122): o teste com um substituto de Fluência espera amanhã', () => {
+    const fluency = [1, 2, 3, 4, 5, 6].map((n) => makeItem(`f${n}`, { dimension: 'fluencia' }));
+    const memory = [
+      makeItem('X', { dimension: 'fluencia' }),
+      makeItem('S', { dimension: 'fluencia' }),
+      ...fluency,
+    ];
+    const done = fluency.map((item, i) => makeAttempt(item.itemId, `2026-12-12T1${i}:00:00.000Z`));
+    const state = stateOf(
+      { skills: [makeSkill({ proofs: ['conceitual', 'autonomia'] })], memory },
+      [makeAttempt('S', day(5)), wrong('X', day(10)), makeAttempt('X', day(11)), ...done],
+    );
+    const now = { ...state, now: '2026-12-12T17:00:00.000Z' };
+    expect(fixationStates(now)[0]).toMatchObject({
+      testItemId: 'S',
+      test: 'substituto',
+      daysLate: 0,
+    });
+    const cards = planSession(now, 'completa').blocks[3];
+    expect(cards?.items).toEqual([]);
+    expect(cards?.reason).toContain(
+      'Ofício A: 1 exercício de Fluência para amanhã, pelo teto de 6 por dia',
+    );
+  });
+
   test('a armadilha não gasta o limite de cartões novos', () => {
     const cards = [1, 2, 3, 4, 5].map((n) => makeItem(`k${n}`, { kind: 'cartao' }));
     const state = stateOf({ memory: [conceptual('X'), ...cards], traps: [makeTrap('T', 'X')] }, [
@@ -565,13 +636,27 @@ describe('na sessão', () => {
     expect(only('outra')).toEqual(['k']);
   });
 
-  test('aviso de cartões (D-129) conta o teste de fixação cortado', () => {
+  test('aviso de cartões (D-129) conta o teste de fixação cortado como teste', () => {
     const state = {
       ...stateOf({ memory: [conceptual('X')], traps: [makeTrap('T', 'X')] }, enter),
       now: day(12),
     };
     const session = planSession(state, { minutes: 1, methods: { cartoes: 1 } });
-    expect(session.notices).toContain('1 cartão ficou de fora: com 2 min de cartões ele entra');
+    expect(session.notices).toContain(
+      '1 teste de fixação ficou de fora: com 2 min de cartões ele entra',
+    );
+  });
+
+  test('aviso de cartões com cartões e testes de fixação de fora: conta cada um', () => {
+    const due = [1, 2].map((n) => makeItem(`k${n}`, { kind: 'cartao', dueAt: day(5) }));
+    const state = {
+      ...stateOf({ memory: [conceptual('X'), ...due], traps: [makeTrap('T', 'X')] }, enter),
+      now: day(12),
+    };
+    const session = planSession(state, { minutes: 1, methods: { cartoes: 1 } });
+    expect(session.notices).toContain(
+      '2 cartões e 1 teste de fixação ficaram de fora: com 5 min de cartões eles entram',
+    );
   });
 
   test('determinístico, com armadilhas, substitutos e erro no teste', () => {

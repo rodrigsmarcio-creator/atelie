@@ -1,6 +1,6 @@
 # ATL-187 · Reforço acertado vai para os cartões com armadilhas até fixar (v2, FSRS)
 
-Estado: aprovado em 2026-12-25 pela esteira (2 revisores, ajustes na tabela "Revisão" no fim)
+Estado: aprovado em 2026-12-25 pela esteira (rodada 4, D-089), com as correções da seção "Revisão". O Márcio ainda não leu: **decidida pela esteira, revisar**.
 Escolha do Márcio de 25/12: "O app decide" = o FSRS agenda a armadilha como um cartão; 1º teste no dia seguinte ao
 acerto no reforço, os outros quando o FSRS pedir; a D-023 continua valendo.
 

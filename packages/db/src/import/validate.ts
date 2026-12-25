@@ -30,7 +30,9 @@ export function changedExamFields(item: ContentFile['items'][number], exam: Stat
   return pairs.filter(([, next, current]) => next !== current).map(([name]) => name);
 }
 
-// Máximo de armadilhas ativas por exercício (D-124): uma por acerto da fixação (ATL-187).
+// Máximo de armadilhas ativas por exercício (D-124). A fixação usa uma por ciclo e, depois de um
+// novo erro, a nunca tentada (D-130): três cobrem os equívocos comuns de um exercício sem deixar
+// o Ofício crescer além do limite de itens, que não conta armadilha.
 const TRAPS_PER_EXERCISE = 3;
 
 type OriginView = { skillId: string; kind: string; dimension: string | null; archived: boolean };

@@ -685,16 +685,18 @@ enche até ele e termina antes se faltar o que estudar.
     `dimension` tentados antes da entrada, que não sejam outro X em reforço ou fixação, e o
     próprio X. A tentativa num item comum a dois X conta para o que entrou em fixação primeiro,
     empate por `itemId`. Os testes passados são recontados pelo conjunto de hoje.
-  - **Teste contado:** a 1ª tentativa válida do dia num item de teste, num dia depois da
-    entrada e do último teste contado (`touchesDay`). Acerto é o exercício certo, ou a
-    armadilha certa na 1ª tentativa sem a nota Errei; o acerto na 2ª ou 3ª tentativa é erro do
-    teste (o FSRS dela recebe Difícil). Solução vista, Explicação e cartão sem nota não contam
-    nem gastam o dia.
-  - **Vencimento:** o 1º teste no dia seguinte à entrada, com ou sem cartão no item (o mesmo
-    amanhã do acerto de hoje, D-092, e do cartão novo, D-120); depois, o dia do `dueAt` do
-    cartão do item do último teste, já com esse teste, nunca o mesmo dia. Atrasado continua
-    vencido. Se o item do último teste deixou de servir (arquivado, virou outro X, armadilha
-    nova importada), vale o cartão do item novo, ou o dia seguinte ao último teste sem cartão.
+  - **Teste contado:** a 1ª tentativa válida do dia num item de teste que não toca o dia
+    contado nem o dia do envio da entrada e do último teste contado (`touchesDay`, D-126): o
+    acerto aberto às 23h50 e enviado às 00h05 segura os dois dias. Acerto é o exercício certo,
+    ou a armadilha certa na 1ª tentativa sem a nota Errei; o acerto na 2ª ou 3ª tentativa é
+    erro do teste (o FSRS dela recebe Difícil). Solução vista, Explicação e cartão sem nota não
+    contam nem gastam o dia.
+  - **Vencimento:** o 1º teste no dia seguinte à entrada (o maior dos dois dias dela), com ou
+    sem cartão no item (o mesmo amanhã do acerto de hoje, D-092, e do cartão novo, D-120);
+    depois, o dia do `dueAt` do cartão do item do último teste, já com esse teste, nunca o
+    mesmo dia nem o do envio dele. Atrasado continua vencido. Se o item do último teste deixou
+    de servir (arquivado, virou outro X, armadilha nova importada), vale o cartão do item novo,
+    ou o dia seguinte ao último teste sem cartão.
   - **Item mostrado:** o do último teste, enquanto serve; senão a armadilha ativa nunca
     tentada, depois a tentada que o FSRS pede antes (a sem cartão primeiro); sem armadilha, o
     substituto que o FSRS pede antes (o sem cartão primeiro) e, sem substituto, o próprio X.
@@ -916,12 +918,14 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   do mesmo modo traria nos blocos 1, 3 e 4 e ficou de fora, separado por causa: de matéria
   fora do plano ("2 cartões ficaram de fora, de matéria fora do plano: inclua a matéria para
   revê-los") ou por falta de minutos ("4 exercícios de revisão ficaram de fora: com 8 min de
-  revisões eles entram"). O N é o menor número de minutos do método com que todos os de fora
-  entram: o Gregor refaz os blocos com mais minutos, a partir do que a sessão já traz mais o
-  custo dos que faltam, até caberem todos (D-129); se nem o teto do plano os traz, o aviso diz
-  "nem com mais minutos de revisões eles entram hoje". Sessão menor que o tempo escolhido
-  ("sobram 6 min"); os minutos de um método que ainda deixa itens de fora não contam como sobra
-  (são a fração que não comporta mais um item), e o aviso diz "fora das revisões".
+  revisões eles entram"). Os testes de fixação do bloco 4 são contados à parte dos cartões ("2
+  cartões e 1 teste de fixação ficaram de fora: com 5 min de cartões eles entram"). O N é o
+  menor número de minutos do método com que todos os de fora entram: o Gregor refaz os blocos
+  com mais minutos, a partir do que a sessão já traz mais o custo dos que faltam, até caberem
+  todos (D-129); se nem o teto do plano os traz, o aviso diz "nem com mais minutos de revisões
+  eles entram hoje". Sessão menor que o tempo escolhido ("sobram 6 min"); os minutos de um
+  método que ainda deixa itens de fora não contam como sobra (são a fração que não comporta
+  mais um item), e o aviso diz "fora das revisões".
 - **O plano vale o dia (D-099):** mesma entrada, mesma sessão. O Gregor não guarda o plano: quem
   grava é o banco, com o `CustomPlan` recebido no hash (D-128).
 

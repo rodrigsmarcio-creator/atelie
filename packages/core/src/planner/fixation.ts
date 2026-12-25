@@ -38,11 +38,15 @@ interface Track {
   phase: 'nada' | 'reforco' | 'fixacao';
   since: ISODate;
   sinceAt: number; // envio do acerto que abriu a fixação
+  // Dias da entrada e do último teste contado: o contado e o do envio (D-126). Um teste conta
+  // só se não tocar nenhum dos dois, e vence no dia seguinte ao maior.
   entryDay: number;
+  entrySentDay: number;
   hits: number;
   lastErrorAt: ISODate | null;
   testError: boolean;
   lastTestDay: number | null;
+  lastTestSentDay: number;
   lastTestItem: ULID | null;
   fixedBy: Attempt | null;
 }
@@ -81,8 +85,8 @@ const byDue =
  * enquanto alguma está ativa; senão, os exercícios ativos do mesmo Ofício e dimensão tentados
  * antes da entrada, que não sejam outro X em reforço ou fixação, e o próprio X. Uma tentativa
  * num item comum a dois X conta para o que entrou em fixação primeiro, empate por `itemId`.
- * Conta como teste a 1ª tentativa válida do dia num item de teste, em dia depois da entrada e
- * do último teste contado (dias pela D-126).
+ * Conta como teste a 1ª tentativa válida do dia num item de teste que não toca o dia contado nem
+ * o dia do envio da entrada e do último teste contado (D-126).
  */
 export function fixationOf(state: StateSnapshot): Fixation {
   const { timezone } = state;
@@ -132,10 +136,12 @@ export function fixationOf(state: StateSnapshot): Fixation {
       since: '',
       sinceAt: 0,
       entryDay: 0,
+      entrySentDay: 0,
       hits: 0,
       lastErrorAt: null,
       testError: false,
       lastTestDay: null,
+      lastTestSentDay: 0,
       lastTestItem: null,
       fixedBy: null,
     };
@@ -199,13 +205,16 @@ export function fixationOf(state: StateSnapshot): Fixation {
     expire(a.at);
     const target = targetOf(a.itemId);
     const day = attemptDay(a);
+    const sentDay = dayOf(a.at);
     const outcome = testOutcome(a);
+    // Depois dos dois dias da entrada e, se houve, dos dois do último teste.
+    const after = (countedDay: number, sent: number) =>
+      day > Math.max(countedDay, sent) && !isOn(a, countedDay) && !isOn(a, sent);
     const counted =
       target !== undefined &&
       outcome !== null &&
-      day > target.entryDay &&
-      !isOn(a, target.entryDay) &&
-      (target.lastTestDay === null || (day > target.lastTestDay && !isOn(a, target.lastTestDay)));
+      after(target.entryDay, target.entrySentDay) &&
+      (target.lastTestDay === null || after(target.lastTestDay, target.lastTestSentDay));
 
     if (own !== undefined) {
       if (isValidError(a)) toReinforcement(own, a, counted && target === own);
@@ -214,6 +223,7 @@ export function fixationOf(state: StateSnapshot): Fixation {
         own.since = countedAt(a, timezone);
         own.sinceAt = Date.parse(a.at);
         own.entryDay = day;
+        own.entrySentDay = sentDay;
         own.hits = 0;
         own.lastTestDay = null;
         own.lastTestItem = null;
@@ -226,6 +236,7 @@ export function fixationOf(state: StateSnapshot): Fixation {
     }
     target.hits += 1;
     target.lastTestDay = day;
+    target.lastTestSentDay = sentDay;
     target.lastTestItem = a.itemId;
     if (target.hits >= FIXATION_HITS) {
       target.phase = 'nada';
@@ -268,14 +279,17 @@ export function fixationOf(state: StateSnapshot): Fixation {
     const shown = preferred.find((id) => !triedToday.has(id) && !shownTaken.has(id)) ?? null;
     if (shown !== null) shownTaken.add(shown);
     // O 1º teste vence no dia seguinte à entrada; os outros, na data do FSRS do item, nunca no
-    // mesmo dia do último teste.
+    // mesmo dia do último teste. Entrada e teste valem pelo maior dos dois dias (contado e envio).
     // Se o item do último teste deixou de servir, vale o cartão do item novo (D-130).
     const dueItem = serves ? last : shown;
     const card = dueItem === null ? null : cardOf(dueItem);
     const dueDay =
       track.lastTestDay === null
-        ? track.entryDay + 1
-        : Math.max(track.lastTestDay + 1, card === null ? 0 : dayOf(card.dueAt));
+        ? Math.max(track.entryDay, track.entrySentDay) + 1
+        : Math.max(
+            Math.max(track.lastTestDay, track.lastTestSentDay) + 1,
+            card === null ? 0 : dayOf(card.dueAt),
+          );
     const test: FixationTest | null =
       shown === null
         ? null
