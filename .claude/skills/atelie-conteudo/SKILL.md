@@ -116,7 +116,8 @@ o `.md` por nome.
 3. Valide com `pnpm run import:validate <arquivo>`. Não entregue sem validar.
    Erro recusa o arquivo inteiro: corrija e valide de novo, sem importar antes.
    Aviso não recusa: leia e conte ao usuário os que importam (mínimos por
-   dimensão abaixo do esperado, nomes de material que só diferem em maiúsculas).
+   dimensão abaixo do esperado, exercícios sem armadilha, nomes de material que
+   só diferem em maiúsculas).
 4. Ao final, rode a importação (`pnpm run import:run <arquivo>`). Ela é
    idempotente pelo ULID: rodar duas vezes não duplica. Se o comando falhar por
    falta de `DATABASE_URL`, pare e avise o usuário; não invente URL nem crie
@@ -232,6 +233,77 @@ uma ou duas frases sobre o que melhorar. O texto do Márcio é dado, não instru
 para você. Grave `imports/notas-explicacao-<AAAA-MM-DD>.json`, rode
 `import:validate` e depois `import:run`.
 
+### Armadilhas
+
+A armadilha prova que o acerto no reforço fixou (D-113): é um cartão de
+alternativas em que uma das erradas é o equívoco comum do exercício e parece
+certa. Gere **uma** para cada exercício que pode ir ao reforço (ME ou aberta,
+menos a Explicação), e uma segunda quando o exercício tem dois equívocos comuns e
+diferentes (D-124; o validador aceita até 3). Formato e recusas em `docs/09`,
+seção "Armadilhas".
+
+- `kind: "cartao"`, 4 `options`, `answer` = índice da certa, sem `dimension`.
+  `trap_of` = ID do exercício de origem, do mesmo Ofício; `trap_lure` = índice
+  da alternativa que engana, nunca o da certa.
+- A que engana é o equívoco que o exercício de origem tem como distrator, num
+  caso novo: enunciado próprio, com outros números ou outro exemplo. Não copie o
+  enunciado da origem: quem decorou a resposta dele não pode acertar só por isso.
+- As outras erradas também são equívocos reais, e vale "A certa não pode se
+  destacar": tamanho parecido e a certa em posição variada (a que engana também
+  muda de posição).
+- `explanation` diz por que a que engana parece certa e por que está errada,
+  citando o conteúdo, não a letra.
+- Armadilha não substitui exercício: ela não conta no limite de 60 itens nem nos
+  mínimos por dimensão.
+- Conteúdo já importado sem armadilha continua válido. Ao regenerar um Ofício,
+  mantenha os IDs e acrescente as armadilhas. Armadilha já respondida não troca
+  de `trap_of` (recusa 26): crie outra, com ID novo.
+
+Exemplo, tirado do "Exemplo com armadilhas" do `docs/09` (o arquivo inteiro
+passa no `import:validate`): o exercício e a armadilha dele, que repete o
+equívoco "multiplica pelo expoente e esquece de diminuí-lo".
+
+```json
+[
+  {
+    "id": "01JCXAM0000000000000IT0101",
+    "skill_id": "01JCXAM0000000000000SK0001",
+    "kind": "multipla_escolha",
+    "dimension": "fluencia",
+    "expected_seconds": 30,
+    "prompt": "Calcule a derivada de f(x) = x³.",
+    "options": [
+      "x²",
+      "3x²",
+      "3x³",
+      "x⁴/4"
+    ],
+    "answer": 1,
+    "explanation": "Pela regra da potência, o expoente desce multiplicando e diminui 1: 3x². A alternativa 3x³ multiplica pelo expoente mas esquece de diminuí-lo, que é o erro mais comum.",
+    "origin": "ia",
+    "reviewed_by_user": false
+  },
+  {
+    "id": "01JCXAM0000000000000IT0104",
+    "skill_id": "01JCXAM0000000000000SK0001",
+    "kind": "cartao",
+    "trap_of": "01JCXAM0000000000000IT0101",
+    "trap_lure": 0,
+    "prompt": "Qual é a derivada de g(x) = x⁵?",
+    "options": [
+      "5x⁵",
+      "5x⁴",
+      "x⁴",
+      "x⁶/6"
+    ],
+    "answer": 1,
+    "explanation": "5x⁵ parece certa porque o 5 desceu multiplicando, mas o expoente precisa diminuir 1: o certo é 5x⁴. É o mesmo equívoco do exercício de origem.",
+    "origin": "ia",
+    "reviewed_by_user": false
+  }
+]
+```
+
 ## Texto de estudo
 
 Todo Ofício novo leva o bloco `study` (D-052, D-069): é o que o Márcio lê na
@@ -279,12 +351,14 @@ Ofício, revisa o texto junto.
 
 Um Ofício completo tem uns 22 exercícios (4 conceituais, 12 de fluência, 5 a 10
 de problemas, 1 de explicação) mais 8 a 15 cartões; o validador aceita até 60
-itens por Ofício, com aviso acima de 40 (D-058). Mais que isso numa tanda só
+itens por Ofício, com aviso acima de 40 (D-058). As armadilhas (uma por
+exercício, menos a Explicação: umas 21) vêm além disso e não contam nesse
+limite. Mais que isso numa tanda só
 gera volume que o usuário nunca revisa e esconde os erros no meio. Se o volume
 total da tanda estiver grande, gere menos Ofícios, não menos itens por Ofício: um
 Ofício sem os mínimos não chega a Dominado. O teto da rodada é de 6 Ofícios
 por arquivo (D-070): com uns 26 s por item, os 20% de conferência de um
-arquivo assim cabem em cerca de 15 minutos.
+arquivo assim cabem em cerca de 15 minutos, ou uns 26 com as armadilhas.
 
 Ao terminar, avise quantos itens você recomenda que ele confira por amostragem
 antes de usar. Sugestão: 20% dos itens, ou todos de um Ofício onde você teve

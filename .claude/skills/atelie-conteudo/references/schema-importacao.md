@@ -146,6 +146,8 @@ para o banco nem para a nuvem (D-050). Vídeo está fora do MVP.
 | followup | string 1–500 | obrigatório com `dimension: "explicacao"`, proibido nas outras. Pergunta complementar, respondida depois da explicação |
 | rubric | objeto | obrigatório com `dimension: "explicacao"`, proibido nas outras. Exatamente as chaves `correcao`, `justificativa`, `coerencia`, `aplicacao` e `limitacoes`, cada uma com string 1–300 dizendo o que vale nota 2 **neste** item. Vai para `items.rubric_json` |
 | tags | string[] | opcional |
+| trap_of | ULID | só em armadilha: o exercício de origem (seção "Armadilhas"). Exige `trap_lure`, `kind: "cartao"` e `options` |
+| trap_lure | int 0–3 | só em armadilha, junto com `trap_of`: a alternativa errada que parece certa, diferente de `answer` |
 | origin | `"manual" \| "ia"` | |
 | reviewed_by_user | boolean | |
 | source | `{ material_id \| material, page }` | opcional; `material_id` **ou** `material`, nunca os dois |
@@ -158,19 +160,36 @@ Regras de conteúdo (da skill): os mínimos por dimensão abaixo mais cartões;
 variar tipo; distratores são equívocos reais; sem certeza do fato, não gere o
 item e diga no chat.
 
+### Armadilhas
+
+A armadilha (D-113, D-124) é um cartão de alternativas que prova que o acerto no
+reforço fixou: uma das erradas (`trap_lure`) é o equívoco comum do exercício de
+origem (`trap_of`) e parece certa. O `explanation` diz por que ela engana e por
+que está errada. Regras:
+
+- A origem é exercício (múltipla escolha ou aberta, menos a Explicação) do mesmo
+  Ofício, não arquivado, no arquivo ou no banco. Pode vir antes ou depois da
+  armadilha no arquivo: a gravação põe as armadilhas por último.
+- De 0 a 3 armadilhas ativas por exercício, contando as do arquivo e as do banco.
+- Armadilha não conta no limite de 3 a 60 itens (validação 8) nem nos mínimos
+  abaixo. Exercício sem armadilha é válido: o Gregor usa outro exercício do
+  mesmo Ofício e dimensão no lugar (ATL-187).
+- Enunciado próprio (não copie o da origem), alternativas de tamanho parecido e a
+  certa em posição variada, como em qualquer cartão de alternativas.
+
 ### Mínimos por Ofício
 
 Quantos itens o Ofício precisa para que cada prova da seção 9 do
 `docs/03-gregor.md` seja possível (D-058, **hipótese**). Contam os itens do
-arquivo mais os já importados do Ofício, sem os arquivados. Dimensão marcada em
-`not_applicable` não é conferida. Faltar não recusa o arquivo: o validador
+arquivo mais os já importados do Ofício, sem os arquivados e sem as armadilhas.
+Dimensão marcada em `not_applicable` não é conferida. Faltar não recusa o arquivo: o validador
 **avisa** que o Ofício não fecha aquela dimensão.
 
 | dimensão | mínimo | por quê |
 |---|---|---|
 | Autonomia | 1 exercício (ME ou aberta), com ou sem `dimension` | um acerto válido basta |
 | Compreensão conceitual | 4 exercícios conceituais, um de cada `evidence` | 3 de 4 evidências, com a discriminação obrigatória |
-| Fluência procedimental | 12 exercícios de fluência | 9 certos nos últimos 10, em 2 dias, 4 por dia |
+| Fluência procedimental | 12 exercícios de fluência | 9 certos nos últimos 10, em 2 dias, 4 por dia, com 6 diferentes; abaixo de 6 o Gregor deixa a Fluência parada (`docs/03-gregor.md`, seção 5) |
 | Resolução de problemas | 5 problemas: 2 `rotineira`, 2 `nao_rotineira`, 1 `transferencia`. Aviso à parte abaixo de 8 | a rodada usa 5 inéditos; quem reprova gasta os 5, e com menos de 8 sobra pouco para a próxima rodada (10 garantem uma repetição inteira) |
 | Explicação | 1 item com `followup` e `rubric` | avaliado pela Jane |
 
@@ -188,8 +207,8 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
 7. ME sem exatamente 4 `options`; cartão com `options` diferente de 4; aberta
    com `options`; `answer` fora de 0–3 em ME ou cartão de alternativas, ou que
    não é texto no cartão dissertativo e na aberta.
-8. Ofício com menos de 3 itens ou mais de 60 (aviso, não erro, entre 3–7 e
-   41–60; erro fora disso; D-058).
+8. Ofício com menos de 3 itens ou mais de 60, sem contar as armadilhas (aviso,
+   não erro, entre 3–7 e 41–60; erro fora disso; D-058).
 9. `origin: "manual"` em arquivo com `generated_by` da Jane.
 10. Campo `focus` em qualquer item (substituído por `dimension`, D-057);
     `dimension` em cartão.
@@ -219,13 +238,21 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
     silêncio).
 24. Item cujo ID já existe em outro Ofício.
 25. Item com `skill_id` que não existe no arquivo nem no banco.
-26. Item já respondido com `kind`, `dimension`, `category`, `evidence` ou
-    `expected_seconds` diferente do que está no banco: o XP, a revisão e as
+26. Item já respondido com `kind`, `dimension`, `category`, `evidence`,
+    `expected_seconds` ou `trap_of` diferente do que está no banco (não vira nem
+    deixa de ser armadilha, nem troca de origem): o XP, a revisão e as
     provas são refeitos do histórico e mudariam. Crie outro item, com ID novo
     (D-098). Corrigir enunciado, alternativas, resposta e explicação continua
     valendo.
 27. Texto com caractere nulo ou metade de um emoji, em qualquer campo: o banco
     não o guarda igual (D-103).
+28. Armadilha mal formada: `trap_of` sem `trap_lure` ou o contrário; armadilha
+    que não é `kind: "cartao"` com `options`; `trap_lure` fora de 0–3 ou igual a
+    `answer`.
+29. Armadilha com origem que não existe no arquivo nem no banco, arquivada, de
+    outro Ofício, que é cartão (outra armadilha inclusive) ou Explicação; mais de
+    3 armadilhas ativas para o mesmo exercício; ou item com armadilha no banco
+    (mesmo arquivada) que viraria cartão ou Explicação.
 
 Avisos (não recusam): Ofício sem `description`; `lane` repetido no mesmo
 `depth` e matéria (vai sobrepor na Árvore); item com `prompt` igual a outro;
@@ -240,6 +267,9 @@ banco não tem coluna para ele, então não é gravado). E, das provas (D-058):
   nova rodada).
 - Ofício que marca uma dimensão em `not_applicable` e tem itens dela (os itens
   ficam, mas não contam).
+- Ofício com alguma armadilha e exercícios sem nenhuma ("N de M exercícios sem
+  armadilha"): o Gregor usa outro exercício no lugar. O Ofício sem armadilha
+  nenhuma não avisa: é o conteúdo de antes delas, e continua valendo.
 
 ## Idempotência
 
@@ -249,9 +279,10 @@ A importação faz **upsert por ID**:
   conteúdo (`name`, `prompt`, `options`, `answer`, `explanation`, `description`,
   `icon`, `depth`, `lane`, `estimated_minutes`, `not_applicable`,
   `dimension`, `evidence`, `category`, `expected_seconds`, `followup`,
-  `rubric` e os campos de `study` presentes no arquivo). Nos campos das
-  provas, o item do arquivo é a verdade inteira: campo ausente vira nulo, para
-  um item não ficar com a marcação de duas dimensões. `not_applicable` ausente
+  `rubric`, `trap_of`, `trap_lure` e os campos de `study` presentes no arquivo).
+  Nos campos das provas e da armadilha, o item do arquivo é a verdade inteira:
+  campo ausente vira nulo, para um item não ficar com a marcação de duas
+  dimensões. A armadilha arquivada continua arquivada. `not_applicable` ausente
   mantém o que o Ofício já tinha. `reviewed_by_user` **não** é sobrescrito se já for
   `true`.
 - `prereqs` são substituídos pelo conjunto do arquivo (para o Ofício presente
@@ -573,6 +604,119 @@ Ofício `SK0001` (pré-requisito) já está no banco.
       "prompt": "Por que (3x²+1)⁵ não se deriva só como 5(3x²+1)⁴?",
       "answer": "Falta multiplicar pela derivada da de dentro, 6x: o resultado certo é 30x(3x²+1)⁴.",
       "explanation": "O cartão dissertativo pede que o Márcio escreva o erro comum com as próprias palavras antes de ver o verso.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    }
+  ]
+}
+```
+
+## Exemplo com armadilhas
+
+Um Ofício com três exercícios e uma armadilha para cada um: a alternativa de
+`trap_lure` é o equívoco do exercício de origem. Num banco vazio, o
+`pnpm import:validate` aceita o arquivo, só com os avisos dos mínimos (o Ofício
+tem 3 itens, porque as armadilhas não contam).
+
+```json
+{
+  "version": 1,
+  "generated_at": "2026-12-25T09:00:00Z",
+  "generated_by": "claude-code/atelie-conteudo",
+  "subject": {
+    "id": "01JCXAM0000000000000SUBJ01",
+    "name": "Cálculo I",
+    "short_name": "Cálculo",
+    "color": "#5b8fd9",
+    "icon": "sigma"
+  },
+  "skills": [
+    {
+      "id": "01JCXAM0000000000000SK0001",
+      "name": "Derivadas",
+      "description": "Definição pela reta tangente, regras básicas, produto e quociente.",
+      "icon": "func",
+      "depth": 1,
+      "lane": 0,
+      "estimated_minutes": 30,
+      "prereqs": [],
+      "origin": "ia",
+      "reviewed_by_user": false
+    }
+  ],
+  "items": [
+    {
+      "id": "01JCXAM0000000000000IT0101",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "multipla_escolha",
+      "dimension": "fluencia",
+      "expected_seconds": 30,
+      "prompt": "Calcule a derivada de f(x) = x³.",
+      "options": ["x²", "3x²", "3x³", "x⁴/4"],
+      "answer": 1,
+      "explanation": "Pela regra da potência, o expoente desce multiplicando e diminui 1: 3x². A alternativa 3x³ multiplica pelo expoente mas esquece de diminuí-lo, que é o erro mais comum.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "01JCXAM0000000000000IT0102",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "multipla_escolha",
+      "dimension": "conceitual",
+      "evidence": "reconhecimento",
+      "prompt": "O que f'(a) representa no gráfico de f?",
+      "options": ["O valor de f no ponto a", "A inclinação da reta tangente ao gráfico em a", "A área sob o gráfico até a", "O ponto em que o gráfico corta o eixo x"],
+      "answer": 1,
+      "explanation": "A derivada em a é a taxa de variação instantânea, que no gráfico é a inclinação da reta tangente em a. Confundir f'(a) com f(a) é o equívoco mais comum.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "01JCXAM0000000000000IT0103",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "aberta",
+      "prompt": "Derive f(x) = 4x² − 5x.",
+      "answer": "f'(x) = 8x − 5",
+      "explanation": "Cada termo se deriva separado: 4x² dá 8x e −5x dá −5. Tratar −5x como constante e escrever só 8x é o erro mais comum.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "01JCXAM0000000000000IT0104",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "cartao",
+      "trap_of": "01JCXAM0000000000000IT0101",
+      "trap_lure": 0,
+      "prompt": "Qual é a derivada de g(x) = x⁵?",
+      "options": ["5x⁵", "5x⁴", "x⁴", "x⁶/6"],
+      "answer": 1,
+      "explanation": "5x⁵ parece certa porque o 5 desceu multiplicando, mas o expoente precisa diminuir 1: o certo é 5x⁴. É o mesmo equívoco do exercício de origem.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "01JCXAM0000000000000IT0105",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "cartao",
+      "trap_of": "01JCXAM0000000000000IT0102",
+      "trap_lure": 2,
+      "prompt": "Se f(2) = 7 e f'(2) = 3, o que vale perto de x = 2?",
+      "options": ["f cresce cerca de 3 por unidade de x", "f vale 3 em x = 2", "f cresce cerca de 7 por unidade de x", "f é constante perto de 2"],
+      "answer": 0,
+      "explanation": "A 7 parece certa porque é um número dado sobre o ponto 2, mas 7 é o valor de f, não a inclinação. A taxa de variação é f'(2) = 3.",
+      "origin": "ia",
+      "reviewed_by_user": false
+    },
+    {
+      "id": "01JCXAM0000000000000IT0106",
+      "skill_id": "01JCXAM0000000000000SK0001",
+      "kind": "cartao",
+      "trap_of": "01JCXAM0000000000000IT0103",
+      "trap_lure": 3,
+      "prompt": "Qual é a derivada de h(x) = 3x² + 7x?",
+      "options": ["6x + 7", "3x + 7", "6x² + 7", "6x"],
+      "answer": 0,
+      "explanation": "6x parece certa porque derivou bem o primeiro termo, mas 7x não é constante: a derivada dele é 7. O certo é 6x + 7.",
       "origin": "ia",
       "reviewed_by_user": false
     }

@@ -181,8 +181,8 @@ que está errada. Regras:
 
 Quantos itens o Ofício precisa para que cada prova da seção 9 do
 `docs/03-gregor.md` seja possível (D-058, **hipótese**). Contam os itens do
-arquivo mais os já importados do Ofício, sem os arquivados e sem as armadilhas. Dimensão marcada em
-`not_applicable` não é conferida. Faltar não recusa o arquivo: o validador
+arquivo mais os já importados do Ofício, sem os arquivados e sem as armadilhas.
+Dimensão marcada em `not_applicable` não é conferida. Faltar não recusa o arquivo: o validador
 **avisa** que o Ofício não fecha aquela dimensão.
 
 | dimensão | mínimo | por quê |
