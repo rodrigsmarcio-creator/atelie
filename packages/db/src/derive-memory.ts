@@ -1,4 +1,5 @@
 import {
+  countedAt,
   evaluateProofs,
   gradeOf,
   MEMORY_ALGO_VERSION,
@@ -75,6 +76,10 @@ function chronological(logs: readonly HistoryLog[]): HistoryLog[] {
   );
 }
 
+// O instante que vale para o dia da tentativa (D-126): a abertura de ontem perto da meia-noite.
+const countedOf = (log: HistoryLog, timezone: string) =>
+  countedAt({ at: log.reviewedAt, openedAt: log.openedAt }, timezone);
+
 function toAttempt(log: HistoryLog) {
   return {
     kind: log.item.kind === 'cartao' ? 'cartao' : 'exercicio',
@@ -108,18 +113,27 @@ function toEntry(log: HistoryLog, grade: HistoryGrade | undefined): ReviewHistor
     category,
     expectedSeconds,
     rubric,
+    openedAt: log.openedAt,
   };
 }
 
+/**
+ * O FSRS recebe o instante que vale para o dia (`countedAt`) e o envio, e agenda nessa ordem
+ * (empate pelo envio e pelo ID): a resposta das 00h05 aberta às 23h50 vem antes da aberta e
+ * enviada às 23h58 em outra aba, e nenhuma revisão fica antes da última (D-126). `logs` chega
+ * na ordem do envio.
+ */
 function deriveMemoryStates(logs: readonly HistoryLog[], timezone: string): MemoryRow[] {
+  const counted = logs.map((log) => ({ log, at: countedOf(log, timezone) }));
+  counted.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)); // estável: empate na ordem do envio
   const byItem = new Map<string, { card: MemoryCard; createdAt: string }>();
-  for (const log of logs) {
+  for (const { log, at } of counted) {
     const grade = gradeOf(toAttempt(log));
     if (grade === null) continue;
     const previous = byItem.get(log.itemId);
     byItem.set(log.itemId, {
-      card: schedule(previous?.card ?? null, grade, log.reviewedAt, timezone),
-      createdAt: previous?.createdAt ?? log.reviewedAt,
+      card: schedule(previous?.card ?? null, grade, at, timezone, log.reviewedAt),
+      createdAt: previous?.createdAt ?? at,
     });
   }
   return [...byItem].map(([itemId, { card, createdAt }]) => ({

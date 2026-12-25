@@ -180,7 +180,8 @@ function judge(item: Item, input: ReviewInput): Judged | string {
 
 /**
  * O resultado da tentativa, olhando o histórico até ela: serve ao envio e ao reenvio, e o
- * que foi respondido depois não muda a resposta.
+ * que foi respondido depois não muda a resposta. "Até ela" é pelo envio; o dia de cada
+ * tentativa, na ofensiva, no XP e no FSRS, é o da abertura quando o Gregor a aceita (D-126).
  */
 async function outcomeOf(
   db: Db,
@@ -241,7 +242,7 @@ async function outcomeOf(
         writtenChars: item.optionsJson === null ? (log.response ?? '').trim().length : 0,
         proofsEarned,
       },
-      isRepeatedHit({ itemId: log.itemId, at }, state.attempts, timezone),
+      isRepeatedHit({ itemId: log.itemId, at, openedAt: log.openedAt }, state.attempts, timezone),
     ),
     nextDueAt: card?.dueAt ?? null,
     streak: streak(

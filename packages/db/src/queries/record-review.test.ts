@@ -495,6 +495,77 @@ describe('abertura da questão (D-116, D-125)', () => {
   });
 });
 
+describe('dia da abertura (D-126)', () => {
+  // 23h50 de 16/12 e 00h05 de 17/12 em São Paulo; o seed tem tentativas até 15/12.
+  const OPENED = '2026-12-17T02:50:00.000Z';
+  const SENT = '2026-12-17T03:05:00.000Z';
+  const memoryOf = async (item: string) =>
+    (await db.select().from(memoryStates).where(eq(memoryStates.itemId, item)))[0];
+
+  test('aberta às 23h50 e enviada às 00h05: a ofensiva não perde o dia 16', async () => {
+    const opening = await openedAt(ME, OPENED);
+    const outcome = await ok(input(ME, { choices: [1], openingId: opening }), SENT);
+    expect(outcome.streak).toEqual({ current: 8, best: 14, activeToday: false });
+    const memory = await memoryOf(ME);
+    expect(memory).toMatchObject({ lastReviewAt: OPENED, updatedAt: OPENED });
+    expect(outcome.nextDueAt).toBe(memory?.dueAt);
+    expect(Date.parse(outcome.nextDueAt ?? '')).toBeGreaterThan(Date.parse(SENT));
+  });
+
+  test('sem abertura conta no envio, e o dia 16 fica vazio', async () => {
+    const outcome = await ok(input(ME, { choices: [1] }), SENT);
+    expect(outcome.streak).toEqual({ current: 1, best: 14, activeToday: true });
+    expect(await memoryOf(ME)).toMatchObject({ lastReviewAt: SENT });
+  });
+
+  test('abas cruzadas: ao vivo igual ao memory:rebuild, e o reenvio devolve o mesmo', async () => {
+    // A aberta às 23h50 e enviada às 00h05; B aberta e enviada às 23h58; C aberta às 23h45 e
+    // enviada às 00h10. Chegam B, A, C; o dia de todas é o 16.
+    const at = (minutes: number) => new Date(Date.parse(OPENED) + minutes * 60_000).toISOString();
+    const [openA, openB, openC] = [
+      await openedAt(ME, OPENED),
+      await openedAt(ME, at(8)),
+      await openedAt(ME, at(-5)),
+    ];
+    const a = input(ME, { choices: [1], openingId: openA });
+    const b = input(ME, { choices: [1], openingId: openB });
+    const c = input(ME, { choices: [1], openingId: openC });
+    const outB = await ok(b, at(8));
+    const first = await recordReview(db, a, SENT);
+    const outC = await ok(c, at(20));
+    expect(first).toMatchObject({ status: 'ok' });
+    // O primeiro acerto do dia 16, pelo envio, é o de B: A e C não pagam o acerto de novo.
+    expect([outB.xpGained, first.status === 'ok' && first.outcome.xpGained, outC.xpGained]).toEqual(
+      [10, 0, 0],
+    );
+    expect(await memoryOf(ME)).toMatchObject({ lastReviewAt: at(8), updatedAt: at(8) });
+    expect(outC.streak).toEqual({ current: 8, best: 14, activeToday: false });
+    expect(await recordReview(db, a, SENT)).toEqual({ ...first, replayed: true });
+    const before = await dump();
+    expect(await rebuildMemory(db, { saveProofs: true })).toMatchObject({ missingProofs: [] });
+    expect(await dump()).toEqual(before);
+  });
+
+  test('a prova vai à primeira enviada, ao vivo e no rebuild do zero', async () => {
+    // RED02 não tem tentativa nem prova no seed: o primeiro acerto prova a Autonomia. A aberta
+    // às 23h50 conta antes, mas a prova segue a ordem do envio.
+    const item = itemId('RED02', 1);
+    const [row] = await db.select().from(items).where(eq(items.id, item));
+    const right = Number(row?.answer);
+    const late = input(item, { choices: [right], openingId: await openedAt(item, OPENED) });
+    const early = input(item, { choices: [right], openingId: await openedAt(item, SENT) });
+    const outEarly = await ok(early, '2026-12-17T03:06:00.000Z');
+    const outLate = await ok(late, '2026-12-17T03:07:00.000Z');
+    expect([outEarly.proofsEarned, outLate.proofsEarned]).toEqual([['autonomia'], []]);
+    const before = await dump();
+    await db.delete(proofs).where(eq(proofs.skillId, RED2));
+    expect(await rebuildMemory(db, { saveProofs: true })).toMatchObject({
+      missingProofs: [{ kind: 'autonomia' }],
+    });
+    expect(await dump()).toEqual(before);
+  });
+});
+
 describe('dois pedidos juntos e falha no meio', () => {
   // Roda `work` logo antes do lote que grava, e só na primeira vez. A gravação é o único
   // lote que começa pela guarda; os outros só leem.

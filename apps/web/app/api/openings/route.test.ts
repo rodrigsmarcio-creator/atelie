@@ -61,6 +61,28 @@ test('aberta às 23h50 e respondida às 00h05: a tentativa guarda as duas horas'
   expect(rows.map((linha) => Object.values(linha))).toEqual([[aberta.id, ABERTA_AS, ENVIADA_AS]]);
 });
 
+test('aberta às 23h50 de 16/12 e respondida às 00h05: a ofensiva mantém o dia 16', async () => {
+  // O seed tem tentativas até 15/12; sem a abertura, o dia 16 ficaria vazio.
+  const aberta16 = '2026-12-17T02:50:00.000Z';
+  const enviada17 = '2026-12-17T03:05:00.000Z';
+  vi.setSystemTime(new Date(aberta16));
+  const aberta = await abertura();
+  vi.setSystemTime(new Date(enviada17));
+  const resposta = await responder({ opening_id: aberta.id });
+  expect(resposta.status).toBe(200);
+  const { nextDueAt, streak } = (await resposta.json()) as {
+    nextDueAt: string;
+    streak: unknown;
+  };
+  expect(streak).toEqual({ current: 8, best: 14, activeToday: false });
+  expect(Date.parse(nextDueAt)).toBeGreaterThan(Date.parse(enviada17));
+  const { rows } = await db.$client.execute({
+    sql: 'SELECT due_at, last_review_at FROM memory_states WHERE item_id = ?',
+    args: [ME],
+  });
+  expect(rows.map((linha) => Object.values(linha))).toEqual([[nextDueAt, aberta16]]);
+});
+
 test('sem abertura vale o envio, como antes', async () => {
   expect((await responder()).status).toBe(200);
   const { rows } = await db.$client.execute(

@@ -211,7 +211,7 @@ teste de constraints falha.
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
 | session_id | text | agrupa tentativas de uma sessão do dia |
 | opening_id | text FK → item_openings ON DELETE RESTRICT | abertura da questão registrada pelo servidor (D-116, D-125); nula quando o app não mandou abertura. `UNIQUE` (`review_logs_opening_id_unique`): uma abertura serve a uma tentativa só |
-| opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at` |
+| opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at`. Preenchida, o Gregor decide se o dia é o da abertura (D-126) |
 | created_at | text NOT NULL | |
 
 **Sem `updated_at`. Sem UPDATE. Sem DELETE.** Índice: `review_logs(item_id, reviewed_at)` e `review_logs(skill_id, reviewed_at)`.
@@ -225,8 +225,9 @@ servidor. O drizzle não conhece gatilho: recriar `review_logs` numa migration f
 apaga, e o teste de constraints falha.
 
 Os **2 dias diferentes** das provas Compreensão conceitual e Fluência não têm
-coluna: o Gregor tira o dia de calendário de `reviewed_at` com o fuso de
-`settings`, como na ofensiva. O `round_id` não ganha índice: o Gregor recebe o
+coluna: o Gregor tira o dia da tentativa de `reviewed_at` e `opened_at` com o fuso de
+`settings`, como na ofensiva (`countedAt`, D-126: a abertura do dia anterior perto da
+meia-noite, senão o envio). O `round_id` não ganha índice: o Gregor recebe o
 histórico inteiro do Ofício pelo `review_logs(skill_id, reviewed_at)`.
 
 É daqui que saem a **ofensiva** (qualquer linha conta como dia) e o **XP**
@@ -244,7 +245,8 @@ histórico inteiro do Ofício pelo `review_logs(skill_id, reviewed_at)`.
 Cada pedido de abertura é uma linha nova; abrir de novo a mesma questão não é erro. "Usada"
 não é coluna (seria UPDATE): é haver linha em `review_logs` com aquele `opening_id`, e o
 `UNIQUE` de lá impede o reuso. Abertura que não virou resposta fica sem uso. Sem expiração:
-quem decide se uma abertura antiga conta para o dia é o Gregor.
+quem decide se uma abertura antiga conta para o dia é o Gregor, com a tolerância de
+`params.ts` (`OPENING_TOLERANCE_MINUTES`, D-126); o banco e a rota não a conhecem.
 
 ### `explanation_grades` — notas da Jane para a Explicação. Append-only.
 
@@ -317,12 +319,18 @@ coluna → atualize o rebuild no mesmo commit. Não há intervalo fixo nosso
 **`pnpm memory:rebuild`** (D-091) lê o histórico inteiro e refaz esta tabela. Usa a
 conta de `packages/db/src/derive-memory.ts`, a mesma do seed.
 
-- **Memória:** apagada e refeita. `created_at` e `updated_at` são a primeira e a
-  última revisão válida do item. Solução vista e cartão sem nota não entram.
+- **Memória:** apagada e refeita. O FSRS agenda as revisões válidas na ordem do instante que
+  vale para o dia (`countedAt`: a abertura do dia anterior perto da meia-noite, senão
+  `reviewed_at`; empate pelo envio e pelo ID), recebendo também o envio, de onde conta o
+  passo curto (D-126). Assim respostas de abas cruzadas (aberta às 23h50 e enviada às 00h05,
+  com outra aberta e enviada às 23h58 no meio) nunca agendam antes da última revisão.
+  `created_at` e `updated_at` são o `countedAt` da primeira e da última revisão válida do
+  item. Solução vista e cartão sem nota não entram.
 - **Provas:** por padrão, só lista as que o histórico dá e a tabela não tem;
   `pnpm memory:rebuild --apply` as grava. Nunca tira nem altera prova gravada. Com a
   tabela vazia, `--apply` refaz todas, menos a de dimensão marcada depois como "não se
-  aplica" (D-083).
+  aplica" (D-083). A ordem do histórico das provas é a do envio (`reviewed_at`, depois o
+  ID); só o dia de cada tentativa é o da abertura, quando o Gregor a aceita (D-126).
 - **Sem relógio:** as datas saem do histórico, e rodar de novo dá o mesmo resultado. O
   dia é o do `fuso_horario` de `settings`.
 - **Tudo ou nada:** se uma tentativa ou nota entrar durante a conta, nada é gravado e
