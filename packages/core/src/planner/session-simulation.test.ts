@@ -4,6 +4,7 @@ import { skillStatus } from '../mastery/status';
 import { schedule } from '../memory/fsrs-adapter';
 import { gradeOf } from '../memory/review';
 import { streak } from '../streak/streak';
+import { SUBJECT_MIN_MINUTES } from '../params';
 import { makeAttempt, makeItem, makeSkill, makeState } from '../testing/builders';
 import type {
   Attempt,
@@ -11,6 +12,7 @@ import type {
   ItemCategory,
   MemoryItem,
   SessionItem,
+  SessionMode,
   StateSnapshot,
   ULID,
 } from '../types';
@@ -25,9 +27,10 @@ const START = Date.parse('2026-01-05T22:00:00.000Z');
 const dayAt = (day: number) => new Date(START + day * DAY_MS).toISOString();
 const TZ = 'America/Sao_Paulo';
 
-const CHAINS: [subjectId: string, ids: string[]][] = [
-  ['calculo', ['C1', 'C2', 'C3']],
-  ['redes', ['R1', 'R2']],
+type Chain = [subjectId: string, weight: number, ids: string[]];
+const CHAINS: Chain[] = [
+  ['calculo', 60, ['C1', 'C2', 'C3']],
+  ['redes', 40, ['R1', 'R2']],
 ];
 
 const PROBLEMS: ItemCategory[] = [
@@ -53,8 +56,9 @@ function itemsOf(skillId: ULID): MemoryItem[] {
   ];
 }
 
-function startState(): StateSnapshot {
-  const skills = CHAINS.flatMap(([subjectId, ids]) =>
+/** O estado do dia 0; `minutes` é o tempo de cada Ofício (25 nos cenários da D-119 e D-120). */
+function startState(minutes = 25, chains: readonly Chain[] = CHAINS): StateSnapshot {
+  const skills = chains.flatMap(([subjectId, , ids]) =>
     ids.map((id, depth) =>
       makeSkill({
         id,
@@ -62,7 +66,7 @@ function startState(): StateSnapshot {
         name: id,
         depth: depth + 1,
         prereqIds: depth === 0 ? [] : [ids[depth - 1] ?? ''],
-        estimatedMinutes: 25,
+        estimatedMinutes: minutes,
       }),
     ),
   );
@@ -70,10 +74,7 @@ function startState(): StateSnapshot {
     now: dayAt(0),
     skills,
     memory: skills.flatMap((skill) => itemsOf(skill.id)),
-    subjects: [
-      { id: 'calculo', weight: 60, archived: false },
-      { id: 'redes', weight: 40, archived: false },
-    ],
+    subjects: chains.map(([id, weight]) => ({ id, weight, archived: false })),
   });
 }
 
@@ -121,20 +122,45 @@ const openSkills = (state: StateSnapshot) =>
     return status !== 'bloqueado' && status !== 'dominado';
   });
 
-/** Seis semanas seguindo a sessão: cada Ofício do bloco 2 recebe uma resposta por dia. */
-function sixWeeks() {
-  let state = startState();
-  const days: { day: number; studied: ULID[]; open: number; waiting: number; streak: number }[] =
-    [];
+interface StudyDay {
+  day: number;
+  session: DaySession;
+  studied: ULID[];
+  open: number;
+  waiting: number;
+  // Matérias com Ofício para hoje: aberto e fora de `waiting`.
+  ready: ULID[];
+  streak: number;
+}
+
+/**
+ * Seis semanas seguindo a sessão: cada Ofício do bloco 2 recebe uma resposta por dia.
+ * `modeOf` dá o modo de cada dia (só a Completa nos cenários da D-119 e D-120).
+ */
+function sixWeeks(start = startState(), modeOf: (day: number) => SessionMode = () => 'completa') {
+  let state = start;
+  const days: StudyDay[] = [];
   for (let day = 0; day < 42; day++) {
     state = { ...state, now: dayAt(day) };
-    const session = planSession(state, 'completa');
+    const session = planSession(state, modeOf(day));
     const items = session.blocks[1]?.items ?? [];
     const studied = items.map((item) => item.skillId);
-    const open = openSkills(state).length;
+    const waitingIds = new Set(session.waiting.map((w) => w.skillId));
+    const open = openSkills(state);
+    const ready = [
+      ...new Set(open.filter((skill) => !waitingIds.has(skill.id)).map((skill) => skill.subjectId)),
+    ];
     for (const item of items) state = answer(state, item, dayAt(day));
     const current = streak(state.attempts, dayAt(day), TZ).current;
-    days.push({ day, studied, open, waiting: session.waiting.length, streak: current });
+    days.push({
+      day,
+      session,
+      studied,
+      open: open.length,
+      waiting: session.waiting.length,
+      ready,
+      streak: current,
+    });
   }
   return { state: { ...state, now: dayAt(42) }, days };
 }
@@ -408,5 +434,111 @@ describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
     ]);
     expect(days[firstNothing]?.streak).toBe(35); // a de ontem: o dia ainda não acabou
     expect(days[firstNothing + 1]?.streak).toBe(0);
+  });
+});
+
+// Cenário da divisão pelo peso (D-123): Ofícios de 30 min, que não cabem dois no bloco de
+// 50, e semanas de 5 Completas e 2 Curtas. Mais um de 4 matérias na Curta, com rodízio.
+
+const weekly = (day: number): SessionMode => (day % 7 < 5 ? 'completa' : 'curta');
+const CEILING = { completa: 50, curta: 25 } as const;
+
+// Minutos do bloco 2 por matéria, num dia.
+function bySubject(start: StateSnapshot, { session }: StudyDay): Map<ULID, number> {
+  const subjectOf = new Map(start.skills.map((skill) => [skill.id, skill.subjectId]));
+  const minutes = new Map<ULID, number>();
+  for (const item of session.blocks[1]?.items ?? []) {
+    const subjectId = subjectOf.get(item.skillId) ?? '';
+    minutes.set(subjectId, (minutes.get(subjectId) ?? 0) + item.minutes);
+  }
+  return minutes;
+}
+
+// Para cada dia, a matéria com Ofício para hoje que está fora do bloco 2 há mais dias seguidos.
+function longestOut(start: StateSnapshot, days: readonly StudyDay[]): number {
+  const out = new Map<ULID, number>();
+  let longest = 0;
+  for (const day of days) {
+    const studied = bySubject(start, day);
+    for (const subjectId of day.ready) {
+      const count = studied.has(subjectId) ? 0 : (out.get(subjectId) ?? 0) + 1;
+      out.set(subjectId, count);
+      longest = Math.max(longest, count);
+    }
+    for (const subjectId of out.keys()) if (!day.ready.includes(subjectId)) out.delete(subjectId);
+  }
+  return longest;
+}
+
+const explained = (state: StateSnapshot) =>
+  state.attempts.filter((a) => a.itemId.endsWith('-x1')).map((a) => a.skillId);
+
+describe('Ofícios de 30 min, 5 Completas e 2 Curtas por semana, por 6 semanas', () => {
+  const start = startState(30);
+  const weeks = sixWeeks(start, weekly);
+
+  test('todo dia: minutos inteiros, a soma no teto e cada fatia com ao menos o mínimo', () => {
+    for (const { day, session } of weeks.days) {
+      const block = session.blocks[1];
+      const minutes = (block?.items ?? []).map((item) => item.minutes);
+      expect(minutes.every(Number.isInteger), `dia ${day}`).toBe(true);
+      expect(
+        minutes.every((m) => m >= SUBJECT_MIN_MINUTES),
+        `dia ${day}`,
+      ).toBe(true);
+      expect(block?.minutes, `dia ${day}`).toBeLessThanOrEqual(CEILING[session.mode]);
+    }
+  });
+
+  test('matéria com Ofício para hoje nunca fica fora do bloco 2', () => {
+    expect(longestOut(start, weeks.days)).toBe(0);
+  });
+
+  test('com as duas matérias, 30 e 20 na Completa e 15 e 10 na Curta', () => {
+    const both = weeks.days.filter(({ ready }) => ready.length === 2);
+    expect(both.length).toBe(18); // até o dia 17; depois a Redes fica toda aguardando a Jane
+    for (const day of both) {
+      const expected = day.session.mode === 'completa' ? [30, 20] : [15, 10];
+      expect([...bySubject(start, day).values()], `dia ${day.day}`).toEqual(expected);
+    }
+  });
+
+  test('as duas chegam à Explicação dos Ofícios que abriram', () => {
+    expect(explained(weeks.state).sort()).toEqual(['C1', 'C2', 'C3', 'R1', 'R2']);
+  });
+
+  test('só na Curta, a Redes fica no piso de 10 min e ainda chega à Explicação', () => {
+    const short = sixWeeks(startState(30), () => 'curta');
+    for (const day of short.days.filter(({ ready }) => ready.length === 2)) {
+      expect(bySubject(start, day).get('redes'), `dia ${day.day}`).toBe(SUBJECT_MIN_MINUTES);
+    }
+    expect(explained(short.state)).toContain('R1');
+    expect(explained(short.state)).toContain('R2');
+  });
+});
+
+describe('quatro matérias na Curta (40/30/20/10), por 6 semanas', () => {
+  const chains: Chain[] = [
+    ['a', 40, ['A1', 'A2']],
+    ['b', 30, ['B1', 'B2']],
+    ['c', 20, ['D1', 'D2']],
+    ['d', 10, ['E1', 'E2']],
+  ];
+  const start = startState(30, chains);
+  const weeks = sixWeeks(start, () => 'curta');
+
+  test('duas por dia, inteiras e no teto; ninguém fica fora mais de 2 dias de estudo seguidos', () => {
+    for (const day of weeks.days) {
+      const studied = [...bySubject(start, day).values()];
+      if (day.ready.length >= 2) expect(studied, `dia ${day.day}`).toHaveLength(2);
+      expect(studied.every(Number.isInteger)).toBe(true);
+      expect(studied.reduce((sum, m) => sum + m, 0)).toBeLessThanOrEqual(25);
+    }
+    // 3 no rodízio para 1 vaga livre: ceil(3 ÷ 1) − 1 = 2 (D-123).
+    expect(longestOut(start, weeks.days)).toBe(2);
+  });
+
+  test('a matéria de peso 10, sempre no piso, chega à Explicação dos dois Ofícios', () => {
+    expect(explained(weeks.state)).toEqual(expect.arrayContaining(['E1', 'E2']));
   });
 });
