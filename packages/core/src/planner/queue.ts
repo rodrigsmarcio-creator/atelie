@@ -91,7 +91,7 @@ export function buildQueues(state: StateSnapshot): SkillQueue[] {
         .sort((a, b) => b.at - a.at || compareText(a.itemId, b.itemId))
         .map(({ itemId }) => itemId),
       recentErrors: countRecentErrors(skill.errors, state.now),
-      needsReview: needsReview(skill, state.memory, state.now),
+      needsReview: needsReview(skill, state.memory, state.now, state.timezone),
     };
   });
 }

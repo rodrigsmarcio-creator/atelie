@@ -266,3 +266,14 @@ teste. A validação achou 2 falhas pequenas, já corrigidas.
   mesmos arquivos.
 - Branch `teste-duet-gregor` no GitHub. Sem PR, sem merge, sem mexer na `main`. Nada
   marcado como Concluído no Jira.
+
+## Escolhas respondidas pelo Márcio (depois do relatório), já aplicadas
+
+- **D-105:** resposta depois de 24 horas é aceita e anotada como "24 horas ou mais".
+- **D-106:** só o primeiro acerto de cada exercício no dia dá os 10 pontos. Os cartões
+  seguem como antes (não entraram na pergunta).
+- **D-107:** no reforço, todos os erros vêm antes das revisões atrasadas.
+- **D-108:** o aviso "precisa revisar" conta por dia, não por hora.
+
+Elas substituem as anotações acima sobre 24 horas, pontos repetidos, ordem do reforço e
+"precisa revisar".

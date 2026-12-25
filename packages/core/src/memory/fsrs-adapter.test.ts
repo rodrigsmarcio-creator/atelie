@@ -120,7 +120,7 @@ describe('retrievability', () => {
 
   test('é 1 logo depois da revisão e cai com os dias', () => {
     const values = [0, 1, 5, 30, 365].map((days) =>
-      retrievability(card, plusDays(card.lastReviewAt, days)),
+      retrievability(card, plusDays(card.lastReviewAt, days), SP),
     );
     expect(values[0]).toBe(1);
     expect(values).toEqual([...values].sort((a, b) => b - a));
@@ -129,10 +129,10 @@ describe('retrievability', () => {
   });
 
   test('no vencimento, está perto da meta de 0,9', () => {
-    expect(retrievability(card, card.dueAt)).toBeCloseTo(0.9, 2);
+    expect(retrievability(card, card.dueAt, SP)).toBeCloseTo(0.9, 2);
   });
 
   test('determinístico', () => {
-    expectDeterministic((c) => retrievability(c, plusDays(START, 9)), card);
+    expectDeterministic((c) => retrievability(c, plusDays(START, 9), SP), card);
   });
 });

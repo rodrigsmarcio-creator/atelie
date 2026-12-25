@@ -67,7 +67,7 @@ export async function listSkills(db: Db, now: string, subjectId?: string) {
           confidence,
           status: status.status,
           statusReason: status.reason,
-          needsReview: needsReview(skill, state.memory, now),
+          needsReview: needsReview(skill, state.memory, now, state.timezone),
         };
       }),
   };

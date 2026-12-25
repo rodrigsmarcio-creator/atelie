@@ -130,7 +130,7 @@ const dump = async () => ({
 });
 const explanationProofs = async () =>
   (await db.select().from(proofs)).filter(({ kind }) => kind === 'explicacao');
-const xp = async (now = D4) => totalXp((await getStateSnapshot(db, now, SP)).attempts, now);
+const xp = async (now = D4) => totalXp((await getStateSnapshot(db, now, SP)).attempts, now, SP);
 
 describe('gravação', () => {
   test('nota que aprova: grava a nota, a importação e a prova; o resto não muda', async () => {

@@ -5,6 +5,7 @@ import { expectDeterministic } from '../testing/expect-deterministic';
 import type { Attempt, StateSnapshot } from '../types';
 import { level, totalXp, xpOf } from './xp';
 
+const SP = 'America/Sao_Paulo';
 const attempt = (overrides: Partial<Attempt> = {}) => makeAttempt('a', NOW, overrides);
 const card = (overrides: Partial<Attempt> = {}) =>
   attempt({ kind: 'cartao', grade: 3, ...overrides });
@@ -50,18 +51,45 @@ describe('cartão', () => {
 
 describe('totalXp', () => {
   test('soma as tentativas; sem nenhuma, 0', () => {
-    expect(totalXp([], NOW)).toBe(0);
-    expect(totalXp([attempt(), card({ cardTry: 2 }), attempt({ correct: false })], NOW)).toBe(15);
+    expect(totalXp([], NOW, SP)).toBe(0);
+    expect(totalXp([attempt(), card({ cardTry: 2 }), attempt({ correct: false })], NOW, SP)).toBe(
+      15,
+    );
   });
 
   test('tentativa posterior a now não conta', () => {
     const future = makeAttempt('b', '2026-12-15T15:00:00.001Z');
-    expect(totalXp([attempt(), future], NOW)).toBe(10);
+    expect(totalXp([attempt(), future], NOW, SP)).toBe(10);
+  });
+
+  test.each<[string, Partial<Attempt>, string, number]>([
+    ['de novo no mesmo dia: só o primeiro', {}, '2026-12-15T16:00:00.000Z', 10],
+    ['de novo no dia seguinte', {}, '2026-12-16T15:00:00.000Z', 20],
+    // 23h de 15/12 em São Paulo: em UTC já é dia 16.
+    ['o dia é o do usuário', {}, '2026-12-16T02:00:00.000Z', 10],
+    ['a prova vem mesmo repetindo', { proofsEarned: ['fluencia'] }, '2026-12-15T16:00:00.000Z', 50],
+    ['outro item', { itemId: 'b' }, '2026-12-15T16:00:00.000Z', 20],
+  ])('%s', (_name, overrides, at, xp) => {
+    const history = [attempt(), attempt({ at, ...overrides })];
+    expect(totalXp(history, '2026-12-20T15:00:00.000Z', SP)).toBe(xp);
+    // A ordem de entrada não muda qual foi o primeiro.
+    expect(totalXp([...history].reverse(), '2026-12-20T15:00:00.000Z', SP)).toBe(xp);
+  });
+
+  test('erro, solução vista e cartão antes não gastam o acerto do dia', () => {
+    const early = '2026-12-15T14:00:00.000Z';
+    const history = [
+      attempt({ at: early, correct: false }),
+      attempt({ at: early, viewedSolution: true }),
+      card({ at: early, cardTry: 1 }),
+      attempt(),
+    ];
+    expect(totalXp(history, NOW, SP)).toBe(17);
   });
 
   test('com o seed: 1.265 XP, determinístico', () => {
     const seed = fixture as StateSnapshot;
-    const run = (state: StateSnapshot) => totalXp(state.attempts, state.now);
+    const run = (state: StateSnapshot) => totalXp(state.attempts, state.now, state.timezone);
     expect(run(seed)).toBe(1265);
     expectDeterministic(run, seed);
   });

@@ -320,7 +320,7 @@ Não existe v0 com intervalos fixos. O adaptador `fsrs-adapter.ts` expõe:
 
 ```ts
 schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard
-retrievability(card: MemoryCard, now: ISODate) -> 0..1
+retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 ```
 
 - `schedule` com `null` é a primeira revisão: é assim que o cartão nasce. A data
@@ -329,7 +329,8 @@ retrievability(card: MemoryCard, now: ISODate) -> 0..1
 - O `timezone` define o dia (D-090). O `ts-fsrs` conta os dias em UTC, que vira às
   21h de São Paulo; o adaptador entrega a ele o dia de calendário do usuário e soma
   o intervalo devolvido ao `now` de verdade.
-- Nunca armazenar recuperabilidade; calcular do tempo decorrido.
+- Nunca armazenar recuperabilidade; calcular do tempo decorrido, em dias de calendário
+  do usuário: o marcador não muda no meio do dia (D-108).
 - `memory_states` é cache de `review_logs` e pode ser reconstruído
   (`pnpm memory:rebuild`). Trocar a versão do algoritmo muda só este arquivo e
   `params.ts`.
@@ -347,7 +348,7 @@ itens dele:
 
 ```
 recuperabilidadeDoOficio        = média de retrievability(itens do Ofício com cartão)
-needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
+needsReview(skill, memory, now, timezone) = recuperabilidadeDoOficio < RETENTION_TARGET
 ```
 
 - Item sem cartão (`card: null`) fica fora da média. Sem nenhum item com cartão, ou
@@ -388,9 +389,11 @@ Os outros blocos (D-092):
 
 - **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2; depois, o maior
   atraso. Dentro do Ofício, os itens mais atrasados primeiro.
-- **Reforço (bloco 3):** mais erros recentes; depois, o maior atraso. De cada Ofício, os
-  exercícios errados na janela de `ERROR_WINDOW_DAYS`, do erro mais novo para o mais
-  antigo, e depois os vencidos. Item inédito nunca entra: gastaria a rodada de problemas.
+- **Reforço (bloco 3):** primeiro os exercícios errados na janela de `ERROR_WINDOW_DAYS`
+  de todos os Ofícios, do erro mais novo para o mais antigo dentro de cada um; só depois os
+  vencidos (D-107). Em cada parte, mais erros recentes antes e depois o maior atraso; o
+  mesmo Ofício pode aparecer nas duas. Item inédito nunca entra: gastaria a rodada de
+  problemas.
 - **Cartões (bloco 4):** o maior atraso.
 
 **Matéria arquivada** (`SubjectState.archived`): nada dela é agendado, em bloco nenhum. Os
@@ -537,7 +540,7 @@ aprovada também dá só os 40, porque o app não a corrige (D-100).
 
 | Evento | XP | `params.ts` |
 |---|---|---|
-| Acerto válido em exercício | 10 | `XP_CORRECT` |
+| Acerto válido em exercício, só o primeiro de cada item no dia (D-106) | 10 | `XP_CORRECT` |
 | Prova conquistada (bônus; soma ao acerto, se a tentativa foi certa) | 40 | `XP_PROOF_BONUS` |
 | Cartão de alternativas, acerto na 1ª tentativa | 7 | `XP_CARD_TRY_1` |
 | Cartão de alternativas, acerto na 2ª tentativa | 5 | `XP_CARD_TRY_2` |

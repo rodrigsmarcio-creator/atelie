@@ -52,30 +52,38 @@ describe('needsReview', () => {
 
   test('liga quando a média passa para baixo da meta', () => {
     // Acertado uma vez: 0,909 em 2 dias e 0,881 em 3.
-    expect(retrievability(card, at(2))).toBeGreaterThan(0.9);
-    expect(retrievability(card, at(3))).toBeLessThan(0.9);
-    expect(needsReview(skill, [item('a', card)], at(2))).toBe(false);
-    expect(needsReview(skill, [item('a', card)], at(3))).toBe(true);
+    expect(retrievability(card, at(2), SP)).toBeGreaterThan(0.9);
+    expect(retrievability(card, at(3), SP)).toBeLessThan(0.9);
+    expect(needsReview(skill, [item('a', card)], at(2), SP)).toBe(false);
+    expect(needsReview(skill, [item('a', card)], at(3), SP)).toBe(true);
   });
 
   test('é a média: um item em dia compensa um vencido', () => {
     const fresh = schedule(card, 3, at(3), SP);
-    expect(needsReview(skill, [item('a', card), item('b', fresh)], at(3))).toBe(false);
+    expect(needsReview(skill, [item('a', card), item('b', fresh)], at(3), SP)).toBe(false);
   });
 
   test('item sem cartão e item de outro Ofício ficam fora da média', () => {
     const fresh = schedule(card, 3, at(3), SP);
     const memory = [item('a', card), item('b', null), item('c', fresh, 'B')];
-    expect(needsReview(skill, memory, at(3))).toBe(true);
+    expect(needsReview(skill, memory, at(3), SP)).toBe(true);
+  });
+
+  test('conta por dia de calendário: não muda no meio do dia', () => {
+    // Revisão em `START`; três dias depois, de manhã cedo e tarde da noite em São Paulo.
+    const morning = '2026-12-04T11:00:00.000Z';
+    const night = '2026-12-05T02:30:00.000Z';
+    expect(needsReview(skill, [item('a', card)], morning, SP)).toBe(true);
+    expect(needsReview(skill, [item('a', card)], night, SP)).toBe(true);
   });
 
   test('sem nenhum cartão, ou sem itens: não', () => {
-    expect(needsReview(skill, [item('a', null)], at(90))).toBe(false);
-    expect(needsReview(skill, [], at(90))).toBe(false);
+    expect(needsReview(skill, [item('a', null)], at(90), SP)).toBe(false);
+    expect(needsReview(skill, [], at(90), SP)).toBe(false);
   });
 
   test('Ofício sem prova: não, mesmo com item vencido', () => {
-    expect(needsReview(makeSkill(), [item('a', card)], at(90))).toBe(false);
+    expect(needsReview(makeSkill(), [item('a', card)], at(90), SP)).toBe(false);
   });
 
   test('prova de dimensão que não se aplica não conta; outra que se aplica, sim', () => {
@@ -83,19 +91,19 @@ describe('needsReview', () => {
     const notApplicable: SkillState['notApplicable'] = ['fluencia'];
     const only = makeSkill({ proofs: ['fluencia'], notApplicable });
     const both = makeSkill({ proofs: ['fluencia', 'autonomia'], notApplicable });
-    expect(needsReview(only, memory, at(90))).toBe(false);
-    expect(needsReview(both, memory, at(90))).toBe(true);
+    expect(needsReview(only, memory, at(90), SP)).toBe(false);
+    expect(needsReview(both, memory, at(90), SP)).toBe(true);
   });
 
   test('nos 8 Ofícios do seed, só o Redes 1', () => {
     const skills = fixture.skills as SkillState[];
     const memory = fixture.memory as MemoryItem[];
-    const marked = skills.filter((s) => needsReview(s, memory, fixture.now));
+    const marked = skills.filter((s) => needsReview(s, memory, fixture.now, SP));
     expect(marked.map((s) => s.id.slice(4, 9))).toEqual(['RED01']);
   });
 
   test('determinístico, e não mexe nas provas', () => {
-    expectDeterministic(({ s, memory }) => needsReview(s, memory, at(3)), {
+    expectDeterministic(({ s, memory }) => needsReview(s, memory, at(3), SP), {
       s: skill,
       memory: [item('a', card)],
     });

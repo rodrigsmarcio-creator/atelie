@@ -25,13 +25,13 @@ unlocksCount(skill: SkillState, all: SkillState[]) -> number
 skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
 findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
 schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard   // null = primeira revisão
-retrievability(card: MemoryCard, now: ISODate) -> 0..1
+retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
-needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate) -> boolean
+needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
-xpOf(attempt: Attempt) -> number
-totalXp(attempts: Attempt[], now: ISODate) -> number   // posterior a now não conta
+xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
+totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
 ```
 
@@ -110,6 +110,8 @@ problemas ou explicação; conceitual e autonomia sempre se aplicam; D-043).
 Confiança = dimensões ÷ as que se aplicam, menos uma penalidade temporária por
 erro recente.
 
+- O reforço traz os errados de todos os Ofícios antes de qualquer vencido (D-107), e o
+  "Precisa revisar" conta por dia de calendário (D-108).
 - Erro **baixa a confiança**, nunca as dimensões, e põe o Ofício na fila de
   reforço (bloco 3). Só exercício errado conta; cartão "Errei" não (D-038).
 - Prova conquistada **nunca é removida**. O decaimento é o marcador "Precisa
@@ -138,7 +140,8 @@ sessão).
   No cartão de alternativas o XP vem da **tentativa** (7, 5 e 3; esgotou, 0) e
   no dissertativo é fixo (3) com o mínimo escrito, mesmo com a nota Errei; nunca da
   nota que o Márcio se dá (D-043). Erro, solução vista e leitura não dão XP;
-  a exceção é o erro que completa uma prova, que dá só o bônus dela (D-088).
+  a exceção é o erro que completa uma prova, que dá só o bônus dela (D-088). Em exercício, só
+  o primeiro acerto de cada item no dia paga os 10 (D-106).
 
 ## Provas
 

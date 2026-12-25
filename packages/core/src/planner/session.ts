@@ -169,7 +169,7 @@ function planPractice(
   }
   const left = total - placed;
   return makeBlock(kind, items, [
-    `${plural(placed, ...names)} em ${plural(items.length, 'Ofício', 'Ofícios')}`,
+    `${plural(placed, ...names)} em ${plural(new Set(items.map((i) => i.skillId)).size, 'Ofício', 'Ofícios')}`,
     ...(left > 0 ? [`${plural(left, ...names)} de fora, pelo tempo do bloco`] : []),
   ]);
 }

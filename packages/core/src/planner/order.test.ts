@@ -198,11 +198,19 @@ describe('reforço (bloco 3)', () => {
       queue('B', { needsReview: true, dueExercises: [late('usado-b', 1)] }),
     ];
     const ordered = orderReinforcement(queues, new Set(['usado', 'usado-b']));
-    expect(ordered).toHaveLength(1);
-    expect(ordered[0]).toMatchObject({
-      itemIds: ['e1', 'e2', 'v'],
+    expect(ordered.map(({ itemIds }) => itemIds)).toEqual([['e1', 'e2'], ['v']]);
+    expect(ordered[1]).toMatchObject({
       breakdown: { errosRecentes: 2, precisaRevisar: 1, diasDeAtraso: 3 },
-      reason: ['2 erros recentes', 'precisa revisar', '2 exercícios vencidos há até 3 dias'],
+      reason: ['2 erros recentes', 'precisa revisar', '1 exercício vencido há até 3 dias'],
     });
+  });
+
+  test('os errados de todos os Ofícios vêm antes de qualquer vencido', () => {
+    const queues = [
+      queue('A', { recentErrors: 2, wrongItems: ['a1'], dueExercises: [late('av', 9)] }),
+      queue('B', { recentErrors: 1, wrongItems: ['b1'], dueExercises: [late('bv', 1)] }),
+    ];
+    const ordered = orderReinforcement(queues, new Set());
+    expect(ordered.flatMap(({ itemIds }) => itemIds)).toEqual(['a1', 'b1', 'av', 'bv']);
   });
 });

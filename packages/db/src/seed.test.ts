@@ -137,7 +137,7 @@ describe.each([
   });
 
   test('"Precisa revisar" só no Redes 1', () => {
-    const marked = skills.filter((skill) => needsReview(skill, memory, reference));
+    const marked = skills.filter((skill) => needsReview(skill, memory, reference, TIMEZONE));
     expect(marked.map((skill) => skill.id)).toEqual([skillId('SEEDRED01')]);
   });
 

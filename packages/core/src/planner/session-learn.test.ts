@@ -180,7 +180,7 @@ describe('ler não conta', () => {
   });
 
   test('XP: planejar a leitura não dá nada; acertar dá', () => {
-    const xp = ({ attempts, now }: StateSnapshot) => totalXp(attempts, now);
+    const xp = ({ attempts, now }: StateSnapshot) => totalXp(attempts, now, 'America/Sao_Paulo');
     expect(studyBlock(state)?.items[0]?.learnMinutes).toBe(10);
     expect(xp(state)).toBe(0);
     expect(level(xp(state))).toEqual({ level: 1, xpInLevel: 0, xpToNext: 100 });

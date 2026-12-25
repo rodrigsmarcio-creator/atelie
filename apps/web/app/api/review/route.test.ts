@@ -83,6 +83,16 @@ test('todos os campos do pedido chegam à linha gravada', async () => {
   ]);
 });
 
+test('resposta depois de um dia é aceita, anotada como 24 h, e o reenvio é o mesmo', async () => {
+  const corpo = resposta({ answer_ms: 200_000_000 });
+  expect((await enviar(corpo)).status).toBe(200);
+  expect((await enviar(corpo)).status).toBe(200);
+  const { rows } = await db.$client.execute(
+    "SELECT answer_ms FROM review_logs WHERE id = '01KTENTATV0000000000000001'",
+  );
+  expect(rows.map((linha) => linha['answer_ms'])).toEqual([86_400_000]);
+});
+
 describe('recusa sem gravar', () => {
   test.each<[nome: string, corpo: unknown, status: number, code: string]>([
     ['campo desconhecido', resposta({ attempt: 1 }), 400, 'campo_desconhecido'],
@@ -90,7 +100,6 @@ describe('recusa sem gravar', () => {
     ['ID com letra fora do ULID', resposta({ id: 'U'.repeat(26) }), 400, 'entrada_invalida'],
     ['modo inventado', resposta({ mode: 'treino' }), 400, 'entrada_invalida'],
     ['tempo negativo', resposta({ answer_ms: -1 }), 400, 'entrada_invalida'],
-    ['tempo acima de um dia', resposta({ answer_ms: 86_400_001 }), 400, 'entrada_invalida'],
     ['tempo quebrado', resposta({ answer_ms: 1.5 }), 400, 'entrada_invalida'],
     ['escolha fora de 0 a 3', resposta({ choices: [4] }), 400, 'entrada_invalida'],
     ['4 escolhas', resposta({ choices: [0, 1, 2, 3] }), 400, 'entrada_invalida'],

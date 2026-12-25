@@ -59,8 +59,13 @@ export function schedule(
   };
 }
 
-/** A chance de lembrar em `now`, de 0 a 1. Nunca gravar: depende do tempo decorrido. */
-export function retrievability(card: MemoryCard, now: ISODate): number {
+/**
+ * A chance de lembrar em `now`, de 0 a 1. Nunca gravar: depende do tempo decorrido, contado
+ * em dias de calendário do usuário, como no agendamento (D-108).
+ */
+export function retrievability(card: MemoryCard, now: ISODate, timezone: string): number {
+  const dayOf = calendarDays(timezone);
+  const calendarDay = (at: ISODate) => new Date(dayOf(at) * DAY_MS);
   return scheduler.get_retrievability(
     {
       due: card.dueAt,
@@ -72,9 +77,9 @@ export function retrievability(card: MemoryCard, now: ISODate): number {
       reps: card.reps,
       lapses: card.lapses,
       state: card.state,
-      last_review: card.lastReviewAt,
+      last_review: calendarDay(card.lastReviewAt),
     },
-    now,
+    calendarDay(now),
     false,
   );
 }

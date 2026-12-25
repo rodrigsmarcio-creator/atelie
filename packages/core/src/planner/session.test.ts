@@ -198,6 +198,22 @@ describe('revisão, reforço e cartões', () => {
     expect([itemIdsOf(block).length, block.minutes]).toEqual([items, minutes]);
   });
 
+  test('Ofício com errado e vencido aparece duas vezes, e conta como um', () => {
+    const state = makeState({
+      skills: [makeSkill({ proofs: ALL_PROOFS, errors: [YESTERDAY] })],
+      memory: [
+        makeItem('errado'),
+        ...Array.from({ length: 12 }, (_, i) =>
+          makeItem(`v${String(i).padStart(2, '0')}`, { dueAt: YESTERDAY }),
+        ),
+      ],
+      attempts: [makeAttempt('errado', YESTERDAY, { correct: false })],
+    });
+    const block = blockOf(planSession(state, 'completa'), 'reforco');
+    expect(block.items.map((item) => item.itemIds.length)).toHaveLength(2);
+    expect(block.reason[0]).toContain('em 1 Ofício');
+  });
+
   test('o que não coube no bloco 1 vai para o reforço, se "Precisa revisar", sem repetir', () => {
     const state = (proofs: 'autonomia'[]) =>
       makeState({

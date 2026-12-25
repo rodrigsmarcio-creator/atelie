@@ -159,37 +159,52 @@ export function orderCards(queues: readonly SkillQueue[]): RankedPractice[] {
 }
 
 /**
- * Bloco 3: Ofícios com erro recente (mais erros antes) e depois os "Precisa revisar"
- * (mais atraso antes), com o que não está em `used`, os itens do bloco 1. De cada um,
- * os exercícios errados e depois os vencidos. Item inédito nunca entra: gastaria os
+ * Bloco 3: primeiro os exercícios errados de todos os Ofícios, depois as revisões vencidas
+ * (D-107); o mesmo Ofício pode aparecer nas duas partes. Em cada parte, mais erros recentes
+ * antes e depois o maior atraso. Entram os Ofícios com erro recente e os "Precisa revisar",
+ * sem o que está em `used`, os itens do bloco 1. Item inédito nunca entra: gastaria os
  * problemas da rodada.
  */
 export function orderReinforcement(
   queues: readonly SkillQueue[],
   used: ReadonlySet<ULID>,
 ): RankedPractice[] {
-  const entries = queues
-    .filter((queue) => queue.recentErrors > 0 || queue.needsReview)
-    .map((queue): RankedPractice => {
-      const wrong = queue.wrongItems.filter((itemId) => !used.has(itemId));
-      const due = queue.dueExercises.filter(({ itemId }) => !used.has(itemId));
-      return {
+  const errors: RankedPractice[] = [];
+  const overdue: RankedPractice[] = [];
+  for (const queue of queues) {
+    if (queue.recentErrors === 0 && !queue.needsReview) continue;
+    const wrong = queue.wrongItems.filter((itemId) => !used.has(itemId));
+    const due = queue.dueExercises.filter(
+      ({ itemId }) => !used.has(itemId) && !wrong.includes(itemId),
+    );
+    const breakdown = {
+      errosRecentes: queue.recentErrors,
+      precisaRevisar: queue.needsReview ? 1 : 0,
+      diasDeAtraso: latest(due),
+    };
+    const mark = queue.needsReview ? ['precisa revisar'] : [];
+    const recent =
+      queue.recentErrors > 0 ? [plural(queue.recentErrors, 'erro recente', 'erros recentes')] : [];
+    if (wrong.length > 0) {
+      errors.push({
         skill: queue.skill,
-        itemIds: [...new Set([...wrong, ...due.map(({ itemId }) => itemId)])],
-        breakdown: {
-          errosRecentes: queue.recentErrors,
-          precisaRevisar: queue.needsReview ? 1 : 0,
-          diasDeAtraso: latest(due),
-        },
-        reason: [
-          ...(queue.recentErrors > 0
-            ? [plural(queue.recentErrors, 'erro recente', 'erros recentes')]
-            : []),
-          ...(queue.needsReview ? ['precisa revisar'] : []),
-          ...(due.length > 0 ? [dueReason(due, 'exercício', 'exercícios')] : []),
-        ],
-      };
-    })
-    .filter(({ itemIds }) => itemIds.length > 0);
-  return rank(entries, ({ breakdown: b }) => [-(b.errosRecentes ?? 0), -(b.diasDeAtraso ?? 0)]);
+        itemIds: wrong,
+        breakdown,
+        reason: [...recent, ...mark],
+      });
+    }
+    if (due.length > 0) {
+      overdue.push({
+        skill: queue.skill,
+        itemIds: due.map(({ itemId }) => itemId),
+        breakdown,
+        reason: [...recent, ...mark, dueReason(due, 'exercício', 'exercícios')],
+      });
+    }
+  }
+  const keys = ({ breakdown: b }: RankedPractice) => [
+    -(b.errosRecentes ?? 0),
+    -(b.diasDeAtraso ?? 0),
+  ];
+  return [...rank(errors, keys), ...rank(overdue, keys)];
 }

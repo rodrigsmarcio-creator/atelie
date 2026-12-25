@@ -1,5 +1,6 @@
 import {
   CARD_MAX_TRIES,
+  isRepeatedHit,
   isUnlocked,
   skillStatus,
   streak,
@@ -216,14 +217,17 @@ async function outcomeOf(
       })
       .map(({ id, name }) => ({ id, name })),
     dominated: isDominated(after) && !isDominated(before),
-    xpGained: xpOf({
-      kind: item.kind === 'cartao' ? 'cartao' : 'exercicio',
-      correct,
-      viewedSolution: log.viewedSolution,
-      cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
-      writtenChars: item.optionsJson === null ? (log.response ?? '').trim().length : 0,
-      proofsEarned,
-    }),
+    xpGained: xpOf(
+      {
+        kind: item.kind === 'cartao' ? 'cartao' : 'exercicio',
+        correct,
+        viewedSolution: log.viewedSolution,
+        cardTry: log.attempt as Attempt['cardTry'], // CHECK review_logs_attempt_range
+        writtenChars: item.optionsJson === null ? (log.response ?? '').trim().length : 0,
+        proofsEarned,
+      },
+      isRepeatedHit({ itemId: log.itemId, at }, state.attempts, timezone),
+    ),
     nextDueAt: card?.dueAt ?? null,
     streak: streak(
       state.attempts.filter((attempt) => attempt.at <= at),

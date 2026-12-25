@@ -74,6 +74,8 @@ describe('provas', () => {
   test('aprovada prova só a Explicação e dá os 40 do bônus; reprovada, nada', () => {
     expect(run(good)).toEqual(['explicacao']);
     expect(run({ ...good, correcao: 1 })).toEqual([]);
-    expect(totalXp([{ ...pending, proofsEarned: ['explicacao'] }], NOW)).toBe(40);
+    expect(totalXp([{ ...pending, proofsEarned: ['explicacao'] }], NOW, 'America/Sao_Paulo')).toBe(
+      40,
+    );
   });
 });

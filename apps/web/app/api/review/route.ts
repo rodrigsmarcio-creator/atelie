@@ -20,7 +20,8 @@ const entrada = z
     id: ulidEstrito,
     item_id: idSchema,
     mode: z.enum(['prova', 'retoque', 'sessao', 'simulado']),
-    answer_ms: z.int().min(0).max(UM_DIA_MS),
+    // Acima de um dia é gravado como um dia, que quer dizer "24 h ou mais" (D-105).
+    answer_ms: z.int().min(0),
     viewed_solution: z.boolean().default(false),
     timed: z.boolean().default(false),
     choices: z.array(z.int().min(0).max(3)).min(1).max(3).optional(),
@@ -36,7 +37,7 @@ const entrada = z
     id: lido.id,
     itemId: lido.item_id,
     mode: lido.mode,
-    answerMs: lido.answer_ms,
+    answerMs: Math.min(lido.answer_ms, UM_DIA_MS),
     viewedSolution: lido.viewed_solution,
     timed: lido.timed,
     choices: lido.choices,

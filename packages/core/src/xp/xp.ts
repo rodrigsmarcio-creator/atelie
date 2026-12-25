@@ -1,3 +1,4 @@
+import { calendarDays } from '../calendar';
 import {
   CARD_WRITTEN_MIN_CHARS,
   LEVEL_COST_STEP,
@@ -26,24 +27,57 @@ function cardXp({ cardTry, correct, writtenChars }: ScoredAttempt): number {
   return correct ? XP_BY_TRY[cardTry] : 0;
 }
 
+type Hit = Pick<Attempt, 'itemId' | 'at' | 'kind' | 'correct' | 'viewedSolution'>;
+
+// Cartão tem tabela própria e fica fora da regra de um acerto por dia.
+const isExerciseHit = (attempt: Hit) =>
+  attempt.kind === 'exercicio' && attempt.correct === true && !attempt.viewedSolution;
+
+/** O item já tinha um acerto neste dia do usuário, antes desta tentativa (D-106). */
+export function isRepeatedHit(
+  attempt: Pick<Attempt, 'itemId' | 'at'>,
+  history: readonly Hit[],
+  timezone: string,
+): boolean {
+  const dayOf = calendarDays(timezone);
+  return history.some(
+    (other) =>
+      other.itemId === attempt.itemId &&
+      isExerciseHit(other) &&
+      Date.parse(other.at) < Date.parse(attempt.at) &&
+      dayOf(other.at) === dayOf(attempt.at),
+  );
+}
+
 /**
  * O XP de uma tentativa. Solução vista não dá nada (C-05). O erro que completa uma prova dá
  * só o bônus dela (D-088), e a Explicação aprovada também, porque o app não a corrige (D-100).
+ * Com `repeated`, o exercício já acertado no dia não paga o acerto de novo (D-106).
  */
-export function xpOf(attempt: ScoredAttempt): number {
+export function xpOf(attempt: ScoredAttempt, repeated = false): number {
   if (attempt.viewedSolution) return 0;
   if (attempt.kind === 'cartao') return cardXp(attempt);
-  return (attempt.correct ? XP_CORRECT : 0) + attempt.proofsEarned.length * XP_PROOF_BONUS;
+  const hit = attempt.correct && !repeated ? XP_CORRECT : 0;
+  return hit + attempt.proofsEarned.length * XP_PROOF_BONUS;
 }
 
 /** A soma até `now`: tentativa posterior não conta, como na ofensiva (D-095, D-096). */
 export function totalXp(
-  attempts: readonly (ScoredAttempt & Pick<Attempt, 'at'>)[],
+  attempts: readonly (ScoredAttempt & Pick<Attempt, 'at' | 'itemId'>)[],
   now: ISODate,
+  timezone: string,
 ): number {
+  const dayOf = calendarDays(timezone);
+  const paid = new Set<string>(); // item e dia que já pagaram o acerto
   return attempts
     .filter(({ at }) => Date.parse(at) <= Date.parse(now))
-    .reduce((sum, attempt) => sum + xpOf(attempt), 0);
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .reduce((sum, attempt) => {
+      const key = `${attempt.itemId} ${dayOf(attempt.at)}`;
+      const gained = xpOf(attempt, paid.has(key));
+      if (isExerciseHit(attempt)) paid.add(key);
+      return sum + gained;
+    }, 0);
 }
 
 /** Subir do nível n para o n + 1 custa n × LEVEL_COST_STEP (D-038). Começa no nível 1. */

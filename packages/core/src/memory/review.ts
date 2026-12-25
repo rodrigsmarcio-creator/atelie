@@ -44,10 +44,13 @@ export function needsReview(
   skill: Pick<SkillState, 'id' | 'proofs' | 'notApplicable'>,
   memory: readonly MemoryItem[],
   now: ISODate,
+  timezone: string,
 ): boolean {
   if (provenDimensions(skill).length === 0) return false;
   const values = memory.flatMap((item) =>
-    item.skillId === skill.id && item.card !== null ? [retrievability(item.card, now)] : [],
+    item.skillId === skill.id && item.card !== null
+      ? [retrievability(item.card, now, timezone)]
+      : [],
   );
   if (values.length === 0) return false;
   return values.reduce((sum, value) => sum + value, 0) / values.length < RETENTION_TARGET;
