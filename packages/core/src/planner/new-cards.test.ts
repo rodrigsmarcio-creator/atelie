@@ -136,6 +136,18 @@ describe('newCardsTriedToday', () => {
     expect([...newCardsTriedToday(state)]).toEqual(['novo']);
   });
 
+  test('cartão de matéria arquivada respondido hoje não gasta o limite', () => {
+    const state = makeState({
+      skills: [makeSkill({ id: 'A' }), makeSkill({ id: 'B', subjectId: 'velha' })],
+      subjects: [
+        { id: 'materia', weight: 100, archived: false },
+        { id: 'velha', weight: 0, archived: true },
+      ],
+      attempts: [cardAttempt('B-k01', NOW, { skillId: 'B' }), cardAttempt('A-k01', NOW)],
+    });
+    expect([...newCardsTriedToday(state)]).toEqual(['A-k01']);
+  });
+
   test('tentativa depois de `now` não conta', () => {
     const state = makeState({ attempts: [cardAttempt('depois', '2026-12-15T16:00:00.000Z')] });
     expect(newCardsTriedToday(state).size).toBe(0);

@@ -37,8 +37,13 @@ function todayAttempts(state: StateSnapshot): TodayAttempts {
  */
 export function newCardsTriedToday(state: StateSnapshot): ReadonlySet<ULID> {
   const { today, gradedBefore } = todayAttempts(state);
+  // Cartão de matéria arquivada respondido hoje (pela rota livre) não gasta o limite das ativas.
+  const active = new Set(activeSkills(state).map((skill) => skill.id));
+  const archived = new Set(state.skills.filter((s) => !active.has(s.id)).map((s) => s.id));
   const cards = new Set(
-    state.attempts.filter((attempt) => attempt.kind === 'cartao').map((a) => a.itemId),
+    state.attempts
+      .filter((attempt) => attempt.kind === 'cartao' && !archived.has(attempt.skillId))
+      .map((a) => a.itemId),
   );
   return new Set([...today].filter((itemId) => cards.has(itemId) && !gradedBefore.has(itemId)));
 }
