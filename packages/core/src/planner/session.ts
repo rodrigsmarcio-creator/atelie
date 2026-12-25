@@ -12,6 +12,7 @@ import type {
   PlannedExercise,
   SkillState,
   StateSnapshot,
+  StudyPlan,
   ULID,
   WaitingSkill,
 } from '../types';
@@ -27,6 +28,7 @@ import {
   type RankedSkill,
 } from './order';
 import { orderNewCards } from './new-cards';
+import { recommendedPlanOf } from './plan';
 import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
 import { FLUENCY_PER_DAY, fluencyDoneToday, studyList } from './study-list';
@@ -164,7 +166,7 @@ function planNewMaterial(
   state: StateSnapshot,
   ceiling: number,
   rng: Rng | undefined,
-): { study: StudyEntry[]; waiting: WaitingSkill[]; resting: string[] } {
+): { study: StudyEntry[]; waiting: WaitingSkill[]; resting: string[]; slices: SubjectSlice[] } {
   const checked = newMaterialCandidates(state).map((skill) => ({
     skill,
     ...checkWaiting(skill, state),
@@ -208,6 +210,7 @@ function planNewMaterial(
     study,
     waiting,
     resting: restingReason(slices, placed, [...ordered, ...waitingOrder], waiting),
+    slices,
   };
 }
 
@@ -361,6 +364,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     study: newMaterial,
     waiting,
     resting,
+    slices,
   } = planNewMaterial(state, ceilings.materia_nova, rng);
   const planned = new Set(
     newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
@@ -461,10 +465,20 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     mode,
     blocks,
     waiting,
+    plan: recommendedPlanOf(state, mode, blocks, slices),
+    notices: [],
     reason:
       active.length === 0
         ? ['nada a estudar agora']
         : [`${minutes} min em ${plural(active.length, 'bloco', 'blocos')}`],
     params: copyParams(),
   };
+}
+
+/**
+ * O plano recomendado do modo, como escolhas editáveis (D-117, D-127): os minutos reais da
+ * sessão do modo, por matéria e por método, cada um com o motivo.
+ */
+export function recommendPlan(state: StateSnapshot, mode: SessionMode): StudyPlan {
+  return planSession(state, mode).plan;
 }

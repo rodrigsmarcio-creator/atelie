@@ -108,6 +108,14 @@ pontos fracos e Revisão com cartões. Dois modos: **Completa** e **Curta**.
 
 **Reforço** — fila de Ofícios com erro recente, praticados no bloco 3.
 
+**Plano recomendado** (`recommendPlan`, `StudyPlan`) — a sessão do dia lida como escolhas
+editáveis: tempo total, matérias com os minutos de cada uma e minutos por método, cada escolha
+com o motivo. É o que a janela de montar o estudo abre preenchido (D-117, D-127).
+
+**Métodos** (`StudyMethod`) — as quatro partes do plano: **leitura** (a fase Aprender do bloco
+2), **exercícios** (o resto do bloco 2), **revisões** (blocos 1 e 3: revisão pré-matéria e
+reforço) e **cartões** (bloco 4).
+
 **Domínio** (`mastery.dimensions`) — de 0 a 5: quantas dimensões foram provadas
 no Ofício. Vem só de provas.
 

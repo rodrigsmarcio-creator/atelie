@@ -186,6 +186,11 @@ describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
             ? { ...block, items: block.items.map(({ skillId, minutes }) => ({ skillId, minutes })) }
             : block,
         ),
+        // No plano, a leitura sai dos exercícios: o total, as matérias e os outros métodos ficam.
+        plan: {
+          ...session.plan,
+          methods: { ...session.plan.methods, leitura: null, exercicios: null },
+        },
       });
       expect(strip(plan(withStudy(state)))).toEqual(strip(plan(state)));
     }

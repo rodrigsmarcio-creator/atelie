@@ -223,11 +223,45 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
+// blocos 1 e 3, cartões é o bloco 4.
+export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
+
+// Uma escolha do plano: os minutos e o porquê.
+export interface PlanChoice {
+  minutes: number;
+  reason: string[];
+}
+
+// Uma matéria do plano; `minutes` são os dela no bloco 2. 0 = fora hoje, com o motivo.
+export interface PlanSubject extends PlanChoice {
+  subjectId: ULID;
+}
+
+// O plano de estudo do dia (D-117, D-127): o recomendado, lido da sessão, ou o aplicado.
+export interface StudyPlan {
+  source: 'recomendado' | 'personalizado';
+  minutes: number; // o total
+  subjects: PlanSubject[]; // na ordem peso maior, depois `subjectId`
+  methods: Record<StudyMethod, PlanChoice>;
+  reason: string[];
+}
+
+// O plano que o aluno monta na janela (D-117). Nada é recusado: o Gregor ajusta com motivo (D-118).
+export interface CustomPlan {
+  mode?: SessionMode; // de qual recomendado partir; padrão `completa`
+  minutes?: number; // o total
+  subjects?: { subjectId: ULID; minutes?: number }[];
+  methods?: Partial<Record<StudyMethod, number>>;
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
+  plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
+  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

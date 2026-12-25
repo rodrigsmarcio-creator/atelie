@@ -18,6 +18,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
+recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
 splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo

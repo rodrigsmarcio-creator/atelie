@@ -249,11 +249,45 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
+// blocos 1 e 3, cartões é o bloco 4.
+export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
+
+// Uma escolha do plano: os minutos e o porquê.
+export interface PlanChoice {
+  minutes: number;
+  reason: string[];
+}
+
+// Uma matéria do plano; `minutes` são os dela no bloco 2. 0 = fora hoje, com o motivo.
+export interface PlanSubject extends PlanChoice {
+  subjectId: ULID;
+}
+
+// O plano de estudo do dia (D-117, D-127): o recomendado, lido da sessão, ou o aplicado.
+export interface StudyPlan {
+  source: 'recomendado' | 'personalizado';
+  minutes: number; // o total
+  subjects: PlanSubject[]; // na ordem peso maior, depois `subjectId`
+  methods: Record<StudyMethod, PlanChoice>;
+  reason: string[];
+}
+
+// O plano que o aluno monta na janela (D-117). Nada é recusado: o Gregor ajusta com motivo (D-118).
+export interface CustomPlan {
+  mode?: SessionMode; // de qual recomendado partir; padrão `completa`
+  minutes?: number; // o total
+  subjects?: { subjectId: ULID; minutes?: number }[];
+  methods?: Partial<Record<StudyMethod, number>>;
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
+  plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
+  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
@@ -500,7 +534,7 @@ dificuldade) fica para depois do MVP (seção 12).
 ## 5. Sessão do dia (`planner/session.ts`)
 
 ```
-planSession(state, mode: SessionMode, rng?) -> DaySession
+planSession(state, mode: SessionMode, rng?) -> DaySession   // com o plano em DaySession.plan
 ```
 
 A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
@@ -734,6 +768,32 @@ Casos de borda obrigatórios:
 - `mode` curta com bloco 1, 3 ou 4 que, pela metade, não comporta nenhum item:
   bloco pulado com motivo. O bloco 2 nunca é pulado por falta de tempo: vale o
   estudo parcial.
+
+### Plano recomendado (`planner/plan.ts`, D-117, D-127)
+
+```
+recommendPlan(state, mode: SessionMode) -> StudyPlan
+```
+
+É o que a janela de montar o estudo abre preenchido: a sessão do modo lida como escolhas
+editáveis. Os minutos são os **reais** da sessão, não os tetos: com 3 exercícios vencidos, as
+revisões são 6 min, não 45.
+
+- **Métodos:** leitura = soma de `learnMinutes` do bloco 2 (a fase Aprender); exercícios =
+  bloco 2 − leitura; revisões = bloco 1 + bloco 3 (o reforço é rever o que já foi estudado);
+  cartões = bloco 4. O total é a soma, igual à da sessão.
+- **Matérias:** as da divisão do bloco 2, na ordem dela (peso maior, depois `subjectId`), com
+  os minutos que cada uma tem no bloco, pelos Ofícios dela. O motivo é o da fatia ("30 min
+  pelo peso 60 da matéria"); quando os Ofícios mudam a conta, ganha "no bloco: 25 min, pelos
+  Ofícios que couberam" ou "N min no tempo que sobrou no bloco". A matéria em descanso no
+  rodízio vem com 0 min e o motivo do rodízio, para a janela mostrar que ela existe. Matéria
+  sem nenhum Ofício candidato, ou arquivada, não entra.
+- **Motivos:** cada método diz de onde veio ("6 min de revisão pré-matéria", "reforço: nenhum
+  ponto fraco para reforçar hoje", "11 min de cartões: 7 cartões em 4 Ofícios"); o `reason` do
+  plano diz o modo e o total.
+- `planSession(state, mode)` devolve o mesmo plano em `DaySession.plan`, com `notices: []`.
+  `recommendPlan` só lê a sessão do modo: não muda bloco nenhum. Completa e Curta são os dois
+  pontos de partida.
 
 O Planejar (Google Agenda) transforma a sessão em **um** evento com os blocos
 descritos no texto. O Gregor não escolhe horário no MVP.
