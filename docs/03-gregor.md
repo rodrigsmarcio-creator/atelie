@@ -54,6 +54,24 @@ export interface SkillState {
   proofs: Proof[]; // provas conquistadas (derivado de review_logs)
   errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
   estimatedMinutes: number; // 10–40, vem do conteúdo
+  hasStudy: boolean; // tem texto de estudo, lido na fase Aprender (D-056)
+}
+
+// Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
+export interface Mastery {
+  dimensions: number; // 0 a 5, só as que se aplicam
+  applicable: number; // 2 a 5: 5 menos as que a Jane marcou "não se aplica"
+  confidence: number; // 0 a 1
+  missing: ProofKind[]; // o que falta para Dominado
+  reason: string[];
+}
+
+// Estado do Ofício na Árvore. "Precisa revisar" é um marcador à parte, não um estado.
+export type SkillStatus = 'bloqueado' | 'disponivel' | 'em_pratica' | 'liberado' | 'dominado';
+
+export interface SkillStatusResult {
+  status: SkillStatus;
+  reason: string[];
 }
 
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
@@ -91,6 +109,8 @@ export interface MemoryItem {
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
+  // Encerrada: a sessão não agenda nada dela, mas os Ofícios valem como pré-requisito.
+  archived: boolean;
 }
 
 // Uma tentativa registrada (de review_logs).
@@ -98,12 +118,13 @@ export interface Attempt {
   skillId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação: o app não corrige, então não é acerto nem erro
   viewedSolution: boolean;
   kind: 'exercicio' | 'cartao';
   grade: Grade | null; // só em cartão
   cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
 }
 
@@ -125,7 +146,7 @@ export interface ReviewHistoryEntry {
   reviewLogId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação, como em Attempt
   viewedSolution: boolean;
   answerMs: number;
   reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu
@@ -147,6 +168,20 @@ export interface EarnedProof {
   reviewLogId: ULID;
 }
 
+// Retorno de streak: a ofensiva, em dias seguidos.
+export interface Streak {
+  current: number; // termina hoje, ou ontem se hoje ainda não tem tentativa
+  best: number; // o recorde
+  activeToday: boolean;
+}
+
+// Retorno de level: a barra é xpInLevel / (xpInLevel + xpToNext).
+export interface Level {
+  level: number; // começa em 1
+  xpInLevel: number; // já ganho neste nível
+  xpToNext: number; // o que falta para o próximo, não o custo do nível
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 
@@ -157,6 +192,8 @@ export interface SessionItem {
   skillId: ULID;
   itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
   minutes: number;
+  // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
+  learnMinutes: number;
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
@@ -177,6 +214,7 @@ export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
 ```
@@ -195,25 +233,29 @@ o tamanho.
 Base: C-01, C-15, C-18.
 
 ```
-mastery(skill, now) -> { dimensions: 0..5, applicable: 3..5, confidence: 0..1, missing: ProofKind[] }
+mastery(skill, now) -> { dimensions: 0..5, applicable: 2..5, confidence: 0..1, missing: ProofKind[], reason: string[] }
 
 dimensions = número de tipos de prova diferentes conquistados
 applicable = 5 - dimensões que a Jane marcou "não se aplica" no Ofício (D-043)
 confidence = (dimensions / applicable) * (1 - penalidadeDeErro)
 penalidadeDeErro = min(ERROR_PENALTY_MAX, errosRecentes * ERROR_PENALTY_EACH)
-errosRecentes    = exercícios válidos errados nos últimos ERROR_WINDOW_DAYS dias
+errosRecentes    = exercícios válidos errados até `now`, há menos de ERROR_WINDOW_DAYS × 24 horas
 ```
 
 - **Domínio é cobertura:** quantas das dimensões que se aplicam o Márcio já
   provou naquele Ofício. Cada dimensão só conta uma vez (`proofs` tem PK
   `(skill_id, kind)`). Só a Fluência procedimental, a Resolução de problemas e
   a Explicação podem ser marcadas "não se aplica"; Compreensão conceitual e
-  Autonomia sempre se aplicam (D-043).
+  Autonomia sempre se aplicam (D-043). Com as três marcadas, `applicable` é 2.
+- Prova de dimensão marcada "não se aplica" não conta: se a Jane marcar uma já
+  provada, `dimensions` baixa, mas a prova continua gravada e volta a contar se a
+  marca sair (D-083).
 - **Erro baixa a confiança, não o domínio.** O erro reduz `confidence` pela
-  penalidade, que some quando a janela passa. `dimensions` nunca diminui. O
+  penalidade, que some quando a janela passa. Erro nunca diminui `dimensions`. O
   Ofício com erro recente entra na fila de reforço (seção 5, bloco 3).
 - Tentativas com `viewed_solution = true` não são válidas e nunca entram em
   domínio nem em `errors` (C-05).
+- A Explicação também não entra em `errors`: o app não a corrige (seção 9, D-100).
 - Cartão "Errei" não entra em `errors`: esquecer cartão é o fluxo normal do
   FSRS, tratado pela revisão e pelo "Precisa revisar" (D-038).
 - `ERROR_WINDOW_DAYS = 14`, `ERROR_PENALTY_EACH = 0.10`, `ERROR_PENALTY_MAX =
@@ -225,11 +267,17 @@ errosRecentes    = exercícios válidos errados nos últimos ERROR_WINDOW_DAYS d
 
 | Estado | Regra |
 |---|---|
-| Bloqueado | algum pré-requisito ainda não é Liberado nem Dominado |
+| Bloqueado | algum pré-requisito ainda não tem as provas que liberam (seção 2) |
 | Disponível | pré-requisitos cumpridos, 0 dimensões |
 | Em prática | 1 dimensão, ou 2 ou mais sem a Compreensão conceitual |
 | Liberado | 2 ou mais dimensões diferentes, uma delas a Compreensão conceitual, e ainda falta alguma que se aplica. Abre os Ofícios que dependem dele |
 | Dominado | todas as dimensões que se aplicam (as 5, salvo "não se aplica") |
+
+`skillStatus(skill, all) -> { status, reason }` devolve o estado, com o motivo.
+Quando duas linhas servem, vale a primeira: um Ofício já provado que ganha um
+pré-requisito novo aparece Bloqueado, com as provas guardadas, até ele ser
+cumprido (D-084). Com só 2 dimensões que se aplicam, provar as duas é Dominado
+direto, sem passar por Liberado.
 
 E um marcador à parte, que vale para qualquer estado com prova: **Precisa
 revisar** (seção 3). Ele não muda o estado nem apaga dimensões.
@@ -252,8 +300,14 @@ isUnlocked(skill, all) = skill.prereqIds.every(id =>   // prereq = o Ofício de 
 - Uma das duas tem de ser a Compreensão conceitual (D-043). Sem isso, a
   Autonomia, que é fácil, mais outra dimensão fácil abririam os dependentes sem
   que o conceito tenha sido provado.
-- O grafo precisa ser acíclico. `graph/validate.ts` recusa ciclo na
-  importação; `core` assume DAG.
+- O desbloqueio olha as **provas** do pré-requisito, não o estado dele. O bloqueio
+  não desce em cascata: se A foi provado e depois ficou Bloqueado, quem depende
+  de A continua aberto (D-084).
+- `all` são os Ofícios de todas as matérias. Pré-requisito fora dessa lista é erro
+  de quem chamou, e a função falha dizendo qual é.
+- O grafo precisa ser acíclico. A importação recusa ciclo com `findCycles`, de
+  `graph/validate.ts`, que devolve os grupos de Ofícios presos em ciclo; o resto do
+  `core` assume DAG.
 - `unlocksCount(skill, all)` = quantos Ofícios dependem diretamente dele. Entra na
   ordenação do bloco de matéria nova (seção 5).
 
@@ -265,13 +319,18 @@ Base: C-02, C-03, C-17.
 Não existe v0 com intervalos fixos. O adaptador `fsrs-adapter.ts` expõe:
 
 ```ts
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard
-retrievability(card: MemoryCard, now: ISODate) -> 0..1
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard
+retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 ```
 
 - `schedule` com `null` é a primeira revisão: é assim que o cartão nasce. A data
-  da próxima revisão fica só em `card.dueAt`.
-- Nunca armazenar recuperabilidade; calcular do tempo decorrido.
+  da próxima revisão fica só em `card.dueAt`. Revisão com data anterior à última
+  falha.
+- O `timezone` define o dia (D-090). O `ts-fsrs` conta os dias em UTC, que vira às
+  21h de São Paulo; o adaptador entrega a ele o dia de calendário do usuário e soma
+  o intervalo devolvido ao `now` de verdade.
+- Nunca armazenar recuperabilidade; calcular do tempo decorrido, em dias de calendário
+  do usuário: o marcador não muda no meio do dia (D-108).
 - `memory_states` é cache de `review_logs` e pode ser reconstruído
   (`pnpm memory:rebuild`). Trocar a versão do algoritmo muda só este arquivo e
   `params.ts`.
@@ -279,17 +338,27 @@ retrievability(card: MemoryCard, now: ISODate) -> 0..1
   quanto ao valor).
 - Nota de um item: cartão usa a nota dada (Errei=1, Difícil=2, Bom=3, Fácil=4);
   questão usa 1 se errou e 3 se acertou (`QUESTION_GRADE_WRONG` e
-  `QUESTION_GRADE_CORRECT`, hipótese).
+  `QUESTION_GRADE_CORRECT`, hipótese). Quem dá a nota é
+  `gradeOf(attempt) -> Grade | null`, que também aplica o teto do cartão (seção 7);
+  o `review_logs` guarda a nota como foi dada. `null` é "não agenda revisão":
+  solução vista, cartão sem nota (D-090) ou Explicação (seção 9, D-100).
 
 **Revisão de Ofício, inclusive dominado.** A revisão do Ofício vem dos
 itens dele:
 
 ```
 recuperabilidadeDoOficio        = média de retrievability(itens do Ofício com cartão)
-needsReview(skill, memory, now) = recuperabilidadeDoOficio < RETENTION_TARGET
+needsReview(skill, memory, now, timezone) = recuperabilidadeDoOficio < RETENTION_TARGET
 ```
 
-- Item sem cartão (`card: null`) fica fora da média.
+- Item sem cartão (`card: null`) fica fora da média. Sem nenhum item com cartão, ou
+  em Ofício sem prova que se aplique (D-083), `needsReview` é `false` (D-090); os itens vencidos dele
+  seguem indo para a revisão pela data.
+- **Vencido** é por **dia de calendário** no `timezone`: o dia de `dueAt` é hoje ou já
+  passou, seja qual for a hora. O atraso conta em dias (0 = vence hoje; D-092).
+- **Acerto de hoje sai da fila.** O FSRS marca a volta do primeiro acerto para 10 minutos
+  depois; o item cuja última tentativa válida de hoje foi acerto só volta amanhã, se ainda
+  vencer. Cartão com nota final Errei não é acerto.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
@@ -304,11 +373,31 @@ critério usado.
 
 Para o bloco 2 (matéria nova), os critérios são:
 
-1. Ofício **em andamento** antes de Ofício novo (já tem ao menos uma prova e
-   ainda não é Dominado).
+1. Ofício **em andamento** antes de Ofício novo (já tem ao menos uma prova que se
+   aplica e ainda não é Dominado).
 2. Maior `subject.weight`.
 3. Maior `unlocksCount`.
 4. Menor `depth` na Árvore (mais perto da raiz).
+
+`newMaterialCandidates(state)` escolhe quem concorre: tira Bloqueado, Dominado e Ofício de
+matéria arquivada. `orderNewMaterial(candidates, state)` só ordena. O motivo separa "Ofício em
+andamento" (tem prova), "Ofício já começado, ainda sem prova" e "Ofício novo, sem nenhuma
+tentativa"; os dois últimos ficam juntos na ordem. Para o **usuário novo**
+(nenhuma tentativa), o melhor Ofício de cada matéria vem antes dos demais (D-092).
+
+Os outros blocos (D-092):
+
+- **Revisão (bloco 1):** pré-requisitos diretos dos Ofícios do bloco 2; depois, o maior
+  atraso. Dentro do Ofício, os itens mais atrasados primeiro.
+- **Reforço (bloco 3):** primeiro os exercícios errados na janela de `ERROR_WINDOW_DAYS`
+  de todos os Ofícios, do erro mais novo para o mais antigo dentro de cada um; só depois os
+  vencidos (D-107). Em cada parte, mais erros recentes antes e depois o maior atraso; o
+  mesmo Ofício pode aparecer nas duas. Item inédito nunca entra: gastaria a rodada de
+  problemas.
+- **Cartões (bloco 4):** o maior atraso.
+
+**Matéria arquivada** (`SubjectState.archived`): nada dela é agendado, em bloco nenhum. Os
+Ofícios dela continuam no snapshot, porque valem como pré-requisito de outros.
 
 A fórmula ponderada de prioridade (urgência, prazo de prova, lacuna, zona de
 dificuldade) fica para depois do MVP (seção 12).
@@ -347,6 +436,11 @@ enche até ele e termina antes se faltar o que estudar.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
   blocos.
+- **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
+  bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
+  passa do teto.
+- O bloco 2 é calculado primeiro, porque a revisão começa pelos pré-requisitos dele. O
+  reforço não repete item do bloco 1. Bloco com item de fora diz quantos ficaram.
 - Itens de revisão custam `MIN_PER_MINI` minutos (hipótese, 2) e cartões
   `MIN_PER_CARD` (hipótese, 1,5). Entram até preencher o tempo do bloco.
 - Um Ofício do bloco 2 usa `estimatedMinutes`. Se sobrar tempo no bloco, entra o
@@ -355,16 +449,29 @@ enche até ele e termina antes se faltar o que estudar.
   Ofício de 40 min no bloco de 25 da Curta), ele entra mesmo assim com os
   minutos do bloco, e o `reason` diz que é parcial. Na sessão seguinte ele
   volta, porque a ordenação é determinística (D-038). Só o primeiro candidato
-  ganha essa exceção.
+  ganha essa exceção, salvo no usuário novo (casos de borda, abaixo).
+- **Fase Aprender** (D-052, D-094): Ofício do bloco 2 **sem nenhuma tentativa** (nem errada,
+  nem de cartão, nem com solução vista) e com texto de estudo (`hasStudy`) começa pela
+  leitura. Ela dura `LEARN_MINUTES` (10), no máximo `LEARN_MAX_SHARE` (metade) do tempo do
+  Ofício na sessão, arredondado para baixo; os dois são hipótese (inferência, sem C-xx). Sai em
+  `learnMinutes`, **de dentro** de `minutes`: o bloco não cresce. Sem texto, ou com tempo
+  curto demais, não há fase, e o `reason` diz por quê.
+- Ler não grava tentativa (D-056): a fase não dá XP, não conta para a ofensiva e não sobe
+  domínio. Quem só leu vê a fase de novo na sessão seguinte. No futuro, o nivelamento
+  (ATL-125) fará quem marcar "já sei" pular a fase.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
-  Ofícios. Vem com semente.
+  Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
+  itens entram.
 - Toda entrada ganha `reason` em português, legível na tela. Exemplo:
   `["3 itens vencidos há 2 dias", "pré-requisito de Regra da cadeia"]`.
 
 Casos de borda obrigatórios:
 
 - Usuário novo (zero tentativas): blocos 1, 3 e 4 pulados; o bloco 2 traz o
-  primeiro Ofício de cada matéria, por peso.
+  primeiro Ofício de cada matéria, por peso, sem passar do teto. Se não cabem inteiros, o
+  tempo é repartido por igual, quem precisa de menos cede a sobra, e quem não entra inteiro
+  é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
+  13 e 12 na Curta.
 - Nenhum Ofício disponível nem em andamento: bloco 2 pulado com motivo.
 - Tudo Dominado e nada vencido: sessão com os 4 blocos pulados e um `reason`
   geral ("nada a estudar agora").
@@ -387,6 +494,7 @@ streak(attempts, now, timezone) -> { current, best, activeToday }
   solução vista. **Ler material não conta** (D-013).
 - O dia é o calendário do `timezone` (`America/Sao_Paulo`). `now` entra como
   parâmetro; o Gregor nunca olha o relógio.
+- Tentativa com data posterior a `now` não conta, como nas provas e nos erros (D-095).
 - `current` = dias consecutivos terminando hoje; se hoje ainda não tem
   tentativa, conta a sequência que terminou ontem (o dia de hoje ainda não
   acabou). `best` = maior sequência da história. Sem proteção de dia perdido no
@@ -398,8 +506,11 @@ Base: nenhuma (hipótese de produto; D-021).
 
 ```
 xpOf(attempt) -> number
+totalXp(attempts, now) -> number   // a soma; tentativa posterior a `now` não conta
 level(totalXp) -> { level, xpInLevel, xpToNext }
 ```
+
+`xpToNext` é o que falta para o próximo nível, não o custo dele (D-096).
 
 Dão XP: acerto **válido** em exercício, prova conquistada, cartão respondido
 (o XP vem das **tentativas** ou do texto escrito, nunca da nota que o Márcio se
@@ -418,14 +529,19 @@ FSRS, mas com um **teto** vindo do resultado: acertou na 1ª tentativa, qualquer
 nota; na 2ª ou na 3ª, no máximo Difícil; esgotou as tentativas, só Errei
 (`CARD_MAX_TRIES = 3`, `CARD_GRADE_CAP_BY_TRY` e `CARD_GRADE_CAP_EXHAUSTED`). Na
 dissertativa não há como corrigir: o XP é fixo, se escreveu o mínimo de
-caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão.
+caracteres (`CARD_WRITTEN_MIN_CHARS = 20`), e a nota só agenda a revisão. Por isso o
+dissertativo com o mínimo escrito dá os 3 XP **mesmo com a nota Errei**.
 
 Tabela inicial (**hipótese**, D-038):
 
+Quando a tentativa que completa uma prova é um erro (seção 8), ela dá só os 40 do
+bônus, sem os 10 do acerto: a prova foi ganha pelo conjunto (D-088). A Explicação
+aprovada também dá só os 40, porque o app não a corrige (D-100).
+
 | Evento | XP | `params.ts` |
 |---|---|---|
-| Acerto válido em exercício | 10 | `XP_CORRECT` |
-| Prova conquistada (bônus, soma ao acerto) | 40 | `XP_PROOF_BONUS` |
+| Acerto válido em exercício, só o primeiro de cada item no dia (D-106) | 10 | `XP_CORRECT` |
+| Prova conquistada (bônus; soma ao acerto, se a tentativa foi certa) | 40 | `XP_PROOF_BONUS` |
 | Cartão de alternativas, acerto na 1ª tentativa | 7 | `XP_CARD_TRY_1` |
 | Cartão de alternativas, acerto na 2ª tentativa | 5 | `XP_CARD_TRY_2` |
 | Cartão de alternativas, acerto na 3ª tentativa | 3 | `XP_CARD_TRY_3` |
@@ -493,19 +609,38 @@ Benefícios por nível ficam para depois. O XP total é derivado de
 recordReview(log: ReviewLog) ->
   1. append em review_logs
   2. se válido (não viewed_solution): memory.schedule(...) -> memory_states
-  3. se acerto e preenche critério de prova (seção 9): grava proof no skill
+  3. se o histórico preenche um critério de prova (seção 9): grava proof no skill
 ```
 
 O `core` expõe `evaluateProofs(skill, history, now, timezone) -> EarnedProof[]`
 (`{ kind, reviewLogId }`), que olha o **histórico** do Ofício (`review_logs` do
 Ofício, mais as avaliações da Jane em `explanation_grades`) e devolve as provas que passaram a estar conquistadas
 (D-043). A prova deixou de ser decidida por uma tentativa: quase todas pedem
-várias, em dias diferentes. O resultado continua derivado do log, então
-`pnpm memory:rebuild` e o recálculo das provas dão o mesmo resultado.
+várias, em dias diferentes. O resultado continua derivado do log, então o
+`pnpm memory:rebuild` chega às mesmas provas. Ele só acrescenta as que faltam, e só
+com `--apply` (D-091, `docs/04-dados.md`).
+
+Quem grava é `recordReview` (`packages/db/src/queries/record-review.ts`, D-101), com a
+mesma conta do `memory:rebuild`. Ele só grava as provas que **a tentativa enviada**
+completou; a que faltava de antes segue para o `memory:rebuild`.
 
 O `reviewLogId` diz qual tentativa conquistou a prova e vai para
 `proofs.review_log_id`. Se mais de uma serve, vale a primeira que completou o
-critério. O `timezone` define os dias de calendário, como na ofensiva.
+critério, e um erro posterior não a desfaz. O `timezone` define os dias de
+calendário, como na ofensiva.
+
+Quem chama precisa saber (D-085):
+
+- A tentativa que completa o critério **pode ser um erro**: o 5º problema de uma
+  rodada com os 4 anteriores certos, ou o 10º exercício da Fluência com 9 acertos.
+  A prova é do conjunto, então o passo 3 não olha se a tentativa foi certa.
+- O histórico é de um Ofício só, em ordem de data e, no empate, de ID. Tentativa
+  posterior a `now` não conta; nota da Jane posterior a `now` entra como `null`.
+- Só saem provas que o Ofício ainda não tem. Para recalcular do zero, passar
+  `proofs: []`.
+- Chamar a cada tentativa ou uma vez no fim dá o mesmo resultado, menos na
+  Explicação: a nota chega depois, e se a segunda explicação for avaliada antes da
+  primeira, o recálculo aponta a primeira. A prova é a mesma.
 
 A importação das notas da Jane também chama `evaluateProofs`, na mesma
 transação, porque a prova Explicação nasce ali e não na tentativa
@@ -527,6 +662,14 @@ Todos os números desta seção são **hipótese** (D-043, C-19), ficam em
 
 Pontos de desenho:
 
+- **Fluência por dia:** os 4 por dia são **exercícios**, certos ou não, dentro da
+  janela dos últimos 10. Com 9 feitos e 9 certos, já vale. Acerto acima do tempo
+  ocupa lugar na janela e não conta como acerto (D-085).
+- **Dias da Compreensão conceitual:** saem dos acertos das evidências cujo último
+  registro é acerto (D-085).
+- **Rodada de problemas:** só vale a primeira tentativa em item nunca tentado, e
+  item visto só com a solução já não é inédito. As categorias têm de fechar 2, 2 e
+  1. Ver a solução de qualquer item invalida a rodada inteira (D-085).
 - **A ordem de verificação deixou de existir.** Cada prova olha o próprio
   histórico; uma tentativa pode contar para mais de uma (um acerto conceitual
   também pode ser a Autonomia). A regra antiga "uma tentativa conquista no
@@ -536,6 +679,19 @@ Pontos de desenho:
   respondidos. As 5 tentativas levam o mesmo `review_logs.round_id`, gerado
   pelo app quando o conjunto é montado (D-057). Quantos itens o Ofício precisa
   ter está em `docs/09-schema-importacao.md` (ATL-165).
+  Quem monta é `problemRound(skill, state, rng?) -> { roundId, itemIds, answered, reason }`
+  (D-093), chamada quando o Márcio começa os problemas do Ofício, e não pela sessão. Lista
+  vazia traz o motivo (já provada, não se aplica, faltam inéditos).
+- **Rodada interrompida** (D-100): não é preciso guardar os itens. `problemRound` olha a
+  rodada mais recente do Ofício (`Attempt.roundId`): com menos de 5 itens respondidos e
+  nenhuma solução vista, devolve o `roundId` dela e só o que falta em cada categoria. Como a
+  escolha é sempre a do menor ID, são os mesmos problemas que faltavam, a não ser que um
+  tenha sido respondido fora da rodada ou que tenha entrado conteúdo novo; a prova vale do
+  mesmo jeito. Conta a primeira tentativa em cada item. `roundId: null` é rodada nova.
+- **O app não corrige a Explicação** (D-100): `correct` dela é sempre `null`, nem acerto nem
+  erro, antes e depois da nota. Ela não dá os 10 XP, não baixa a confiança, não entra no
+  reforço, não agenda revisão e não conquista a Autonomia; conta para a ofensiva. Aprovada
+  pela Jane, dá a prova e os 40 XP dela. Reprovada, a dimensão só continua faltando.
 - **Explicação sem IA no Gregor:** o core recebe as notas da rubrica já
   prontas (`rubric` com os 5 valores, ou `null` sem avaliação). O app exporta as
   explicações pendentes, a Jane avalia fora dele e o JSON de notas entra pela importação.
@@ -574,7 +730,8 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `PROBLEM_MIN_CORRECT`, `EXPLAIN_MIN_TOTAL`, `EXPLAIN_MIN_SCORES`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
-`BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `XP_CORRECT`,
+`BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
+`LEARN_MAX_SHARE`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.
@@ -588,7 +745,9 @@ antigas continuam auditáveis.
 ## 11. Testes (`packages/core/src`)
 
 O teste fica ao lado do código, em `src` (D-031). Só o fixture fica fora, em
-`packages/core/test/fixtures`.
+`packages/core/test/fixtures`. A forma dele é conferida em
+`packages/core/src/fixture.test.ts`; quem o gera é o `db`
+(`pnpm db:export-fixture`, `docs/04-dados.md`).
 
 Cobertura alta nesta pasta é obrigatória no CI (`docs/11-esteira.md`). Mínimo
 para qualquer mudança de regra, com datas fixas:
@@ -604,7 +763,7 @@ Mais: ciclo no grafo; cada critério de prova; `viewed_solution` não altera
 domínio nem XP; erro baixa a confiança mas não as dimensões; bloco vazio é
 pulado com motivo; modo curta divide as faixas; ofensiva na virada do dia (23h59
 e 00:01 em São Paulo, com datas fixas) e com dia perdido; XP de cada evento e
-nenhum XP para erro; mudança de `params` altera `breakdown` mas não quebra o
+nenhum XP para erro, salvo o bônus da prova que ele completar (D-088); mudança de `params` altera `breakdown` mas não quebra o
 determinismo.
 
 ## 12. O que o Gregor não faz (e por quê)

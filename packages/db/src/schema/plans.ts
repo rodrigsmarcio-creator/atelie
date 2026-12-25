@@ -1,3 +1,4 @@
+import type { ParamValue } from '@atelie/core';
 import { sql } from 'drizzle-orm';
 import { check, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
@@ -12,10 +13,8 @@ export const plans = sqliteTable(
     generatedAt: text('generated_at').notNull(),
     mode: text('mode', { enum: ['completa', 'curta'] }).notNull(),
     // Cópia dos params usados, para reproduzir a decisão.
-    paramsJson: text('params_json', { mode: 'json' })
-      .$type<Record<string, number | boolean | string>>()
-      .notNull(),
-    // Hash do StateSnapshot de entrada.
+    paramsJson: text('params_json', { mode: 'json' }).$type<Record<string, ParamValue>>().notNull(),
+    // Hash do StateSnapshot de entrada, com o dia no lugar da hora (D-099).
     stateHash: text('state_hash').notNull(),
   },
   () => [

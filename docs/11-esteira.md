@@ -40,6 +40,10 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
   `main`: passe o título e o texto ao comando de merge.
 - Dentro de um **plano aprovado** (arquivo em `planos/`, ou o plano curto no chat
   para a subtarefa), o Claude faz o commit sem perguntar (D-078).
+- **Antes de abrir o PR**, rebase da branch na `main` atual, para o CI testar o
+  código como ele vai ficar. Se a branch já estava no GitHub, o push precisa de
+  `--force-with-lease`: só na branch da própria subtarefa, nunca na `main`. O
+  merge continua squash (D-087).
 - **PR** com título `ATL-<n> Título`. Nunca commitar direto na `main`.
 - **Uma sessão por ticket.** A sessão abre com o ticket, os critérios de aceite
   e os docs a ler.
@@ -61,12 +65,33 @@ subtarefa só tem plano curto no chat.
 
 - **`planos/`** fica no Git, sem dado pessoal (o repositório é público). O plano
   aprovado sobe no PR da primeira subtarefa.
-- **Revisores:** 4 em banco ou Gregor, 1 ou 2 em plano médio, nenhum em pequeno
-  (a tabela está na skill). Mudança grande de escopo só com o sim do Márcio.
+- **Revisores:** 2 em banco, Gregor ou plano grande, 1 em plano médio, nenhum em
+  pequeno, todos em Sonnet (D-086; a tabela está na skill). Login, serviço externo
+  ou dependência nova pede pelo menos 1. Mudança grande de escopo só com o sim do
+  Márcio.
 - **Cada prompt** é uma subtarefa, com sessão, branch, commit e PR próprios. O
   texto fica na descrição da subtarefa.
 - **Plano grande** (4 subtarefas ou mais, ou banco ou Gregor) termina com uma
   validação independente, antes de concluir a história.
+
+## Rodada automática
+
+Só quando o Márcio pede uma rodada em que a sessão trabalha sozinha, numa fila de
+tickets e numa branch só (D-089). Fora dela, vale o resto deste documento.
+
+- **Não para para perguntar.** Diante de uma dúvida, segue a própria recomendação
+  e registra "tomada pela esteira, revisar" no plano, no resumo da rodada e, se
+  afetar produto ou arquitetura, em `docs/06-decisoes.md`.
+- **Pula o ticket**, anota o motivo no resumo e vai para o próximo quando:
+  - um revisor aponta algo que bloqueia e a correção não é certa;
+  - um teste continua falhando depois de 2 tentativas;
+  - seguir contrariaria uma decisão que o Márcio já tomou.
+- **Ticket pulado** não deixa código na branch: o que não teve commit sai, e o que
+  já teve é desfeito com `git revert`. Ticket que depende dele também é pulado.
+- **Para de vez** só no limite de tickets da rodada, sem ticket que dê para fazer,
+  ou se algo puder quebrar a `main` ou dados reais.
+- **Não ganha permissão nova:** push só na branch da rodada; sem PR, merge ou
+  Concluído, a não ser que o Márcio peça.
 
 ## Pull request e checks
 

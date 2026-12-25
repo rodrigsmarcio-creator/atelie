@@ -3,10 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { openMigratedDrizzle } from '../test-db';
+import { createDb } from '../client';
+import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
 import { completeFile, fullItems, id, rawSkill, SKILL_A, type Raw } from './builders';
 import { runCli, type CliIo } from './cli';
-import { exampleNotas } from './fixtures';
+import { at, exampleNotas } from './fixtures';
 
 type TestDb = Awaited<ReturnType<typeof openMigratedDrizzle>>;
 
@@ -44,6 +45,26 @@ function makeIo(overrides: Partial<CliIo> = {}) {
 async function count(table: string): Promise<unknown> {
   const result = await db.$client.execute(`SELECT count(*) AS n FROM ${table}`);
   return result.rows[0]?.['n'];
+}
+
+// A tentativa que o arquivo de notas do doc avalia.
+async function addExplanation() {
+  await insertRow(db.$client, 'programs', baseRows.programs);
+  await insertRow(db.$client, 'subjects', baseRows.subjects);
+  await insertRow(db.$client, 'skills', baseRows.skills);
+  await insertRow(db.$client, 'items', {
+    ...baseRows.items,
+    kind: 'aberta',
+    options_json: null,
+    dimension: 'explicacao',
+    followup: 'E se mudar?',
+    rubric_json: '{}',
+  });
+  await insertRow(db.$client, 'review_logs', {
+    ...baseRows.review_logs,
+    id: at(exampleNotas.grades, 0).review_log_id,
+    correct: 0,
+  });
 }
 
 describe('uso e arquivo', () => {
@@ -125,10 +146,17 @@ describe('import:validate', () => {
     expect(err.join('\n')).toContain('Nada foi gravado.');
   });
 
-  test('arquivo de notas: confere o arquivo e avisa que o banco não é conferido', async () => {
+  test('arquivo de notas: confere contra o banco, sem gravar', async () => {
+    const path = await fileWith(exampleNotas);
+    const refused = makeIo();
+    expect(await runCli(['validate', path], refused.io)).toBe(1);
+    expect(refused.err.join('\n')).toContain('ERRO   grades[0].review_log_id:');
+
+    await addExplanation();
     const { io, out } = makeIo();
-    expect(await runCli(['validate', await fileWith(exampleNotas)], io)).toBe(0);
-    expect(out.join('\n')).toContain('AVISO  (arquivo): a conferência das notas contra o banco');
+    expect(await runCli(['validate', path], io)).toBe(0);
+    expect(out).toEqual(['Arquivo válido, sem erros e sem avisos.']);
+    expect(await count('explanation_grades')).toBe(0);
   });
 });
 
@@ -178,11 +206,32 @@ describe('import:run', () => {
     expect(await count('imports')).toBe(0);
   });
 
-  test('arquivo de notas: recusa até a importação de notas existir', async () => {
-    const { io, err } = makeIo();
-    expect(await runCli(['run', await fileWith(exampleNotas)], io)).toBe(1);
-    expect(err.join('\n')).toContain('importação de notas ainda não implementada');
-    expect(await count('imports')).toBe(0);
+  test('arquivo de notas: grava e mostra as notas e a prova; de novo, só pula', async () => {
+    await addExplanation();
+    const path = await fileWith(exampleNotas, 'notas.json');
+    const first = makeIo();
+    expect(await runCli(['run', path], first.io)).toBe(0);
+    expect(first.out).toEqual([
+      'Notas: 1 novas, 0 já importadas.',
+      'Prova Explicação conquistada: "Ofício de teste".',
+      expect.stringMatching(/^Importação [0-9A-Z]{26} registrada\.$/),
+    ]);
+    const second = makeIo();
+    expect(await runCli(['run', path], second.io)).toBe(0);
+    expect(second.out.slice(0, 2)).toEqual([
+      'Notas: 0 novas, 1 já importadas.',
+      'Nenhuma prova nova.',
+    ]);
+    expect(await count('explanation_grades')).toBe(1);
+    expect(await count('proofs')).toBe(1);
+  });
+
+  test('banco sem tabelas: mensagem clara e saída 1, sem a pilha do Node', async () => {
+    const empty = await createDb(':memory:');
+    const { io, err } = makeIo({ openDb: async () => ({ db: empty, close: () => undefined }) });
+    expect(await runCli(['validate', await fileWith(completeFile())], io)).toBe(1);
+    expect(err.join()).toContain('pnpm db:migrate');
+    empty.$client.close();
   });
 
   test('o banco é fechado no fim, com sucesso ou não', async () => {

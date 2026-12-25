@@ -94,6 +94,10 @@ export const BLOCK_MINUTES_SHORT = {
 export const MIN_PER_MINI = 2;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por cartão. Sem C-xx. */
 export const MIN_PER_CARD = 1.5;
+/** HIPÓTESE (D-094): minutos de leitura na fase Aprender. Inferência, sem C-xx. */
+export const LEARN_MINUTES = 10;
+/** HIPÓTESE (D-094): parte do tempo do Ofício que a fase Aprender pode ocupar. Inferência, sem C-xx. */
+export const LEARN_MAX_SHARE = 0.5;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 

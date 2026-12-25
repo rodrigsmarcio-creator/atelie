@@ -60,7 +60,7 @@ mini curso (ATL-120) precisar.
 | icon | text NOT NULL | id do ícone na UI |
 | weight | integer NOT NULL DEFAULT 0 | 0–100, `CHECK (weight BETWEEN 0 AND 100)` |
 | exam_at | text | prazo de prova, se houver (não entra no cálculo do MVP) |
-| archived_at | text | soft delete com motivo claro: matéria encerrada continua na Árvore |
+| archived_at | text | soft delete com motivo claro: matéria encerrada continua na Árvore e vale como pré-requisito, mas a sessão do dia não agenda nada dela (`SubjectState.archived`, D-092) |
 | created_at, updated_at | text NOT NULL | |
 
 ### `skills` — Ofícios (nós da Árvore)
@@ -96,7 +96,9 @@ Aprender do Ofício sem nenhuma tentativa. Ler esse texto **não grava
 tentativa** (nenhuma linha em `review_logs`): não dá XP, não conta para a
 ofensiva e não sobe domínio (D-013). As recomendações apontam para `materials`
 pelo `material_id`, resolvido na importação a partir do nome ou do link; não
-são copiadas para `material_skills`. Limites de tamanho no
+são copiadas para `material_skills`. O snapshot do Gregor leva só `hasStudy`: há
+explicação ou orientações (só espaços não conta), ou ao menos uma recomendação ou
+dúvida (D-094). Limites de tamanho no
 `docs/09-schema-importacao.md`.
 
 **"Não se aplica"** (`not_applicable_json`, D-043, D-057): Compreensão
@@ -171,15 +173,15 @@ conquista prova (D-037).
 | skill_id | text NOT NULL FK → skills ON DELETE RESTRICT | desnormalizado de propósito: consulta por Ofício sem join |
 | reviewed_at | text NOT NULL | |
 | mode | text NOT NULL | `CHECK IN ('prova','retoque','sessao','simulado')`. `sessao` = tentativa feita dentro de um bloco da sessão do dia |
-| correct | integer NOT NULL | 0/1, `CHECK (correct IN (0,1))` |
+| correct | integer NOT NULL | 0/1, `CHECK (correct IN (0,1))`. Na Explicação é sempre 0 e **não quer dizer erro**: o app não a corrige, e o Gregor recebe `null` (D-100) |
 | grade | integer | 1–4 para cartões (Errei, Difícil, Bom, Fácil), NULL para questões (o Gregor deriva a nota). `CHECK (grade IS NULL OR grade BETWEEN 1 AND 4)` |
 | answer_ms | integer NOT NULL | tempo até responder, `CHECK (answer_ms >= 0)` |
 | viewed_solution | integer NOT NULL DEFAULT 0 | C-05, `CHECK (viewed_solution IN (0,1))` |
 | reasoning | text | raciocínio escrito, se houver (C-06) |
-| response | text | resposta escrita: aberta, cartão dissertativo e o texto da Explicação. O XP do cartão dissertativo depende do mínimo escrito (D-043) |
+| response | text | resposta escrita: aberta, cartão dissertativo e o texto da Explicação. O XP do cartão dissertativo depende do mínimo escrito (D-043). Em item com alternativas, a lista das marcadas em JSON, na ordem (`[0,3]`), para o reenvio com outra escolha ser recusado (D-101) |
 | followup_answer | text | resposta à pergunta complementar, só em item de explicação |
-| attempt | integer | cartão de alternativas: tentativas usadas, `CHECK (attempt IS NULL OR attempt BETWEEN 1 AND 3)`. Com `correct = 1`, acertou nessa tentativa; com `correct = 0`, esgotou. O XP vem daqui (D-043) |
-| round_id | text | ULID da **rodada** da Resolução de problemas: o app gera quando o Gregor monta o conjunto de 5 itens e grava nas 5 tentativas. Nulo fora da rodada |
+| attempt | integer | cartão de alternativas: tentativas usadas, `CHECK (attempt IS NULL OR attempt BETWEEN 1 AND 3)`. Com `correct = 1`, acertou nessa tentativa; com `correct = 0`, esgotou. O XP vem daqui (D-043). Sai da lista de escolhas, e não do pedido (D-101); nulo com a solução vista |
+| round_id | text | ULID da **rodada** da Resolução de problemas: o app o calcula do Ofício e do histórico quando o Gregor monta o conjunto de 5 itens, e grava nas 5 tentativas; pedir a rodada duas vezes dá o mesmo (D-101). Nulo fora da rodada |
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
 | session_id | text | agrupa tentativas de uma sessão do dia |
 | created_at | text NOT NULL | |
@@ -233,8 +235,8 @@ de notas no `docs/09-schema-importacao.md` (ATL-166).
 | PK (skill_id, kind) | uma prova de cada dimensão por Ofício |
 
 Derivável de `review_logs` + `explanation_grades` + `core/evaluateProofs`, mas
-materializada porque a Árvore lê isso a cada render. `memory:rebuild` também
-reconstrói esta tabela. A prova Explicação nasce na importação das notas, não
+materializada porque a Árvore lê isso a cada render. O `memory:rebuild` só
+acrescenta o que falta nesta tabela, e só com `--apply` (abaixo). A prova Explicação nasce na importação das notas, não
 na tentativa: a importação chama `evaluateProofs` na mesma transação. Nesse
 caso o `earned_at` é o momento da importação.
 
@@ -257,9 +259,25 @@ caso o `earned_at` é o momento da importação.
 
 As colunas são o `Card` do `ts-fsrs` 5.4 (D-062), menos o `elapsed_days`,
 que é derivado e sai na versão 6. Índice: `memory_states(due_at)`. **Nunca**
-guardar recuperabilidade. Reconstruível por `pnpm memory:rebuild`. Adicionou
+guardar recuperabilidade. Reconstruível por `pnpm memory:rebuild` (abaixo). Adicionou
 coluna → atualize o rebuild no mesmo commit. Não há intervalo fixo nosso
 (D-023): o `learning_steps` é estado do próprio FSRS.
+
+**`pnpm memory:rebuild`** (D-091) lê o histórico inteiro e refaz esta tabela. Usa a
+conta de `packages/db/src/derive-memory.ts`, a mesma do seed.
+
+- **Memória:** apagada e refeita. `created_at` e `updated_at` são a primeira e a
+  última revisão válida do item. Solução vista e cartão sem nota não entram.
+- **Provas:** por padrão, só lista as que o histórico dá e a tabela não tem;
+  `pnpm memory:rebuild --apply` as grava. Nunca tira nem altera prova gravada. Com a
+  tabela vazia, `--apply` refaz todas, menos a de dimensão marcada depois como "não se
+  aplica" (D-083).
+- **Sem relógio:** as datas saem do histórico, e rodar de novo dá o mesmo resultado. O
+  dia é o do `fuso_horario` de `settings`.
+- **Tudo ou nada:** se uma tentativa ou nota entrar durante a conta, nada é gravado e
+  o comando pede para rodar de novo.
+- Aceita banco local ou remoto, e nunca escreve em `review_logs` nem em
+  `explanation_grades`.
 
 ### `materials` — Acervo (Biblioteca)
 
@@ -281,8 +299,9 @@ CHECKs por tipo (D-063): `(path IS NOT NULL) = (kind IN ('pdf','markdown'))`,
 `(url IS NOT NULL) = (kind IN ('video','link'))`, `body` só em `nota` e
 `markdown`, e obrigatório em `nota`. O `markdown` é o `.md` guardado até a Jane
 transformá-lo em JSON (D-028). Enviado pela tela, ele guarda o nome em `path` e
-o texto em `body` (D-036); citado por nome, só o `path`. Detalhes no ticket da
-Biblioteca. Extração de PDF e de link: fora do MVP.
+o texto em `body` (D-036); citado por nome, só o `path`. Quando o texto chega, o
+material citado é achado pelo caminho exato ou, se o nome veio sem pasta, pelo
+nome do arquivo, quando só um o usa; texto já guardado não é trocado (D-098). Extração de PDF e de link: fora do MVP.
 
 `UNIQUE (path)` e `UNIQUE (url)`. No SQLite, `NULL` não colide com `NULL`, então
 o UNIQUE só vale onde a coluna está preenchida. São a chave do **material
@@ -314,8 +333,9 @@ capítulo).
 ### `plans` e `plan_items` — o que o Gregor decidiu
 
 `plans`: `id`, `generated_at`, `mode` (`CHECK IN ('completa','curta')`),
-`params_json` (cópia dos params), `state_hash` (hash do snapshot, para
-reproduzir). O plano não se altera: `generated_at` faz o papel de `created_at`
+`params_json` (cópia dos params), `state_hash` (SHA-256 do snapshot com o dia no
+lugar da hora, do modo e dos params: o mesmo hash é o mesmo plano, que não se
+grava duas vezes; D-099). O plano não se altera: `generated_at` faz o papel de `created_at`
 e não há `updated_at` (D-063).
 
 `plan_items`: `id`, `plan_id` FK CASCADE, `block` (`CHECK BETWEEN 1 AND 4`),
@@ -324,7 +344,10 @@ e o tipo acompanha o número do bloco), `skill_id` FK RESTRICT, `item_ids_json`
 (`DEFAULT '[]'`), `minutes` (`>= 0`), `skipped` (0/1; blocos pulados ficam
 registrados), `reason_json` (obrigatório), `breakdown_json`, `scheduled_start`
 (preenchido pelo Planejar quando o evento é criado), `google_event_id` (idem),
-`done_at`, `created_at`, `updated_at`. Uma linha por item da sessão; bloco
+`done_at`, `created_at`, `updated_at`. Não há coluna para
+`learnMinutes` nem para o motivo do bloco: a sessão se refaz igual a partir do
+estado e do `generated_at`; num plano antigo, a leitura aparece só na frase do
+motivo. Uma linha por item da sessão; bloco
 pulado é uma linha sem Ofício: `CHECK ((skill_id IS NULL) = (skipped = 1))`
 (D-063). `UNIQUE (plan_id, block, position)`.
 
@@ -403,7 +426,8 @@ Cenário de desenvolvimento, nunca dado real:
 - `review_logs` simulando 3 semanas (`packages/db/src/seed-history.ts`): um
   Ofício Dominado (as 5 dimensões, com uma rodada de problemas e duas notas da
   Jane), dois Liberados, um com erro recente (reforço), um "precisa revisar" com
-  itens e cartões vencidos, e uma ofensiva de 7 dias, com recorde de 14.
+  itens e cartões vencidos, e uma ofensiva de 7 dias, com recorde de 14. A memória e
+  as provas saem dele pela conta do `memory:rebuild` (D-091).
 
 **Data de referência.** As tentativas são contadas em dias antes dela, ao
 meio-dia de São Paulo; só a última é relativa, 10 minutos antes. O comando usa a
@@ -428,13 +452,19 @@ rode os dois comandos. O seed nunca apaga.
 
 O seed é o fixture dos testes de `core` também (exportado como JSON em
 `packages/core/test/fixtures/seed.json`), para os dois lados usarem o mesmo
-estado.
+estado. `pnpm db:export-fixture` o refaz: semeia um banco em memória com a data
+fixa `2026-12-15T15:00:00.000Z`, monta o `StateSnapshot` com a consulta
+`queries/snapshot.ts` e grava o JSON. Não abre o banco de desenvolvimento. Mudou o
+seed ou a consulta, um teste do `db` falha até o fixture ser exportado de novo.
+
+A consulta deixa de fora o item arquivado (sai da fila), mas mantém as tentativas
+dele, que contam para a ofensiva e o XP.
 
 ## Consultas previstas (e seus índices)
 
 | Consulta | Índice |
 |---|---|
-| revisões vencidas: `memory_states WHERE due_at <= ?` | `memory_states(due_at)` |
+| revisões vencidas: `memory_states WHERE due_at < ?`, com o início de **amanhã** no fuso do usuário: vence por dia, não por hora (D-092) | `memory_states(due_at)` |
 | itens de um Ofício | `items(skill_id)` |
 | histórico de um item | `review_logs(item_id, reviewed_at)` |
 | histórico de um Ofício (domínio) | `review_logs(skill_id, reviewed_at)` |

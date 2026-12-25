@@ -95,7 +95,9 @@ não mexe no `depth`, porque o `depth` serve ao leque de cada matéria (D-053).
 
 Lido na fase Aprender, antes da primeira tentativa (D-052). Ler **não gera
 tentativa**: não dá XP, não conta para a ofensiva e não sobe domínio. Todos os
-campos são opcionais. Limites são **hipótese** (D-056).
+campos são opcionais. Limites são **hipótese** (D-056). Espaços e quebras de
+linha nas pontas de cada texto são retirados antes de contar o tamanho, e texto
+que fica vazio é recusado.
 
 | campo | tipo | regra |
 |---|---|---|
@@ -199,7 +201,8 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
 14. `program.name` igual ao de outro curso com ID diferente.
 15. Matéria já ligada a outro curso no banco e `program` com outro ID (nada
     muda de curso em silêncio).
-16. `study` acima dos limites (tamanho de texto ou número de entradas).
+16. `study` acima dos limites (tamanho de texto ou número de entradas), ou com
+    texto vazio ou só de espaços.
 17. Campo de dimensão fora da dimensão dele: `evidence` sem
     `dimension: "conceitual"`, `category` sem `"problemas"`, `expected_seconds`
     sem `"fluencia"`, `followup` ou `rubric` sem `"explicacao"`; ou o campo
@@ -216,6 +219,13 @@ skill: 8 a 15). Por isso o limite de itens por Ofício subiu (validação 8).
     silêncio).
 24. Item cujo ID já existe em outro Ofício.
 25. Item com `skill_id` que não existe no arquivo nem no banco.
+26. Item já respondido com `kind`, `dimension`, `category`, `evidence` ou
+    `expected_seconds` diferente do que está no banco: o XP, a revisão e as
+    provas são refeitos do histórico e mudariam. Crie outro item, com ID novo
+    (D-098). Corrigir enunciado, alternativas, resposta e explicação continua
+    valendo.
+27. Texto com caractere nulo ou metade de um emoji, em qualquer campo: o banco
+    não o guarda igual (D-103).
 
 Avisos (não recusam): Ofício sem `description`; `lane` repetido no mesmo
 `depth` e matéria (vai sobrepor na Árvore); item com `prompt` igual a outro;

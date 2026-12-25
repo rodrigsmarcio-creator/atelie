@@ -18,16 +18,21 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
-mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 3..5; confidence: 0..1; missing: ProofKind[] }
+problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
+mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
-schedule(card: MemoryCard | null, grade: Grade, now: ISODate) -> MemoryCard   // null = primeira revisão
-retrievability(card: MemoryCard, now: ISODate) -> 0..1
-needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate) -> boolean
+skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias
+findCycles(graph: ReadonlyMap<ULID, readonly ULID[]>) -> ULID[][]
+schedule(card: MemoryCard | null, grade: Grade, now: ISODate, timezone: string) -> MemoryCard   // null = primeira revisão
+retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
+gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
+needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
-xpOf(attempt: Attempt) -> number
-level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }
+xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
+totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
+level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca
@@ -44,6 +49,17 @@ Proibido dentro de `core`:
 - `Math.random()`. Se precisar de aleatoriedade (embaralhar itens dentro de um
   Ofício), receba um gerador com semente. A ordem dos Ofícios nunca é aleatória.
 - Leitura de variável de ambiente, de arquivo ou de rede.
+- O que depende do fuso ou do idioma da máquina: `getDate()`, `setHours()` e
+  parecidos, `toDateString()`, `toLocale*String()`, `localeCompare()`, `format()` sem data. Use
+  `Intl.DateTimeFormat` com o `timezone` recebido, e `<` e `>` para ordenar texto.
+- Importar `ts-fsrs` fora de `memory/fsrs-adapter.ts`.
+
+O lint barra tudo isso, também nos testes (D-082). Escapam dele, então não use: `toString`,
+`String()` e template com data (fuso da máquina), `Intl.Collator` sem idioma, data sem fuso vinda
+de variável,
+apelido (`const D = Date`) e `Intl.DateTimeFormat` sem `timeZone`. Nos testes,
+`expectDeterministic(fn, input)`, de `src/testing/`, confere que a mesma entrada
+dá a mesma saída e não é alterada.
 
 Isso existe para uma coisa só: reproduzir uma decisão. Quando o usuário perguntar
 "por que o programa me mandou estudar isso na terça", você precisa rodar a mesma
@@ -94,10 +110,14 @@ problemas ou explicação; conceitual e autonomia sempre se aplicam; D-043).
 Confiança = dimensões ÷ as que se aplicam, menos uma penalidade temporária por
 erro recente.
 
+- O reforço traz os errados de todos os Ofícios antes de qualquer vencido (D-107), e o
+  "Precisa revisar" conta por dia de calendário (D-108).
 - Erro **baixa a confiança**, nunca as dimensões, e põe o Ofício na fila de
   reforço (bloco 3). Só exercício errado conta; cartão "Errei" não (D-038).
 - Prova conquistada **nunca é removida**. O decaimento é o marcador "Precisa
   revisar", vindo do FSRS.
+- `correct: null` é a Explicação, que o app não corrige: nem acerto nem erro. Compare
+  com `=== false` para achar erro; `!correct` a trataria como erro (D-100).
 - Tentativas com `viewed_solution = true` nunca entram em domínio, em XP nem em
   erro (C-05). Elas contam para a ofensiva.
 - Não simplifique isso de novo sem decisão nova em `docs/06-decisoes.md` (D-022).
@@ -108,7 +128,7 @@ erro recente.
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
 com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não cabe
-entra como estudo parcial (D-038). O Gregor não escolhe horário (o Planejar cria **um** evento por
+entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP
@@ -118,8 +138,10 @@ sessão).
   proteção de dia perdido no MVP.
 - **XP:** só acerto válido em exercício, prova conquistada e cartão respondido.
   No cartão de alternativas o XP vem da **tentativa** (7, 5 e 3; esgotou, 0) e
-  no dissertativo é fixo (3) com o mínimo escrito; nunca da nota que o Márcio se
-  dá (D-043). Erro, solução vista e leitura não dão XP.
+  no dissertativo é fixo (3) com o mínimo escrito, mesmo com a nota Errei; nunca da
+  nota que o Márcio se dá (D-043). Erro, solução vista e leitura não dão XP;
+  a exceção é o erro que completa uma prova, que dá só o bônus dela (D-088). Em exercício, só
+  o primeiro acerto de cada item no dia paga os 10 (D-106).
 
 ## Provas
 
@@ -142,7 +164,7 @@ exigida pelo CI. Mínimo para qualquer alteração de regra:
 4. Determinismo: a mesma entrada com a mesma data dá exatamente a mesma saída.
 
 Ofensiva e XP têm casos próprios (virada do dia em São Paulo, dia perdido, erro
-sem XP). Use datas fixas nos testes. Se um teste precisa da data de hoje para
+sem XP, salvo o bônus da prova que ele completar, D-088). Use datas fixas nos testes. Se um teste precisa da data de hoje para
 passar, o teste está errado.
 
 ## Antes de encerrar

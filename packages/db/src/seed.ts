@@ -4,7 +4,9 @@ import { eq, getTableName, is, notInArray, or } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from './client';
+import { deriveMemory } from './derive-memory';
 import { parseImportFile, runImport } from './import';
+import { getSetting, parseTimezone, TIMEZONE_KEY } from './queries/settings';
 import * as schema from './schema';
 import { buildSeedHistory, contentImportedAt, seedId } from './seed-history';
 
@@ -119,12 +121,43 @@ export async function seedDatabase(db: Db, reference: string): Promise<SeedResul
     if (!result.ok) throw new Error(`${name} recusado: ${JSON.stringify(result.errors)}`);
   }
 
+  // A mesma conta do `memory:rebuild`, com o mesmo fuso: rodá-lo depois não muda nada.
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const derived = deriveMemory({
+    logs: history.reviewLogs.map((log) => {
+      const item = itemById.get(log.itemId);
+      if (item === undefined) throw new Error(`seed: item ${log.itemId} não está no conteúdo`);
+      return {
+        ...log,
+        item: {
+          kind: item.kind,
+          dimension: item.dimension ?? null,
+          evidence: item.evidence ?? null,
+          category: item.category ?? null,
+          expectedSeconds: item.expected_seconds ?? null,
+        },
+      };
+    }),
+    grades: history.explanationGrades.map((grade) => ({
+      ...grade,
+      importedAt: history.gradesImport.ranAt,
+    })),
+    skills: files.flatMap(({ data }) =>
+      data.skills.map((skill) => ({
+        id: skill.id,
+        notApplicable: skill.not_applicable ?? [],
+        provenKinds: [],
+      })),
+    ),
+    timezone: parseTimezone(await getSetting(db, TIMEZONE_KEY)),
+  });
+
   const batch: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
     db.insert(schema.reviewLogs).values(history.reviewLogs),
-    db.insert(schema.memoryStates).values(history.memoryStates),
+    db.insert(schema.memoryStates).values(derived.memoryStates),
     db.insert(schema.imports).values(history.gradesImport),
     db.insert(schema.explanationGrades).values(history.explanationGrades),
-    db.insert(schema.proofs).values(history.proofs),
+    db.insert(schema.proofs).values(derived.proofs),
   ];
   await db.batch(batch);
   return { status: 'criado', attempts: history.reviewLogs.length, items: items.length };

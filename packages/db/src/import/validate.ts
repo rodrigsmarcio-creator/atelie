@@ -1,14 +1,10 @@
+import { findCycles } from '@atelie/core';
 import type { Db } from '../client';
-import {
-  checkContentFile,
-  checkGradesFile,
-  type CheckIssue,
-  type CheckResult,
-  type ExistingContext,
-} from './check';
+import { checkContentFile, type CheckIssue, type CheckResult, type ExistingContext } from './check';
+import { loadGradesState, validateGrades } from './grades';
 import { citedMaterials } from './material';
 import type { ContentFile, ParsedImportFile } from './schema';
-import { loadImportState, type ImportState } from './state';
+import { loadImportState, type ImportState, type StateExam } from './state';
 
 // Conferência do arquivo contra o banco (docs/09-schema-importacao.md). Soma o
 // que o `check.ts` já confere sozinho (ID repetido, quantidade de itens, avisos)
@@ -16,48 +12,20 @@ import { loadImportState, type ImportState } from './state';
 // nome. `validateContent` é pura sobre o estado lido; só `validateImportFile`
 // toca no banco, e só para ler.
 
-// Ciclos do grafo (componentes fortemente conectados de Tarjan com mais de um
-// Ofício, ou um Ofício que aponta para si).
-function findCycles(graph: ReadonlyMap<string, readonly string[]>): string[][] {
-  let counter = 0;
-  const order = new Map<string, number>();
-  const low = new Map<string, number>();
-  const onStack = new Set<string>();
-  const stack: string[] = [];
-  const cycles: string[][] = [];
-
-  const visit = (node: string): void => {
-    const own = counter;
-    counter += 1;
-    order.set(node, own);
-    low.set(node, own);
-    stack.push(node);
-    onStack.add(node);
-
-    for (const next of graph.get(node) ?? []) {
-      if (!order.has(next)) {
-        visit(next);
-        low.set(node, Math.min(low.get(node) ?? own, low.get(next) ?? own));
-      } else if (onStack.has(next)) {
-        low.set(node, Math.min(low.get(node) ?? own, order.get(next) ?? own));
-      }
-    }
-
-    if (low.get(node) !== own) return;
-    const component: string[] = [];
-    for (let member = stack.pop(); member !== undefined; member = stack.pop()) {
-      onStack.delete(member);
-      component.push(member);
-      if (member === node) break;
-    }
-    const selfLoop = (graph.get(node) ?? []).includes(node);
-    if (component.length > 1 || selfLoop) cycles.push(component);
-  };
-
-  for (const node of graph.keys()) {
-    if (!order.has(node)) visit(node);
-  }
-  return cycles;
+/**
+ * Os campos de prova que o arquivo mudaria num item que já existe. O XP, a revisão e as
+ * provas são refeitos do histórico com os valores atuais do item: trocar um deles mudaria o
+ * passado (D-098).
+ */
+export function changedExamFields(item: ContentFile['items'][number], exam: StateExam): string[] {
+  const pairs: [name: string, next: unknown, current: unknown][] = [
+    ['kind', item.kind, exam.kind],
+    ['dimension', item.dimension ?? null, exam.dimension],
+    ['category', item.category ?? null, exam.category],
+    ['evidence', item.evidence ?? null, exam.evidence],
+    ['expected_seconds', item.expected_seconds ?? null, exam.expectedSeconds],
+  ];
+  return pairs.filter(([, next, current]) => next !== current).map(([name]) => name);
 }
 
 function checkAgainstDatabase(file: ContentFile, state: ImportState): CheckIssue[] {
@@ -172,6 +140,16 @@ function checkAgainstDatabase(file: ContentFile, state: ImportState): CheckIssue
         message: `o ID já é de um item de outro Ofício (${owner})`,
       });
     }
+    // 26: item já respondido não muda de tipo nem de papel nas provas.
+    const exam = state.itemExams.get(item.id);
+    if (exam?.answered === true) {
+      for (const field of changedExamFields(item, exam)) {
+        errors.push({
+          path: `items[${i}].${field}`,
+          message: `o item já foi respondido, e mudar "${field}" alteraria o histórico; crie outro item, com ID novo`,
+        });
+      }
+    }
     // 25: o Ofício do item existe no arquivo ou no banco.
     if (!fileSkills.has(item.skill_id) && !state.skills.has(item.skill_id)) {
       errors.push({
@@ -268,22 +246,10 @@ export function validateContent(file: ContentFile, state: ImportState): CheckRes
   return { errors: [...base.errors, ...checkAgainstDatabase(file, state)], warnings };
 }
 
-// Lê o banco e confere o arquivo, sem gravar nada. Arquivo de notas: confere só o
-// arquivo, porque a importação das notas ainda não existe (sem ticket).
+// Lê o banco e confere o arquivo, de conteúdo ou de notas, sem gravar nada.
 export async function validateImportFile(db: Db, file: ParsedImportFile): Promise<CheckResult> {
   if (file.type === 'notas_explicacao') {
-    const result = checkGradesFile(file.data);
-    return {
-      errors: result.errors,
-      warnings: [
-        ...result.warnings,
-        {
-          path: '',
-          message:
-            'a conferência das notas contra o banco (tentativa existente, nota já importada) ainda não existe: importação de notas ainda não implementada',
-        },
-      ],
-    };
+    return validateGrades(file.data, await loadGradesState(db, file.data));
   }
   return validateContent(file.data, await loadImportState(db, file.data));
 }

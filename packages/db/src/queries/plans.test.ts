@@ -1,0 +1,128 @@
+import { planSession } from '@atelie/core';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { planItems, plans, reviewLogs, skills } from '../schema';
+import { seedDatabase } from '../seed';
+import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
+import { getDaySession } from './plans';
+import { getStateSnapshot } from './snapshot';
+
+const NOW = '2026-12-15T15:00:00.000Z';
+const LATER = '2026-12-16T02:59:00.000Z'; // 23h59 do mesmo dia em São Paulo
+const TOMORROW = '2026-12-16T03:00:00.000Z';
+
+let db: Awaited<ReturnType<typeof openMigratedDrizzle>>;
+beforeEach(async () => {
+  db = await openMigratedDrizzle();
+  await seedDatabase(db, NOW);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  db.$client.close();
+});
+
+const savedPlans = () => db.select().from(plans);
+const savedItems = () => db.select().from(planItems).orderBy(planItems.block, planItems.position);
+
+test('grava uma linha por item, e o bloco pulado como linha sem Ofício', async () => {
+  const session = await getDaySession(db, NOW, 'completa');
+  const { planId, ...rest } = session;
+  expect(rest).toEqual(
+    planSession(await getStateSnapshot(db, NOW, 'America/Sao_Paulo'), 'completa'),
+  );
+
+  const [plan] = await savedPlans();
+  expect(plan).toMatchObject({ id: planId, generatedAt: NOW, mode: 'completa' });
+  expect(plan?.paramsJson).toEqual(session.params);
+  const expected = session.blocks.flatMap<object>((block) =>
+    block.skipped
+      ? [{ block: block.block, skillId: null, skipped: true, reasonJson: block.reason }]
+      : block.items.map((item) => ({
+          block: block.block,
+          skillId: item.skillId,
+          skipped: false,
+          itemIdsJson: item.itemIds,
+          minutes: item.minutes,
+          reasonJson: item.reason,
+          breakdownJson: item.breakdown,
+        })),
+  );
+  expect(await savedItems()).toMatchObject(expected);
+});
+
+test('banco sem conteúdo: 4 linhas puladas', async () => {
+  const empty = await openMigratedDrizzle();
+  await getDaySession(empty, NOW, 'curta');
+  const rows = await empty.select().from(planItems);
+  expect(rows.map(({ skipped, minutes }) => [skipped, minutes])).toEqual(Array(4).fill([true, 0]));
+  empty.$client.close();
+});
+
+test('no mesmo dia e sem mudança, devolve o mesmo plano, com a leitura e os motivos', async () => {
+  await db.update(skills).set({ studyExplanation: 'Texto de estudo.' });
+  const first = await getDaySession(db, NOW, 'completa');
+  expect(await getDaySession(db, LATER, 'completa')).toEqual(first);
+  expect(await savedPlans()).toHaveLength(1);
+});
+
+test('o plano vale para o dia: o erro que sai da janela no meio dele não o muda', async () => {
+  // Erro de 01/12 às 18h: ainda pesa ao meio-dia do dia 15, e não mais às 23h59.
+  await db.$client.execute(
+    "UPDATE review_logs SET reviewed_at = '2026-12-01T21:00:00.000Z' WHERE id IN (SELECT id FROM review_logs WHERE correct = 0 ORDER BY reviewed_at DESC LIMIT 1)",
+  );
+  const state = await getStateSnapshot(db, LATER, 'America/Sao_Paulo');
+  const first = await getDaySession(db, NOW, 'completa');
+  expect(planSession(state, 'completa').blocks).not.toEqual(first.blocks);
+  expect(await getDaySession(db, LATER, 'completa')).toEqual(first);
+});
+
+test('plano novo no dia seguinte, em outro modo e depois de uma tentativa', async () => {
+  const ids = [(await getDaySession(db, NOW, 'completa')).planId];
+  ids.push((await getDaySession(db, NOW, 'curta')).planId);
+  const [log] = await db.select().from(reviewLogs).limit(1);
+  await insertRow(db.$client, 'review_logs', {
+    ...baseRows.review_logs,
+    id: 'nova',
+    item_id: log?.itemId ?? '',
+    skill_id: log?.skillId ?? '',
+    reviewed_at: NOW,
+  });
+  ids.push((await getDaySession(db, LATER, 'completa')).planId);
+  ids.push((await getDaySession(db, TOMORROW, 'completa')).planId);
+  expect(new Set(ids).size).toBe(4);
+  expect(await savedPlans()).toHaveLength(4);
+});
+
+test('duas chamadas juntas: a que grava depois encontra o plano da outra', async () => {
+  const batch = db.batch.bind(db) as (...args: unknown[]) => Promise<never>;
+  let winner: Awaited<ReturnType<typeof getDaySession>> | undefined;
+  let calls = 0;
+  vi.spyOn(db, 'batch').mockImplementation((async (...args: unknown[]) => {
+    calls += 1;
+    // A 1ª é a leitura do estado; antes da 2ª, a gravação, a outra chamada passa inteira.
+    if (calls === 2) winner = await getDaySession(db, NOW, 'completa');
+    return batch(...args);
+  }) as never);
+  const loser = await getDaySession(db, LATER, 'completa');
+  expect(calls).toBe(4); // as duas leram e as duas tentaram gravar
+  expect(loser).toEqual(winner);
+  expect(await savedPlans()).toHaveLength(1);
+  const items = await savedItems();
+  expect(new Set(items.map((item) => item.planId))).toEqual(new Set([winner?.planId]));
+
+  vi.restoreAllMocks();
+  await db.delete(plans);
+  const both = await Promise.all([1, 2].map(() => getDaySession(db, NOW, 'completa')));
+  expect(both[0]).toEqual(both[1]);
+  expect(await savedPlans()).toHaveLength(1);
+});
+
+test('falha no meio da gravação: nem o plano fica', async () => {
+  await db.$client.execute(
+    `CREATE TRIGGER falha BEFORE INSERT ON plan_items WHEN NEW.block = 4
+     BEGIN SELECT RAISE(ABORT, 'parou'); END`,
+  );
+  await expect(getDaySession(db, NOW, 'completa')).rejects.toThrow();
+  expect(await savedPlans()).toEqual([]);
+  expect(await db.select().from(planItems).where(eq(planItems.block, 1))).toEqual([]);
+});

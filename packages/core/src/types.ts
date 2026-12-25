@@ -28,6 +28,24 @@ export interface SkillState {
   proofs: Proof[]; // provas conquistadas (derivado de review_logs)
   errors: ISODate[]; // exercícios válidos errados (para o reforço); cartão não entra
   estimatedMinutes: number; // 10–40, vem do conteúdo
+  hasStudy: boolean; // tem texto de estudo, lido na fase Aprender (D-056)
+}
+
+// Retorno de mastery: quanto do Ofício foi provado, e quanto confiar nisso.
+export interface Mastery {
+  dimensions: number; // 0 a 5, só as que se aplicam
+  applicable: number; // 2 a 5: 5 menos as que a Jane marcou "não se aplica"
+  confidence: number; // 0 a 1
+  missing: ProofKind[]; // o que falta para Dominado
+  reason: string[];
+}
+
+// Estado do Ofício na Árvore. "Precisa revisar" é um marcador à parte, não um estado.
+export type SkillStatus = 'bloqueado' | 'disponivel' | 'em_pratica' | 'liberado' | 'dominado';
+
+export interface SkillStatusResult {
+  status: SkillStatus;
+  reason: string[];
 }
 
 export type ItemKind = 'multipla_escolha' | 'cartao' | 'aberta';
@@ -65,6 +83,8 @@ export interface MemoryItem {
 export interface SubjectState {
   id: ULID;
   weight: number; // 0–100, soma 100
+  // Encerrada: a sessão não agenda nada dela, mas os Ofícios valem como pré-requisito.
+  archived: boolean;
 }
 
 // Uma tentativa registrada (de review_logs).
@@ -72,12 +92,13 @@ export interface Attempt {
   skillId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação: o app não corrige, então não é acerto nem erro
   viewedSolution: boolean;
   kind: 'exercicio' | 'cartao';
   grade: Grade | null; // só em cartão
   cardTry: 1 | 2 | 3 | null; // tentativas usadas; null em exercício e em cartão dissertativo
   writtenChars: number; // tamanho da resposta sem espaços nas pontas; 0 se não escreveu
+  roundId: ULID | null; // rodada da Resolução de problemas
   proofsEarned: ProofKind[]; // provas que esta tentativa conquistou
 }
 
@@ -99,7 +120,7 @@ export interface ReviewHistoryEntry {
   reviewLogId: ULID;
   itemId: ULID;
   at: ISODate;
-  correct: boolean;
+  correct: boolean | null; // null = Explicação, como em Attempt
   viewedSolution: boolean;
   answerMs: number;
   reasoningChars: number; // tamanho do raciocínio sem espaços nas pontas; 0 se não escreveu
@@ -121,6 +142,20 @@ export interface EarnedProof {
   reviewLogId: ULID;
 }
 
+// Retorno de streak: a ofensiva, em dias seguidos.
+export interface Streak {
+  current: number; // termina hoje, ou ontem se hoje ainda não tem tentativa
+  best: number; // o recorde
+  activeToday: boolean;
+}
+
+// Retorno de level: a barra é xpInLevel / (xpInLevel + xpToNext).
+export interface Level {
+  level: number; // começa em 1
+  xpInLevel: number; // já ganho neste nível
+  xpToNext: number; // o que falta para o próximo, não o custo do nível
+}
+
 // Gerador com semente, em [0, 1). Só embaralha itens dentro de um Ofício.
 export type Rng = () => number;
 
@@ -131,6 +166,8 @@ export interface SessionItem {
   skillId: ULID;
   itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
   minutes: number;
+  // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
+  learnMinutes: number;
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
@@ -151,5 +188,6 @@ export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
+  reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { createDb, type Db } from '../client';
 import { readDatabaseEnv } from '../migrate';
+import { messageOf } from '../rebuild-memory';
 import type { CheckIssue } from './check';
 import { runImport } from './run';
 import { parseImportFile } from './schema';
@@ -110,6 +111,14 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     const { summary } = result;
     for (const issue of summary.warnings) io.out(formatIssue('AVISO', issue));
+    if (summary.type === 'notas_explicacao') {
+      const { inserted, skipped } = summary.grades;
+      io.out(`Notas: ${inserted} novas, ${skipped} já importadas.`);
+      for (const { name } of summary.proofs) io.out(`Prova Explicação conquistada: "${name}".`);
+      if (summary.proofs.length === 0) io.out('Nenhuma prova nova.');
+      io.out(`Importação ${summary.importId} registrada.`);
+      return 0;
+    }
     io.out(
       `Matéria "${summary.subject.name}": ${summary.subject.created ? 'nova' : 'já existia'}.`,
     );
@@ -125,6 +134,9 @@ export async function runCli(args: readonly string[], io: CliIo): Promise<number
     }
     io.out(`Importação ${summary.importId} registrada.`);
     return 0;
+  } catch (error) {
+    io.err(`${messageOf(error)} Nada foi gravado.`);
+    return 1;
   } finally {
     database.close();
   }

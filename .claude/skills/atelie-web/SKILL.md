@@ -115,8 +115,14 @@ no servidor; o componente não calcula domínio.
 ## Rotas (`app/api`)
 
 - Validação Zod na entrada; erro em formato único `{ error: { code, message } }`.
+  Use `rota`, `conferir` e `lerCorpoJson` de `apps/web/lib/api-erro.ts` e
+  `api-pedido.ts`: elas já cuidam de 503, 500, origem, tipo e tamanho do corpo
+  (D-097). A lista das rotas está em `docs/01-arquitetura.md`.
 - `POST /api/review` é a única porta de evidência; `POST /api/import` a única
   de conteúdo. Nenhuma outra rota escreve em `review_logs`, `skills` ou `items`.
+- Resposta (D-101, D-102): a tela cria o ULID (`id`) uma vez por tentativa e o repete no
+  reenvio; manda a alternativa marcada em `choices`, e não se acertou. Os problemas da
+  rodada vêm de `GET /api/round`; recusa `rodada_invalida` pede para buscá-la de novo.
 - Paginação em toda coleção que cresce.
 - Login obrigatório a partir do deploy (D-035; biblioteca definida no ATL-22), sem CORS aberto: só mesma origem.
 - Segredo do Google nunca vai para o cliente nem para o Git.

@@ -1,52 +1,57 @@
-import { getSetting, setSetting } from '@atelie/db';
+import { getSetting, getTimezone, parseTimezone, setSettings, TIMEZONE_KEY } from '@atelie/db';
 import { z } from 'zod';
-import { respostaErro } from '../../../lib/api-erro';
+import { PedidoRecusado, rota } from '../../../lib/api-erro';
+import { conferir, lerCorpoJson } from '../../../lib/api-pedido';
 import { abrirBanco } from '../../../lib/banco';
 import { CHAVE_TEMA } from '../../../lib/tema-servidor';
-import { TEMAS, temaOuPadrao } from '../../../lib/temas';
+import { ehTema, TEMAS, temaOuPadrao } from '../../../lib/temas';
 
-// Só a paleta por enquanto (ATL-78). O ATL-83 acrescenta as outras chaves (fuso horário etc.).
-// Mesma origem apenas: não há cabeçalho CORS. O login (ATL-85) protege esta rota depois.
+// O login (ATL-85) protege esta rota depois.
 export const dynamic = 'force-dynamic';
 
-const entrada = z.strictObject({
-  tema: z.enum(TEMAS.map((t) => t.id) as [string, ...string[]]),
-});
+const entrada = z
+  .strictObject({ [CHAVE_TEMA]: z.unknown(), [TIMEZONE_KEY]: z.unknown() })
+  .partial();
 
-export async function GET(): Promise<Response> {
+async function lerConfiguracao(): Promise<Response> {
+  const db = await abrirBanco();
+  return Response.json({
+    tema: temaOuPadrao(await getSetting(db, CHAVE_TEMA)),
+    fuso_horario: await getTimezone(db),
+  });
+}
+
+function conferirFuso(valor: unknown): string {
   try {
-    const tema = temaOuPadrao(await getSetting(await abrirBanco(), CHAVE_TEMA));
-    return Response.json({ tema });
-  } catch (erro) {
-    console.error('GET /api/settings falhou.', erro);
-    return respostaErro(
-      500,
-      'banco_indisponivel',
-      'Não consegui ler a configuração. Tente de novo.',
+    return parseTimezone(valor);
+  } catch {
+    throw new PedidoRecusado(
+      400,
+      'fuso_invalido',
+      'Escolha um fuso válido, como America/Sao_Paulo.',
     );
   }
 }
 
-export async function PUT(request: Request): Promise<Response> {
-  let corpo: unknown;
-  try {
-    corpo = await request.json();
-  } catch {
-    return respostaErro(400, 'json_invalido', 'O corpo do pedido precisa ser um JSON.');
-  }
-  const lido = entrada.safeParse(corpo);
-  if (!lido.success) {
-    if (lido.error.issues.some((problema) => problema.code === 'unrecognized_keys')) {
-      return respostaErro(400, 'campo_desconhecido', 'O pedido aceita só o campo "tema".');
+export function GET(request: Request): Promise<Response> {
+  return rota(request, 'GET /api/settings', lerConfiguracao);
+}
+
+// Aceita uma configuração ou as duas; a que não veio fica como está.
+export function PUT(request: Request): Promise<Response> {
+  return rota(request, 'PUT /api/settings', async () => {
+    const { tema, fuso_horario: fuso } = conferir(entrada, await lerCorpoJson(request));
+    if (tema === undefined && fuso === undefined) {
+      throw new PedidoRecusado(400, 'entrada_invalida', 'Mande "tema", "fuso_horario" ou os dois.');
     }
-    const validas = TEMAS.map((t) => t.id).join(', ');
-    return respostaErro(400, 'tema_invalido', `Escolha uma paleta válida: ${validas}.`);
-  }
-  try {
-    await setSetting(await abrirBanco(), CHAVE_TEMA, lido.data.tema);
-    return Response.json({ tema: lido.data.tema });
-  } catch (erro) {
-    console.error('PUT /api/settings falhou.', erro);
-    return respostaErro(500, 'banco_indisponivel', 'Não consegui salvar a paleta. Tente de novo.');
-  }
+    if (tema !== undefined && !ehTema(tema)) {
+      const validas = TEMAS.map((t) => t.id).join(', ');
+      throw new PedidoRecusado(400, 'tema_invalido', `Escolha uma paleta válida: ${validas}.`);
+    }
+    await setSettings(await abrirBanco(), {
+      ...(tema === undefined ? {} : { [CHAVE_TEMA]: tema }),
+      ...(fuso === undefined ? {} : { [TIMEZONE_KEY]: conferirFuso(fuso) }),
+    });
+    return lerConfiguracao();
+  });
 }

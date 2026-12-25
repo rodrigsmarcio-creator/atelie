@@ -1,0 +1,354 @@
+import { describe, expect, test } from 'vitest';
+import fixture from '../../test/fixtures/seed.json';
+import * as params from '../params';
+import {
+  ALL_PROOFS,
+  makeAttempt,
+  makeItem,
+  makeSkill,
+  makeState,
+  NOW,
+  seededRng,
+} from '../testing/builders';
+import type { BlockKind, DaySession, SessionBlock, StateSnapshot } from '../types';
+import { planSession } from './session';
+
+const seed = fixture as StateSnapshot;
+const YESTERDAY = '2026-12-14T15:00:00.000Z';
+const tried = [makeAttempt('x', '2026-12-01T15:00:00.000Z')]; // já não é usuário novo
+
+function blockOf(session: DaySession, kind: BlockKind): SessionBlock {
+  const block = session.blocks.find((candidate) => candidate.kind === kind);
+  if (block === undefined) throw new Error(`sem o bloco ${kind}`);
+  return block;
+}
+const itemIdsOf = (block: SessionBlock) => block.items.flatMap((item) => item.itemIds);
+
+// "Regra da cadeia 25: ..." para ler a sessão do seed como uma tabela.
+const nameOf = new Map(seed.skills.map((skill) => [skill.id, skill.name]));
+const table = (session: DaySession) =>
+  session.blocks.map((block) => [
+    block.kind,
+    block.minutes,
+    block.items.map((item) => [
+      nameOf.get(item.skillId),
+      item.minutes,
+      item.itemIds.map((id) => id.slice(-3)),
+    ]),
+  ]);
+
+describe('com o seed', () => {
+  const practice = {
+    review: ['revisao_previa', 6, [['Endereço IPv4 e máscara', 6, ['I01', 'I02', 'I03']]]],
+    reinforcement: ['reforco', 2, [['Máximos e mínimos', 2, ['I02']]]],
+    cards: ['cartoes', 3, [['Endereço IPv4 e máscara', 3, ['I08', 'I09']]]],
+  };
+
+  test('Completa', () => {
+    const session = planSession(seed, 'completa');
+    expect(table(session)).toEqual([
+      practice.review,
+      [
+        'materia_nova',
+        50,
+        [
+          ['Regra do produto e do quociente', 25, []],
+          ['Regra da cadeia', 25, []],
+        ],
+      ],
+      practice.reinforcement,
+      practice.cards,
+    ]);
+    expect(session).toMatchObject({
+      generatedAt: seed.now,
+      mode: 'completa',
+      reason: ['61 min em 4 blocos'],
+    });
+    expect(blockOf(session, 'revisao_previa')).toMatchObject({
+      reason: ['3 exercícios em 1 Ofício'],
+      items: [
+        {
+          reason: ['3 exercícios vencidos há até 17 dias'],
+          breakdown: { preRequisito: 0, diasDeAtraso: 17, vencidos: 3 },
+        },
+      ],
+    });
+  });
+
+  test('Curta', () => {
+    expect(table(planSession(seed, 'curta'))).toEqual([
+      practice.review,
+      ['materia_nova', 25, [['Regra do produto e do quociente', 25, []]]],
+      practice.reinforcement,
+      practice.cards,
+    ]);
+  });
+});
+
+describe('bloco 2', () => {
+  const minutesOf = (state: StateSnapshot, mode: 'completa' | 'curta') =>
+    blockOf(planSession(state, mode), 'materia_nova').items.map((i) => [i.skillId, i.minutes]);
+
+  test('estudo parcial só para o primeiro que não cabe', () => {
+    const skills = [
+      makeSkill({ id: 'A', estimatedMinutes: 40 }),
+      makeSkill({ id: 'B', estimatedMinutes: 10 }),
+    ];
+    const state = makeState({ skills, attempts: tried });
+    expect(minutesOf(state, 'curta')).toEqual([['A', 25]]);
+    expect(blockOf(planSession(state, 'curta'), 'materia_nova').items[0]?.reason).toContain(
+      'estudo parcial: 25 de 40 min',
+    );
+    expect(minutesOf(state, 'completa')).toEqual([
+      ['A', 40],
+      ['B', 10],
+    ]);
+  });
+
+  test('sobrando tempo, entra o próximo que caiba, e não o próximo da ordem', () => {
+    const skills = [30, 25, 20].map((estimatedMinutes, i) =>
+      makeSkill({ id: `S${i}`, estimatedMinutes }),
+    );
+    expect(minutesOf(makeState({ skills, attempts: tried }), 'completa')).toEqual([
+      ['S0', 30],
+      ['S2', 20],
+    ]);
+  });
+
+  describe('usuário novo: um Ofício de cada matéria, sem passar do teto', () => {
+    const subjects = [
+      { id: 'materia', weight: 60, archived: false },
+      { id: 'leve', weight: 40, archived: false },
+    ];
+    const newcomer = (first: number, second: number, extra = 40) =>
+      makeState({
+        subjects,
+        skills: [
+          makeSkill({ id: 'A1', estimatedMinutes: first }),
+          makeSkill({ id: 'A2', estimatedMinutes: extra }),
+          makeSkill({ id: 'B1', subjectId: 'leve', estimatedMinutes: second }),
+        ],
+      });
+
+    test('cabem: entram inteiros, e depois os demais', () => {
+      expect(minutesOf(newcomer(20, 15, 15), 'completa')).toEqual([
+        ['A1', 20],
+        ['B1', 15],
+        ['A2', 15],
+      ]);
+    });
+
+    test('não cabem: tempo repartido, e quem precisa de menos cede a sobra', () => {
+      expect(minutesOf(newcomer(40, 15), 'completa')).toEqual([
+        ['A1', 35],
+        ['B1', 15],
+      ]);
+      expect(minutesOf(newcomer(30, 30), 'curta')).toEqual([
+        ['A1', 13],
+        ['B1', 12],
+      ]);
+    });
+
+    test('mais matérias que minutos: as primeiras da ordem, com 1 minuto cada', () => {
+      const many = Array.from({ length: 30 }, (_, i) => `m${String(i).padStart(2, '0')}`);
+      const state = makeState({
+        subjects: many.map((id) => ({ id, weight: 1, archived: false })),
+        skills: many.map((id) => makeSkill({ id, subjectId: id })),
+      });
+      expect(minutesOf(state, 'curta')).toEqual(many.slice(0, 25).map((id) => [id, 1]));
+    });
+  });
+});
+
+describe('revisão, reforço e cartões', () => {
+  const due = (n: number, overrides: Parameters<typeof makeItem>[1] = {}) =>
+    Array.from({ length: n }, (_, i) =>
+      makeItem(`i${String(i).padStart(2, '0')}`, { dueAt: YESTERDAY, ...overrides }),
+    );
+
+  test('o pré-requisito do bloco 2 é revisado antes do mais atrasado', () => {
+    const state = makeState({
+      skills: [
+        makeSkill({ id: 'V', proofs: ALL_PROOFS }),
+        makeSkill({ id: 'P', proofs: ALL_PROOFS }),
+        makeSkill({ id: 'N', prereqIds: ['P'], estimatedMinutes: 40 }),
+        makeSkill({ id: 'O', prereqIds: ['V'], estimatedMinutes: 40 }),
+      ],
+      memory: [
+        makeItem('v', { skillId: 'V', dueAt: '2026-12-06T15:00:00.000Z' }),
+        makeItem('p', { skillId: 'P', dueAt: YESTERDAY }),
+      ],
+      attempts: tried,
+    });
+    const review = blockOf(planSession(state, 'completa'), 'revisao_previa');
+    expect(review.items.map((item) => item.skillId)).toEqual(['P', 'V']);
+  });
+
+  test.each<['completa' | 'curta', number, number]>([
+    ['completa', 15, 30],
+    ['curta', 7, 14],
+  ])('reforço na %s: para no teto dele', (mode, items, minutes) => {
+    const wrong = Array.from({ length: 20 }, (_, i) => `e${String(i).padStart(2, '0')}`);
+    const state = makeState({
+      skills: [makeSkill({ proofs: ALL_PROOFS, errors: [YESTERDAY] })],
+      memory: wrong.map((id) => makeItem(id)),
+      attempts: wrong.map((id) => makeAttempt(id, YESTERDAY, { correct: false })),
+    });
+    const block = blockOf(planSession(state, mode), 'reforco');
+    expect([itemIdsOf(block).length, block.minutes]).toEqual([items, minutes]);
+  });
+
+  test('Ofício com errado e vencido aparece duas vezes, e conta como um', () => {
+    const state = makeState({
+      skills: [makeSkill({ proofs: ALL_PROOFS, errors: [YESTERDAY] })],
+      memory: [
+        makeItem('errado'),
+        ...Array.from({ length: 12 }, (_, i) =>
+          makeItem(`v${String(i).padStart(2, '0')}`, { dueAt: YESTERDAY }),
+        ),
+      ],
+      attempts: [makeAttempt('errado', YESTERDAY, { correct: false })],
+    });
+    const block = blockOf(planSession(state, 'completa'), 'reforco');
+    expect(block.items.map((item) => item.itemIds.length)).toHaveLength(2);
+    expect(block.reason[0]).toContain('em 1 Ofício');
+  });
+
+  test('o que não coube no bloco 1 vai para o reforço, se "Precisa revisar", sem repetir', () => {
+    const state = (proofs: 'autonomia'[]) =>
+      makeState({
+        skills: [makeSkill({ proofs })],
+        // Vencidos há 20 dias: a recuperabilidade fica abaixo da meta.
+        memory: due(10, { dueAt: '2026-11-25T15:00:00.000Z' }),
+        attempts: tried,
+      });
+    const session = planSession(state(['autonomia']), 'completa');
+    const review = blockOf(session, 'revisao_previa');
+    expect(review).toMatchObject({
+      minutes: 14,
+      reason: ['7 exercícios em 1 Ofício', '3 exercícios de fora, pelo tempo do bloco'],
+    });
+    expect(review.items[0]?.reason).toContain('entram 7 de 10, pelo tempo do bloco');
+    expect(itemIdsOf(blockOf(session, 'reforco'))).toEqual(['i07', 'i08', 'i09']);
+    // Sem prova não há marcador: espera a próxima sessão.
+    expect(blockOf(planSession(state([]), 'completa'), 'reforco').skipped).toBe(true);
+  });
+
+  test('com mais vencidos que o teto, o sorteio não muda quem entra', () => {
+    const state = makeState({
+      skills: [makeSkill()],
+      memory: [
+        ...due(12),
+        ...due(20, { kind: 'cartao' }).map((c) => ({ ...c, itemId: `c${c.itemId}` })),
+      ],
+      attempts: tried,
+    });
+    for (const kind of ['revisao_previa', 'cartoes'] as const) {
+      const plain = itemIdsOf(blockOf(planSession(state, 'completa'), kind));
+      expect(plain).toHaveLength(kind === 'cartoes' ? 13 : 7);
+      const orders = [1, 2, 3, 4, 5].map((n) =>
+        itemIdsOf(blockOf(planSession(state, 'completa', seededRng(n)), kind)),
+      );
+      for (const order of orders) expect([...order].sort()).toEqual(plain);
+      expect(new Set(orders.map((order) => order.join())).size).toBeGreaterThan(1);
+    }
+  });
+
+  test('acertado hoje fica fora dos blocos 1, 3 e 4', () => {
+    const wrongYesterday = makeAttempt('e', YESTERDAY, { correct: false });
+    const state = makeState({
+      skills: [makeSkill({ errors: [YESTERDAY] })],
+      memory: [
+        makeItem('a', { dueAt: NOW }),
+        makeItem('e'),
+        makeItem('c', { dueAt: NOW, kind: 'cartao' }),
+      ],
+      attempts: [wrongYesterday],
+    });
+    const practiced = (session: DaySession) =>
+      (['revisao_previa', 'reforco', 'cartoes'] as const).map((k) =>
+        itemIdsOf(blockOf(session, k)),
+      );
+    expect(practiced(planSession(state, 'completa'))).toEqual([['a'], ['e'], ['c']]);
+
+    const at = '2026-12-15T14:00:00.000Z';
+    const after = {
+      ...state,
+      attempts: [
+        wrongYesterday,
+        makeAttempt('a', at),
+        makeAttempt('e', at),
+        makeAttempt('c', at, { kind: 'cartao', grade: 3, cardTry: 1 }),
+      ],
+    };
+    expect(practiced(planSession(after, 'completa'))).toEqual([[], [], []]);
+  });
+
+  test('minutos inteiros, que somam o bloco e não passam do teto', () => {
+    const skills = ['A', 'B', 'C', 'D', 'E'].map((id) => makeSkill({ id }));
+    const memory = skills.flatMap(({ id }) =>
+      ['1', '2', '3'].map((n) =>
+        makeItem(`${id}${n}`, { skillId: id, kind: 'cartao', dueAt: YESTERDAY }),
+      ),
+    );
+    const cards = blockOf(planSession(makeState({ skills, memory }), 'completa'), 'cartoes');
+    // 13 cartões × 1,5 = 19,5.
+    expect(cards.items.map((item) => item.minutes)).toEqual([5, 4, 5, 4, 2]);
+    expect(cards.minutes).toBe(20);
+  });
+
+  test('matéria arquivada: nada agendado, mas vale como pré-requisito', () => {
+    const state = makeState({
+      subjects: [
+        { id: 'materia', weight: 50, archived: false },
+        { id: 'velha', weight: 50, archived: true },
+      ],
+      skills: [
+        makeSkill({
+          id: 'V',
+          subjectId: 'velha',
+          proofs: ['conceitual', 'autonomia'],
+          errors: [YESTERDAY],
+        }),
+        makeSkill({ id: 'N', prereqIds: ['V'] }),
+      ],
+      memory: [
+        makeItem('v1', { skillId: 'V', dueAt: YESTERDAY }),
+        makeItem('v2', { skillId: 'V', dueAt: YESTERDAY, kind: 'cartao' }),
+        makeItem('v3', { skillId: 'V' }),
+      ],
+      attempts: [makeAttempt('v3', YESTERDAY, { skillId: 'V', correct: false })],
+    });
+    const { blocks } = planSession(state, 'completa');
+    expect(blocks.map((block) => block.skipped)).toEqual([true, false, true, true]);
+    expect(blocks[1]?.items.map((item) => item.skillId)).toEqual(['N']);
+  });
+});
+
+test('params leva todos os números, numa cópia independente', () => {
+  const session = planSession(makeState(), 'completa');
+  expect(session.params).toEqual({ ...params });
+  (session.params.BLOCK_MINUTES_FULL as Record<string, number>).cartoes = 999;
+  expect(params.BLOCK_MINUTES_FULL.cartoes).toBe(20);
+});
+
+test('com prova em tudo que se aplica, o Ofício não volta ao bloco 2', () => {
+  const skills = [makeSkill({ proofs: ALL_PROOFS.slice(1), notApplicable: ['fluencia'] })];
+  const almost = blockOf(
+    planSession(makeState({ skills, attempts: tried }), 'curta'),
+    'materia_nova',
+  );
+  expect(almost.items).toHaveLength(1); // falta a Compreensão conceitual
+  const done = [
+    makeSkill({ proofs: ['conceitual', ...ALL_PROOFS.slice(2)], notApplicable: ['fluencia'] }),
+  ];
+  const block = blockOf(
+    planSession(makeState({ skills: done, attempts: tried }), 'curta'),
+    'materia_nova',
+  );
+  expect(block).toMatchObject({
+    skipped: true,
+    minutes: 0,
+    reason: ['nenhum Ofício disponível nem em andamento'],
+  });
+});

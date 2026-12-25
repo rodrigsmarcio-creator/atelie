@@ -64,6 +64,10 @@ ligado a um Ofício. Sempre tem explicação.
 orientações e dúvidas comuns de um Ofício, lidos na fase Aprender antes da
 primeira tentativa. Ler não conta como tentativa.
 
+**Fase Aprender** (`learnMinutes`) — os minutos de leitura do texto de estudo que
+abrem, na sessão do dia, um Ofício sem nenhuma tentativa. Não dá XP, não conta para
+a ofensiva e não sobe domínio.
+
 **Cartão** (`kind: 'cartao'`) — item de frente e verso, usado em revisões.
 
 **Importação** (`import`) — o único caminho de entrada de conteúdo: JSON
@@ -91,7 +95,8 @@ domínio, XP e reforço. Todas contam para a ofensiva.
 que estar sem revisão agendada (`card: null`).
 
 **Retoque** (`retoque`, `memory_states.due_at`) — revisão espaçada de um item,
-agendada pelo FSRS. "Retoques vencidos" são os que passaram do `due_at`.
+agendada pelo FSRS. "Retoques vencidos" são os que têm `due_at` hoje ou
+antes, contando por dia de calendário, não por hora.
 
 **Sessão do dia** (`session`) — o plano que o Gregor monta, em 4 blocos fixos:
 Revisão pré-matéria (mini exercícios), Estudo da matéria nova, Reforço em
@@ -106,17 +111,17 @@ no Ofício. Vem só de provas.
 que se aplicam ao Ofício, menos uma pequena penalidade por erro recente. O erro baixa a confiança, nunca o
 domínio.
 
-**Estados do Ofício** — **Bloqueado** (algum pré-requisito ainda não Liberado),
+**Estados do Ofício** — **Bloqueado** (algum pré-requisito ainda sem as provas que
+liberam; não olha se o próprio pré-requisito está bloqueado),
 **Disponível** (0 dimensões), **Em prática** (1, ou 2 ou mais sem a Compreensão
 conceitual), **Liberado** (2 ou mais, uma delas a Compreensão conceitual; abre
 os dependentes), **Dominado** (todas as dimensões que se aplicam).
 
-**Precisa revisar** — marcador de um Ofício com prova cuja recuperabilidade
-média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
+**Precisa revisar** — marcador de um Ofício com alguma prova que se aplica cuja
+recuperabilidade média caiu abaixo da meta de retenção (`RETENTION_TARGET`). Não apaga prova.
 
 **Desbloqueio** — um Ofício abre quando cada pré-requisito tem pelo menos 2
-dimensões diferentes provadas, uma delas a Compreensão conceitual (está Liberado
-ou Dominado).
+dimensões diferentes provadas, uma delas a Compreensão conceitual.
 
 ## Planejamento
 
@@ -135,7 +140,8 @@ usuário. Soma 100.
 certa ou errada (antes "sequência"). Ler não conta. Fuso de São Paulo.
 
 **XP** — pontos por acerto válido, prova conquistada e cartão respondido. No
-cartão, vem da tentativa ou do texto escrito, nunca da nota. Erro não dá XP.
+cartão, vem da tentativa ou do texto escrito, nunca da nota. Erro não dá XP,
+salvo o bônus da prova que ele completar (D-088).
 
 **Nível** (`level`) — derivado do XP total. Benefícios por nível ficam para
 depois.

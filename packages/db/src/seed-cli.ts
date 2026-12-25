@@ -14,10 +14,19 @@ export type SeedCliIo = {
   openDb?: (url: string) => Promise<{ db: Db; close: () => void }>;
 };
 
-// `file:` sem caminho e `file::memory:` abrem um banco que some ao fechar.
+// `file:` sem caminho e `file::memory:` abrem um banco que some ao fechar. Um endereço
+// depois do `file:` (`file:libsql://...`) faz o libsql conectar pela rede, inclusive
+// escrito com `%3A`.
 export function isLocalFile(url: string): boolean {
   if (!url.startsWith('file:')) return false;
-  const path = url.slice('file:'.length).replace(/[?#].*$/, '');
+  let path: string;
+  try {
+    path = decodeURIComponent(url.slice('file:'.length).replace(/[?#].*$/, ''));
+  } catch {
+    return false; // `%` solto: não dá para saber o que o banco vai abrir
+  }
+  // Duas letras ou mais antes de `://`: `C:/` do Windows segue valendo.
+  if (/^[a-z][a-z0-9+.-]+:\/\//i.test(path)) return false;
   return path.replaceAll('/', '') !== '' && !path.includes(':memory:');
 }
 

@@ -2,7 +2,14 @@
 // /api/import e o seed reaproveitam. O comando (`cli.ts`) fica de fora: lê
 // arquivo e variável de ambiente.
 export { checkImportFile, type CheckIssue, type CheckResult } from './check';
-export { runImport, type RunContext, type RunResult, type RunSummary } from './run';
+export {
+  runImport,
+  type ContentSummary,
+  type GradesSummary,
+  type RunContext,
+  type RunResult,
+  type RunSummary,
+} from './run';
 export {
   parseImportFile,
   type ImportIssue,

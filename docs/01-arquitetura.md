@@ -85,6 +85,7 @@ atelie/
 │       │   ├── queries/       # consultas nomeadas, parametrizadas
 │       │   ├── import/        # validação Zod + importação idempotente
 │       │   ├── seed.ts        # cenário de desenvolvimento (seed-history.ts, seed-cli.ts)
+│       │   ├── derive-memory.ts   # memória e provas a partir do histórico (rebuild e seed)
 │       │   └── rebuild-memory.ts
 │       └── test/
 └── apps/
@@ -108,13 +109,14 @@ export interface StateSnapshot {
   timezone: string;            // "America/Sao_Paulo"
   skills: SkillState[];        // Ofícios com nome, provas, erros e pré-requisitos
   memory: MemoryItem[];        // itens com o cartão do FSRS, ou null
-  subjects: SubjectState[];    // matéria e peso
-  attempts: Attempt[];         // todas as tentativas (ofensiva e XP)
+  subjects: SubjectState[];    // matéria, peso e se está arquivada
+  attempts: Attempt[];         // todas as tentativas (ofensiva, XP e rodada); `correct` null na Explicação
 }
 export interface DaySession {
   generatedAt: string;
   mode: 'completa' | 'curta';
   blocks: SessionBlock[];      // 4 blocos; cada item com reason: string[]
+  reason: string[];            // resumo, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // auditoria; aceita lista e objeto de números
 }
 ```
@@ -130,6 +132,11 @@ import:validate` (Zod) → `pnpm import:run` (transação, idempotente por ULID)
 Nenhum INSERT de conteúdo fora disso. O schema está em
 `docs/09-schema-importacao.md`.
 
+As notas da Jane para a Explicação entram pela mesma porta (D-104): `pnpm
+grades:export` grava as tentativas pendentes em `imports/`, a Jane devolve o
+arquivo de notas, e a importação grava as notas e a prova Explicação num lote com
+guarda. Não toca em `review_logs` nem em `memory_states`.
+
 ### Registro de prova: a única porta de entrada de evidência
 
 `POST /api/review` grava em `review_logs` (append-only) e atualiza
@@ -139,7 +146,10 @@ ou tentativa passa por aqui. Sem isso, domínio, XP e ofensiva não mudam.
 A rota é à prova de repetição, porque `review_logs` não permite apagar: o app
 cria um ULID para cada resposta, que vira o `review_logs.id`. O mesmo envio de
 novo não grava outra tentativa e recebe o resultado já gravado; o mesmo ID com
-conteúdo diferente é recusado.
+conteúdo diferente é recusado. A comparação é com o que foi enviado (inclusive a
+alternativa marcada), vem antes de qualquer outra recusa, e o resultado devolvido
+olha o histórico só até aquela tentativa. A gravação é um lote com guarda: se
+entrou outra tentativa ou nota, ou o item mudou, a conta é refeita (D-101).
 
 **Exceção: o seed de desenvolvimento** (D-080). Só em banco local, o `pnpm
 db:seed` grava direto em `review_logs`, `proofs`, `memory_states`,
@@ -150,6 +160,30 @@ pela importação, como o resto.
 
 Mudança que depende do estado leva a condição na própria gravação, e não numa
 leitura feita antes. Rota recusa campo desconhecido na entrada.
+
+Erro sempre em `{ error: { code, message } }`. Banco fora do ar é 503
+(`banco_indisponivel`); defeito nosso é 500 (`erro_interno`). As peças comuns
+estão em `apps/web/lib/api-erro.ts` e `apps/web/lib/api-pedido.ts` (D-097).
+
+**Só mesma origem:** a gravação recusa `Origin` diferente do `Host` e corpo que
+não é `application/json`. Toda rota, leitura inclusive, só atende em `localhost`,
+`127.0.0.1` ou nos endereços da variável `ATELIE_HOSTS` (separados por vírgula);
+fora deles responde 403 `host_recusado`. Isso barra o site que aponta o próprio
+domínio para o PC. **O deploy precisa definir `ATELIE_HOSTS`** (ATL-29). Até o login existir (ATL-85), `pnpm dev` e `pnpm start`
+escutam só em `127.0.0.1`: o celular na rede de casa não abre o app. Para voltar,
+tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/skills?subject=` | matérias e Ofícios com domínio, estado e motivos; sem paginação, porque a Árvore desenha todos |
+| `GET /api/items?skill=&kind=&limit=&cursor=` | itens por ID, 50 por página, até 100 |
+| `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
+| `GET /api/progress` | XP, nível e ofensiva |
+| `GET /api/session?mode=completa\|curta` | a sessão do dia e o `planId`, gravados em `plans` e `plan_items`; o plano vale para o dia: sem mudança no estado, a mesma chamada devolve o mesmo plano |
+| `GET/PUT /api/settings` | `tema` e `fuso_horario`, um ou os dois |
+| `POST /api/review` | grava uma resposta: `id`, `item_id`, `mode`, `answer_ms` e, conforme o item, `choices`, `correct`, `grade`, `response`, `followup_answer`, `reasoning`, `round_id`, `viewed_solution`, `timed`, `session_id`. Devolve `correct`, `awaitingGrade`, `proofsEarned`, `unlocked`, `dominated`, `xpGained`, `nextDueAt` e `streak` |
+| `GET /api/round?skill=` | a rodada de problemas do Ofício, começada ou nova: `roundId`, `itemIds` que faltam, `answered` e o motivo |
+| `POST /api/import` | um arquivo em multipart (campo `file`, até 4 MB, cabeçalho `x-atelie-import: 1`): `.json` passa pela importação, de conteúdo ou de notas da Jane (campo `type`; a resposta traz as notas novas e puladas e as provas conquistadas); `.md` guarda o texto no banco. Problemas e avisos: os 100 primeiros, com `issuesTotal` e `warningsTotal` |
 
 ### Google Agenda
 
@@ -202,7 +236,7 @@ Depois do MVP, nenhuma fase nova sem o MVP em uso real por duas semanas.
 
 | Risco | Mitigação |
 |---|---|
-| `core` vaza I/O "só para pegar a data" | ESLint `no-restricted-imports` + regra em CLAUDE.md + teste de determinismo |
+| `core` vaza I/O "só para pegar a data" | ESLint do `packages/core` barra imports de I/O, relógio, sorteio e fuso da máquina (D-082) + regra em CLAUDE.md + `expectDeterministic` nos testes |
 | Schema muda toda semana e migrations viram bagunça | Schema v1 fecha cedo; depois só migration aditiva; `review_logs` nunca muda de forma |
 | FSRS calibrado com dados ruins | `memory_states` é cache; `memory:rebuild` reconstrói dos logs quando a versão do algoritmo mudar |
 | Next.js pesado para o PC de casa | Medir no primeiro ciclo (A-005); se pesar, trocar por Vite + Hono sem tocar em `core`/`db` |

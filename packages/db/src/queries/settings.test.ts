@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Db } from '../client';
 import { createDb } from '../client';
 import { runMigrations } from '../migrate';
-import { getSetting, setSetting } from './settings';
+import { getSetting, parseTimezone, setSetting } from './settings';
 
 let db: Db;
 
@@ -35,4 +35,13 @@ test('gravar de novo troca o valor e não duplica a linha', async () => {
 test('guarda valor que não é texto', async () => {
   await setSetting(db, 'nada', { a: 1 });
   expect(await getSetting(db, 'nada')).toEqual({ a: 1 });
+});
+
+test('fuso: o gravado, ou o padrão quando não há', () => {
+  expect(parseTimezone(undefined)).toBe('America/Sao_Paulo');
+  expect(parseTimezone('Asia/Tokyo')).toBe('Asia/Tokyo');
+});
+
+test.each(['Marte/Base', '', 3, null])('fuso inválido (%j): falha', (value) => {
+  expect(() => parseTimezone(value)).toThrow('fuso_horario');
 });
