@@ -22,7 +22,7 @@ export const planItems = sqliteTable(
     }).notNull(),
     // Histórico: o Ofício não some enquanto houver plano que o citou (D-062).
     skillId: text('skill_id').references(() => skills.id, { onDelete: 'restrict' }),
-    // Vazio no bloco de matéria nova e no bloco pulado.
+    // Os itens na ordem da sessão (no bloco 2, os de `exercises`, D-122); vazio no bloco pulado.
     itemIdsJson: text('item_ids_json', { mode: 'json' })
       .$type<string[]>()
       .notNull()

@@ -19,6 +19,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 ```ts
 planSession(state: StateSnapshot, mode: 'completa' | 'curta', rng?: Rng) -> DaySession
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
+studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
@@ -134,7 +135,12 @@ inéditos para a rodada, Explicação esperando a nota da Jane) fica **aguardand
 `DaySession.waiting`, com causa e motivo, e o próximo entra; não é estado da Árvore (D-119, D-121;
 hipótese, sem C-xx). A prova de Fluência pede 6 itens diferentes entre os 10 (D-121).
 Depois dos cartões vencidos, o bloco 4 traz até `NEW_CARDS_PER_DAY` (5) cartões novos por dia,
-de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
+de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120).
+Cada Ofício do bloco 2 traz a lista de exercícios (`exercises`, D-122): o que falta provar, na
+ordem das dimensões (a Explicação vem primeiro quando a conceitual já está provada e ainda cabem 4
+de Fluência), o nunca feito antes, até 6 de Fluência por dia, a rodada do `problemRound` com o
+`roundId` dela, nada acertado hoje, cortada pelos `ITEM_MINUTES` e descontado o já feito hoje;
+sobra vira prática do já provado. Esses itens saem dos blocos 1 e 3. Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

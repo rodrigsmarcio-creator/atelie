@@ -40,7 +40,8 @@ export function activeFluencyItems(skill: SkillState, { memory }: StateSnapshot)
   return memory.filter((item) => item.skillId === skill.id && item.dimension === 'fluencia');
 }
 
-function missingDimensions(skill: SkillState): ProofKind[] {
+/** As dimensões que se aplicam e ainda não foram provadas, na ordem canônica. */
+export function missingDimensions(skill: SkillState): ProofKind[] {
   const proven = provenDimensions(skill);
   return applicableDimensions(skill).filter((kind) => !proven.includes(kind));
 }

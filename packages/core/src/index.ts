@@ -13,6 +13,7 @@ export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
 export { activeFluencyItems } from './planner/waiting';
 export { planSession } from './planner/session';
+export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';
 export type * from './types';
 export { isRepeatedHit, level, totalXp, xpOf } from './xp/xp';

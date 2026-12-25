@@ -92,7 +92,11 @@ describe.each(MODES)('modo %s', (mode) => {
       ...session,
       blocks: session.blocks.map((block) => ({
         ...block,
-        items: block.items.map((item) => ({ ...item, itemIds: [...item.itemIds].sort() })),
+        items: block.items.map((item) => ({
+          ...item,
+          itemIds: [...item.itemIds].sort(),
+          exercises: [...item.exercises].sort((a, b) => (a.itemId < b.itemId ? -1 : 1)),
+        })),
       })),
     });
     const plain = sortItems(plan(seed));

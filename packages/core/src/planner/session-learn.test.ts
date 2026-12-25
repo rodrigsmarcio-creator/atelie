@@ -123,20 +123,24 @@ describe.each(['completa', 'curta'] as const)('com o seed, modo %s', (mode) => {
     );
   });
 
-  test('ter texto só muda learnMinutes e o motivo do bloco 2', () => {
+  test('ter texto só muda o bloco 2: learnMinutes, a lista e o motivo', () => {
     for (const state of [seed, newcomer]) {
       const strip = (session: ReturnType<typeof plan>) => ({
         ...session,
-        blocks: session.blocks.map((block) => ({
-          ...block,
-          items: block.items.map((item) => ({
-            ...item,
-            learnMinutes: 0,
-            reason: item.reason.filter((r) => !r.includes('fase Aprender')),
-          })),
-        })),
+        blocks: session.blocks.map((block) =>
+          block.kind === 'materia_nova'
+            ? { ...block, items: block.items.map(({ skillId, minutes }) => ({ skillId, minutes })) }
+            : block,
+        ),
       });
       expect(strip(plan(withStudy(state)))).toEqual(strip(plan(state)));
+    }
+  });
+
+  test('a lista cabe no que sobra da leitura', () => {
+    for (const item of plan(withStudy(newcomer)).blocks[1]?.items ?? []) {
+      const listed = item.exercises.reduce((sum, exercise) => sum + exercise.minutes, 0);
+      expect(listed).toBeLessThanOrEqual(item.minutes - item.learnMinutes);
     }
   });
 
@@ -192,8 +196,8 @@ describe('ler não conta', () => {
     expect(xp({ ...state, attempts: [yesterday, makeAttempt('a', NOW)] })).toBe(20);
   });
 
-  test('a fase não traz item a responder nem cria tentativa', () => {
-    expect(studyBlock(state)?.items[0]?.itemIds).toEqual([]);
+  test('a fase não cria tentativa; a lista vem nos minutos depois dela', () => {
+    expect(studyBlock(state)?.items[0]).toMatchObject({ learnMinutes: 10, itemIds: ['a'] });
     expect(state.attempts).toEqual([]);
   });
 

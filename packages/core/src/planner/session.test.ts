@@ -42,6 +42,8 @@ describe('com o seed', () => {
     review: ['revisao_previa', 6, [['Endereço IPv4 e máscara', 6, ['I01', 'I02', 'I03']]]],
     reinforcement: ['reforco', 2, [['Máximos e mínimos', 2, ['I02']]]],
   };
+  // Só falta a Explicação, sem item: a lista é a prática, o conceitual primeiro (D-122).
+  const list = ['I01', 'I02', 'I03', 'I04', 'I06', 'I07', 'I05'];
   // Os 2 vencidos e, depois, os 5 cartões novos: bloco 2, depois pela primeira tentativa.
   const cards = (minutes: number, last: string[]) => [
     'cartoes',
@@ -63,8 +65,8 @@ describe('com o seed', () => {
         'materia_nova',
         50,
         [
-          ['Regra do produto e do quociente', 25, []],
-          ['Regra da cadeia', 25, []],
+          ['Regra do produto e do quociente', 25, list],
+          ['Regra da cadeia', 25, list],
         ],
       ],
       practice.reinforcement,
@@ -89,7 +91,7 @@ describe('com o seed', () => {
   test('Curta', () => {
     expect(table(planSession(seed, 'curta'))).toEqual([
       practice.review,
-      ['materia_nova', 25, [['Regra do produto e do quociente', 25, []]]],
+      ['materia_nova', 25, [['Regra do produto e do quociente', 25, list]]],
       practice.reinforcement,
       cards(9, ['I09']), // 6 cabem nos 10 min: o corte tira um novo
     ]);
@@ -265,7 +267,7 @@ describe('revisão, reforço e cartões', () => {
     }
   });
 
-  test('acertado hoje fica fora dos blocos 1, 3 e 4', () => {
+  test('acertado hoje fica fora dos blocos 1, 3 e 4, e o item do bloco 2 fora do 1', () => {
     const wrongYesterday = makeAttempt('e', YESTERDAY, { correct: false });
     const state = makeState({
       skills: [makeSkill({ errors: [YESTERDAY] })],
@@ -280,7 +282,10 @@ describe('revisão, reforço e cartões', () => {
       (['revisao_previa', 'reforco', 'cartoes'] as const).map((k) =>
         itemIdsOf(blockOf(session, k)),
       );
-    expect(practiced(planSession(state, 'completa'))).toEqual([['a'], ['e'], ['c']]);
+    // `a` vence hoje e é o item da Autonomia na lista do bloco 2, que o tira do bloco 1.
+    const session = planSession(state, 'completa');
+    expect(practiced(session)).toEqual([[], ['e'], ['c']]);
+    expect(itemIdsOf(blockOf(session, 'materia_nova'))).toEqual(['a']);
 
     const at = '2026-12-15T14:00:00.000Z';
     const after = {
@@ -293,6 +298,7 @@ describe('revisão, reforço e cartões', () => {
       ],
     };
     expect(practiced(planSession(after, 'completa'))).toEqual([[], [], []]);
+    expect(itemIdsOf(blockOf(planSession(after, 'completa'), 'materia_nova'))).toEqual([]);
   });
 
   test('minutos inteiros, que somam o bloco e não passam do teto', () => {

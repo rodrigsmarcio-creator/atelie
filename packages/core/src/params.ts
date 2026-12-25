@@ -1,6 +1,6 @@
 // Todo número de decisão do Gregor, com a origem (docs/03-gregor.md, seção 10).
 // HIPÓTESE = valor escolhido, a rever com o uso. EVIDÊNCIA = sustentado pela linha C-xx.
-import type { BlockKind, Grade, ItemCategory, RubricCriterion } from './types';
+import type { BlockKind, Grade, ItemCategory, ItemDimension, RubricCriterion } from './types';
 
 // Domínio e desbloqueio
 
@@ -102,6 +102,20 @@ export const LEARN_MINUTES = 10;
 export const LEARN_MAX_SHARE = 0.5;
 /** HIPÓTESE (D-111): cartões novos (sem revisão agendada) por dia de calendário no bloco 4. Sem C-xx. */
 export const NEW_CARDS_PER_DAY = 5;
+/**
+ * HIPÓTESE (D-122): minutos por exercício na lista do bloco 2, pela dimensão do item; `geral`
+ * é o exercício sem dimensão. Sem C-xx. O teto de Fluência por dia não é parâmetro: sai de
+ * `FLUENCY_WINDOW − FLUENCY_MIN_PER_DAY`, o que um dia pode pôr na janela junto com o outro.
+ */
+export const ITEM_MINUTES = {
+  conceitual: 2,
+  fluencia: 2,
+  problemas: 5,
+  explicacao: 10,
+  geral: 2,
+} as const satisfies Record<ItemDimension | 'geral', number>;
+/** HIPÓTESE (D-122): Explicações por Ofício por dia de calendário na lista do bloco 2. Sem C-xx. */
+export const EXPLANATIONS_PER_DAY = 1;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 

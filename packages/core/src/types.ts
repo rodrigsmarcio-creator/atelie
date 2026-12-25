@@ -164,12 +164,24 @@ export type Rng = () => number;
 export type SessionMode = 'completa' | 'curta';
 export type BlockKind = 'revisao_previa' | 'materia_nova' | 'reforco' | 'cartoes';
 
+// Um exercício da lista do bloco 2 (D-122), na ordem em que o aluno faz.
+export interface PlannedExercise {
+  itemId: ULID;
+  goal: ProofKind | null; // a prova que ele busca; null = prática do que já foi provado
+  minutes: number; // estimado, de ITEM_MINUTES
+  // Em problema: a rodada aberta do Ofício, ou null se é rodada nova (o app dá o ID, D-093).
+  // null fora dos problemas.
+  roundId: ULID | null;
+  reason: string[];
+}
+
 export interface SessionItem {
   skillId: ULID;
-  itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
+  itemIds: ULID[]; // itens a praticar; no bloco 2, os de `exercises`, na mesma ordem
   minutes: number;
   // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
   learnMinutes: number;
+  exercises: PlannedExercise[]; // a lista do bloco 2; vazia nos outros blocos
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }

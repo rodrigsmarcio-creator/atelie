@@ -345,8 +345,9 @@ e o tipo acompanha o número do bloco), `skill_id` FK RESTRICT, `item_ids_json`
 (`DEFAULT '[]'`), `minutes` (`>= 0`), `skipped` (0/1; blocos pulados ficam
 registrados), `reason_json` (obrigatório), `breakdown_json`, `scheduled_start`
 (preenchido pelo Planejar quando o evento é criado), `google_event_id` (idem),
-`done_at`, `created_at`, `updated_at`. Não há coluna para
-`learnMinutes` nem para o motivo do bloco: a sessão se refaz igual a partir do
+`done_at`, `created_at`, `updated_at`. No bloco 2, `item_ids_json` é a lista de
+exercícios na ordem (D-122). Não há coluna para `learnMinutes`, para o motivo e os
+minutos de cada exercício (`exercises`) nem para o motivo do bloco: a sessão se refaz igual a partir do
 estado e do `generated_at`; num plano antigo, a leitura aparece só na frase do
 motivo. Uma linha por item da sessão; bloco
 pulado é uma linha sem Ofício: `CHECK ((skill_id IS NULL) = (skipped = 1))`

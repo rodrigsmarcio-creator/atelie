@@ -1,7 +1,7 @@
 import { calendarDays } from '../calendar';
 import { countRecentErrors, isRecentError } from '../mastery/mastery';
 import { gradeOf, needsReview } from '../memory/review';
-import type { Attempt, SkillState, StateSnapshot, ULID } from '../types';
+import type { SkillState, StateSnapshot, ULID } from '../types';
 
 // O que cada Ofício tem para revisar ou reforçar hoje (docs/03-gregor.md, seções 3 a 5).
 
@@ -31,18 +31,20 @@ export function activeSkills(state: StateSnapshot): SkillState[] {
   return state.skills.filter((skill) => !archived.has(skill.subjectId));
 }
 
-// O 1º acerto vence de novo em 10 minutos (passo curto do FSRS). Sem esta regra, refazer
-// a sessão no mesmo dia mandaria repetir o que ele acabou de acertar. Vale a última
-// tentativa válida de hoje; cartão com nota final Errei (1) não é acerto.
-function itemsSettledToday(
-  { attempts, now }: StateSnapshot,
-  isToday: (attempt: Attempt) => boolean,
-): Set<ULID> {
+/**
+ * Os itens acertados hoje (D-092). O 1º acerto vence de novo em 10 minutos (passo curto do
+ * FSRS); sem esta regra, refazer a sessão no mesmo dia mandaria repetir o que ele acabou de
+ * acertar. Vale a última tentativa válida de hoje, até `now`; cartão com nota final Errei (1)
+ * não é acerto.
+ */
+export function settledToday({ attempts, now, timezone }: StateSnapshot): Set<ULID> {
+  const dayOf = calendarDays(timezone);
+  const today = dayOf(now);
   const last = new Map<ULID, { at: number; settled: boolean }>();
   for (const attempt of attempts) {
     const at = Date.parse(attempt.at);
     const grade = gradeOf(attempt);
-    if (grade === null || at > Date.parse(now) || !isToday(attempt)) continue;
+    if (grade === null || at > Date.parse(now) || dayOf(attempt.at) !== today) continue;
     if (at >= (last.get(attempt.itemId)?.at ?? at)) {
       last.set(attempt.itemId, { at, settled: grade > 1 });
     }
@@ -54,7 +56,7 @@ function itemsSettledToday(
 export function buildQueues(state: StateSnapshot): SkillQueue[] {
   const dayOf = calendarDays(state.timezone);
   const today = dayOf(state.now);
-  const settled = itemsSettledToday(state, (attempt) => dayOf(attempt.at) === today);
+  const settled = settledToday(state);
   // `memory` não traz item arquivado, mas `attempts` pode citar um.
   const pending = state.memory.filter((item) => !settled.has(item.itemId));
 

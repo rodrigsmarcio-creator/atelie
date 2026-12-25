@@ -190,12 +190,24 @@ export type Rng = () => number;
 export type SessionMode = 'completa' | 'curta';
 export type BlockKind = 'revisao_previa' | 'materia_nova' | 'reforco' | 'cartoes';
 
+// Um exercício da lista do bloco 2 (D-122), na ordem em que o aluno faz.
+export interface PlannedExercise {
+  itemId: ULID;
+  goal: ProofKind | null; // a prova que ele busca; null = prática do que já foi provado
+  minutes: number; // estimado, de ITEM_MINUTES
+  // Em problema: a rodada aberta do Ofício, ou null se é rodada nova (o app dá o ID, D-093).
+  // null fora dos problemas.
+  roundId: ULID | null;
+  reason: string[];
+}
+
 export interface SessionItem {
   skillId: ULID;
-  itemIds: ULID[]; // itens a praticar; vazio no bloco de matéria nova
+  itemIds: ULID[]; // itens a praticar; no bloco 2, os de `exercises`, na mesma ordem
   minutes: number;
   // Parte de `minutes` que é a fase Aprender, antes da prova; 0 = sem a fase (D-094).
   learnMinutes: number;
+  exercises: PlannedExercise[]; // a lista do bloco 2; vazia nos outros blocos
   reason: string[]; // ex.: ["3 itens vencidos há 2 dias"]
   breakdown: Record<string, number>; // cada termo da ordenação, para auditoria
 }
@@ -533,9 +545,60 @@ enche até ele e termina antes se faltar o que estudar.
   A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
   para a prova, que olha o histórico, mas não conta para o bloco 2, que olha só os ativos:
   com 6 ativos, um arquivado pode deixar o Ofício aguardando até a Jane mandar outro.
+- **Lista de exercícios do bloco 2** (`planner/study-list.ts`, D-115, D-122):
+  `studyList(skill, state, minutes, rng?) -> { exercises, reason }` monta, para cada Ofício
+  do bloco 2, a lista em `SessionItem.exercises` (e os mesmos IDs, na mesma ordem, em
+  `itemIds`). `minutes` são os de exercício, já sem a fase Aprender: a sessão passa
+  `minutes − learnMinutes`, e quem chamar com outra fatia decide a leitura. Cada exercício
+  traz a prova que busca (`goal`), os minutos, o `roundId` em problema e o `reason`; as linhas
+  gerais vão para o `reason` do Ofício.
+- **O que falta provar vem primeiro**, nas dimensões que faltam e não estão paradas, na ordem
+  canônica: Compreensão conceitual, Fluência procedimental, Resolução de problemas,
+  Autonomia, Explicação. Exceção: com a Compreensão conceitual já provada, a Explicação vem
+  primeiro, para a nota da Jane chegar enquanto o aluno pratica o resto, se depois dela ainda
+  cabem `FLUENCY_MIN_PER_DAY` (4) exercícios de Fluência (ou a Fluência não está na lista);
+  o `reason` diz "Explicação primeiro".
+- Dentro da dimensão, o item **nunca feito** antes do já feito; entre os feitos, o de
+  tentativa mais antiga; empate pelo ID. Item acertado hoje não entra (D-092,
+  `settledToday`), e cada item entra uma vez só.
+  - Compreensão conceitual: os itens conceituais. O Gregor não sabe a evidência do item
+    (`MemoryItem` não traz `evidence`), então a lista não escolhe a evidência que falta.
+  - Fluência: os itens ativos (`activeFluencyItems`), até `FLUENCY_WINDOW −
+    FLUENCY_MIN_PER_DAY` (6) por dia, menos os exercícios válidos de Fluência já feitos hoje:
+    é o que um dia pode pôr na janela de 10 junto com os 4 de outro. A ordem pelo nunca feito
+    e pela tentativa mais antiga não repete item enquanto há outro.
+  - Resolução de problemas: os itens de `problemRound(skill, state)`, sem `rng`, na ordem que
+    ele devolve, com o `roundId` da rodada aberta (`null` se é nova). A sessão só lista: não
+    gera `roundId` nem reserva problema; a tela confirma a rodada em `/api/round` (D-102).
+    Rodada cortada pelos minutos fica pela metade e é completada no dia seguinte com o mesmo
+    `roundId` (D-100); o motivo diz "entram 2 de 5 problemas da rodada".
+  - Autonomia: qualquer acerto válido em exercício a conquista, e a Explicação nunca (D-100).
+    Se a lista já tem outro exercício, o motivo diz que um acerto nela conquista a Autonomia;
+    senão entra um item para ela, o geral antes, depois outro exercício (nunca problema
+    inédito).
+  - Explicação: `EXPLANATIONS_PER_DAY` (1) por dia; nenhuma se já houve uma hoje.
+- **Corte pelos minutos:** cada exercício custa `ITEM_MINUTES` pela dimensão do item
+  (conceitual 2, fluência 2, problemas 5, explicação 10, geral 2; hipótese). Entra o que cabe
+  e pula o que não cabe, como os Ofícios do bloco 2. O plano refeito no mesmo dia (D-099)
+  desconta dos minutos os `ITEM_MINUTES` dos exercícios válidos de hoje no Ofício, de qualquer
+  bloco, nunca abaixo de 0 ("N min já feitos hoje"), para o bloco acabar.
+- **Sobra vira prática** (`goal: null`): exercícios das dimensões já provadas (conceitual,
+  fluência, problemas já tentados) e os gerais, pela mesma ordem. Nunca problema inédito
+  (gastaria a rodada), Explicação, cartão, item vencido hoje ou errado na janela do reforço:
+  esses ficam nos blocos 1 e 3. Se ainda sobra, o `reason` diz "sobram N min"; os minutos do
+  Ofício não mudam. Sem nada para as provas, o motivo diz "nenhum exercício para as provas
+  que faltam" e a prática enche o tempo.
+- **Blocos 1 e 3 sem os itens do bloco 2:** o que está na lista sai dos vencidos do bloco 1 e
+  do reforço, e é feito no bloco 2.
+- **Limites conhecidos:** num Ofício de 10 min, a Explicação (10) ocupa o dia inteiro e fica
+  para depois das outras dimensões, que sempre cabem antes; quem decide a fatia mínima é a
+  divisão do bloco 2. Ofício com
+  dimensão sem item cadastrado ocupa o bloco só com a prática (limite da D-119). Exercício
+  de hoje feito no bloco 1 ou 3 também desconta do bloco 2.
 - `rng` só embaralha a ordem dos **itens dentro** de um Ofício, nunca a ordem dos
   Ofícios. Vem com semente. O corte pelo teto vem antes do sorteio: `rng` não muda quais
-  itens entram.
+  itens entram. Na lista do bloco 2, só troca de lugar os itens nunca feitos de uma mesma
+  dimensão (o empate) e os da rodada de problemas.
 - Toda entrada ganha `reason` em português, legível na tela. Exemplo:
   `["3 itens vencidos há 2 dias", "pré-requisito de Regra da cadeia"]`.
 
@@ -770,8 +833,9 @@ Pontos de desenho:
   pelo app quando o conjunto é montado (D-057). Quantos itens o Ofício precisa
   ter está em `docs/09-schema-importacao.md` (ATL-165).
   Quem monta é `problemRound(skill, state, rng?) -> { roundId, itemIds, answered, reason }`
-  (D-093), chamada quando o Márcio começa os problemas do Ofício, e não pela sessão. Lista
-  vazia traz o motivo (já provada, não se aplica, faltam inéditos).
+  (D-093). A sessão lista a rodada no bloco 2 (seção 5, D-122), sem reservar nada; quem
+  confirma é `/api/round`, quando o Márcio começa os problemas do Ofício (D-102). Lista vazia
+  traz o motivo (já provada, não se aplica, faltam inéditos).
 - **Rodada interrompida** (D-100): não é preciso guardar os itens. `problemRound` olha a
   rodada mais recente do Ofício (`Attempt.roundId`): com menos de 5 itens respondidos e
   nenhuma solução vista, devolve o `roundId` dela e só o que falta em cada categoria. Como a
@@ -821,7 +885,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `XP_CORRECT`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.

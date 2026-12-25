@@ -7,6 +7,7 @@ import type {
   SessionBlock,
   SessionItem,
   SessionMode,
+  PlannedExercise,
   StateSnapshot,
   ULID,
   WaitingSkill,
@@ -24,8 +25,9 @@ import {
   type RankedSkill,
 } from './order';
 import { orderNewCards } from './new-cards';
-import { buildQueues } from './queue';
+import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
+import { studyList } from './study-list';
 import { checkWaiting } from './waiting';
 
 // A sessão do dia (docs/03-gregor.md, seção 5): sempre 4 blocos, na ordem fixa (D-024).
@@ -67,7 +69,11 @@ function shareMinutes(entries: readonly RankedSkill[], ceiling: number): Map<ULI
   return shares;
 }
 
-type StudyEntry = RankedSkill & { minutes: number; learnMinutes: number };
+type StudyEntry = RankedSkill & {
+  minutes: number;
+  learnMinutes: number;
+  exercises: PlannedExercise[];
+};
 
 /**
  * A fase Aprender (D-052): leitura antes da prova, só no Ofício sem nenhuma tentativa. Sai
@@ -95,11 +101,13 @@ function planLearning(
 
 /**
  * O bloco 2: os candidatos aguardando (D-119) saem antes da ordem, e o próximo entra no
- * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo.
+ * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo. Cada Ofício leva a
+ * lista de exercícios (D-122) nos minutos que sobram da fase Aprender.
  */
 function planNewMaterial(
   state: StateSnapshot,
   ceiling: number,
+  rng: Rng | undefined,
 ): { study: StudyEntry[]; waiting: WaitingSkill[] } {
   const checked = newMaterialCandidates(state).map((skill) => ({
     skill,
@@ -135,12 +143,14 @@ function planNewMaterial(
     }
     const partial = minutes < needed ? [`estudo parcial: ${minutes} de ${needed} min`] : [];
     const learning = planLearning(entry.skill.hasStudy, tried.has(entry.skill.id), minutes);
+    const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
     return [
       {
         ...entry,
         minutes,
         learnMinutes: learning.learnMinutes,
-        reason: [...entry.reason, ...partial, ...learning.reason],
+        exercises: list.exercises,
+        reason: [...entry.reason, ...partial, ...learning.reason, ...list.reason],
       },
     ];
   });
@@ -194,6 +204,7 @@ function planPractice(
         itemIds: shuffled(chosen, rng),
         minutes: Math.ceil(placed * minutesEach) - before,
         learnMinutes: 0,
+        exercises: [],
         reason: [...reason, ...cut],
         breakdown,
       },
@@ -213,6 +224,13 @@ function planPractice(
 // Cópia de verdade: mexer na sessão não pode mexer nos números do Gregor.
 const copyParams = () => JSON.parse(JSON.stringify({ ...params })) as Record<string, ParamValue>;
 
+// Os vencidos de hoje sem os itens da lista do bloco 2, que já os traz.
+const withoutDue = (queues: readonly SkillQueue[], used: ReadonlySet<ULID>): SkillQueue[] =>
+  queues.map((queue) => ({
+    ...queue,
+    dueExercises: queue.dueExercises.filter(({ itemId }) => !used.has(itemId)),
+  }));
+
 /**
  * Monta a sessão do dia. `rng`, com semente, só muda a ordem dos itens dentro de um
  * Ofício: nunca quais entram, nem a ordem dos Ofícios.
@@ -222,10 +240,14 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   const queues = buildQueues(state);
 
   // O bloco 2 vem primeiro na conta: a revisão começa pelos pré-requisitos dele.
-  const { study: newMaterial, waiting } = planNewMaterial(state, ceilings.materia_nova);
+  // Item da lista do bloco 2 não se repete nos blocos 1 e 3.
+  const { study: newMaterial, waiting } = planNewMaterial(state, ceilings.materia_nova, rng);
+  const planned = new Set(
+    newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
+  );
   const review = planPractice(
     orderReview(
-      queues,
+      withoutDue(queues, planned),
       newMaterial.map((entry) => entry.skill),
     ),
     {
@@ -238,7 +260,10 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     rng,
   );
   const reinforcement = planPractice(
-    orderReinforcement(queues, new Set(review.items.flatMap((item) => item.itemIds))),
+    orderReinforcement(
+      queues,
+      new Set([...planned, ...review.items.flatMap((item) => item.itemIds)]),
+    ),
     {
       kind: 'reforco',
       ceiling: ceilings.reforco,
@@ -272,11 +297,12 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   );
   const study = makeBlock(
     'materia_nova',
-    newMaterial.map(({ skill, minutes, learnMinutes, reason, breakdown }) => ({
+    newMaterial.map(({ skill, minutes, learnMinutes, exercises, reason, breakdown }) => ({
       skillId: skill.id,
-      itemIds: [],
+      itemIds: exercises.map(({ itemId }) => itemId),
       minutes,
       learnMinutes,
+      exercises,
       reason,
       breakdown,
     })),
