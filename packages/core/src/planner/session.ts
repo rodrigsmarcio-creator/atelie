@@ -3,6 +3,7 @@ import { provenDimensions } from '../mastery/mastery';
 import * as params from '../params';
 import type {
   BlockKind,
+  CustomPlan,
   DaySession,
   ParamValue,
   Rng,
@@ -28,11 +29,19 @@ import {
   type RankedSkill,
 } from './order';
 import { orderNewCards } from './new-cards';
+import { customNotices, customPlanOf, normalizePlan, type NormalizedPlan } from './custom-plan';
 import { recommendedPlanOf } from './plan';
 import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
 import { FLUENCY_PER_DAY, fluencyDoneToday, studyList } from './study-list';
-import { fillSlices, splitByWeight, type SplitSubject, type SubjectSlice } from './split';
+import {
+  byWeight,
+  fillSlices,
+  splitByWeight,
+  type PlacedSkill,
+  type SplitSubject,
+  type SubjectSlice,
+} from './split';
 import { checkWaiting } from './waiting';
 
 // A sessão do dia (docs/03-gregor.md, seção 5): sempre 4 blocos, na ordem fixa (D-024).
@@ -99,6 +108,50 @@ function planLearning(
   };
 }
 
+/**
+ * A leitura do plano personalizado (D-128): os minutos de leitura que o aluno escolheu vão para
+ * os Ofícios do bloco 2 com texto, já começados ou não, pelos minutos de cada um. A leitura de
+ * um Ofício nunca passa dos minutos dele; o que não couber fica nos exercícios.
+ */
+function readingShares(placed: readonly PlacedSkill[], reading: number): Map<ULID, number> {
+  const withText = placed.filter((entry) => entry.skill.hasStudy);
+  const room = withText.reduce((sum, entry) => sum + entry.minutes, 0);
+  const shares = byWeight(
+    withText.map((entry) => entry.minutes),
+    Math.min(reading, room),
+  );
+  return new Map(
+    withText.map((entry, i) => [entry.skill.id, Math.min(entry.minutes, shares[i] ?? 0)]),
+  );
+}
+
+function chosenLearning(
+  hasStudy: boolean,
+  triedBefore: boolean,
+  learnMinutes: number,
+): { learnMinutes: number; reason: string[] } {
+  if (!hasStudy) {
+    return {
+      learnMinutes: 0,
+      reason: triedBefore ? [] : ['sem fase Aprender: o Ofício não tem texto de estudo'],
+    };
+  }
+  if (learnMinutes === 0) {
+    return {
+      learnMinutes: 0,
+      reason: triedBefore ? [] : ['sem fase Aprender: 0 min de leitura no plano escolhido'],
+    };
+  }
+  return {
+    learnMinutes,
+    reason: [
+      triedBefore
+        ? `releitura: ${learnMinutes} min de leitura escolhidos`
+        : `fase Aprender: ${learnMinutes} min de leitura escolhidos, antes da prova`,
+    ],
+  };
+}
+
 // Dias de calendário do fuso com alguma tentativa, antes de hoje: a vez do rodízio (D-123).
 // O dia é o da tentativa (D-126).
 function studyDaysBefore(state: StateSnapshot): number {
@@ -156,6 +209,12 @@ function restingReason(
   });
 }
 
+// As matérias do plano personalizado (D-128); sem matérias escolhidas, todas as ativas.
+const scopeOf =
+  (custom: NormalizedPlan | null) =>
+  (skill: SkillState): boolean =>
+    !custom?.scope || custom.scope.some((entry) => entry.subjectId === skill.subjectId);
+
 /**
  * O bloco 2: os candidatos aguardando (D-119) saem antes da ordem, e o próximo entra no
  * lugar. Quem fica com uma dimensão parada leva a linha dela no motivo. O tempo é dividido
@@ -166,11 +225,15 @@ function planNewMaterial(
   state: StateSnapshot,
   ceiling: number,
   rng: Rng | undefined,
+  custom: NormalizedPlan | null,
 ): { study: StudyEntry[]; waiting: WaitingSkill[]; resting: string[]; slices: SubjectSlice[] } {
-  const checked = newMaterialCandidates(state).map((skill) => ({
-    skill,
-    ...checkWaiting(skill, state),
-  }));
+  const inScope = scopeOf(custom);
+  const checked = newMaterialCandidates(state)
+    .filter(inScope)
+    .map((skill) => ({
+      skill,
+      ...checkWaiting(skill, state),
+    }));
   const byId = new Map(checked.map((entry) => [entry.skill.id, entry]));
   const orderOf = (isWaiting: boolean) =>
     orderNewMaterial(
@@ -183,21 +246,40 @@ function planNewMaterial(
     ...entry,
     reason: [...entry.reason, ...(byId.get(entry.skill.id)?.notes ?? [])],
   }));
-  const slices = splitByWeight(subjectsToSplit(state, checked), ceiling, studyDaysBefore(state));
+  // No plano personalizado com matérias escolhidas, todas entram, sem rodízio; com minutos por
+  // matéria, eles são o peso da divisão (D-128). O peso do estado continua na ordem.
+  const chosen = custom?.subjectMinutes ?? null;
+  const toSplit = subjectsToSplit(state, checked).map((subject) =>
+    chosen === null ? subject : { ...subject, weight: chosen.get(subject.subjectId) ?? 0 },
+  );
+  const slices = splitByWeight(
+    toSplit,
+    ceiling,
+    studyDaysBefore(state),
+    custom?.scope ? { rotation: false, chosen: chosen !== null } : {},
+  );
   const placed = fillSlices(slices, ordered);
   const triedBefore = triedBeforeToday(state);
   const tried = new Set(state.attempts.map((attempt) => attempt.skillId));
+  const reading = custom === null ? null : readingShares(placed, custom.methods.leitura.minutes);
 
   const study = placed.map((entry) => {
     const { minutes } = entry;
     const needed = entry.skill.estimatedMinutes;
     const partial = minutes < needed ? [`estudo parcial: ${minutes} de ${needed} min`] : [];
-    const learning = planLearning(
-      entry.skill.hasStudy,
-      triedBefore.has(entry.skill.id),
-      tried.has(entry.skill.id),
-      minutes,
-    );
+    const learning =
+      reading === null
+        ? planLearning(
+            entry.skill.hasStudy,
+            triedBefore.has(entry.skill.id),
+            tried.has(entry.skill.id),
+            minutes,
+          )
+        : chosenLearning(
+            entry.skill.hasStudy,
+            triedBefore.has(entry.skill.id),
+            reading.get(entry.skill.id) ?? 0,
+          );
     const list = studyList(entry.skill, state, minutes - learning.learnMinutes, rng);
     return {
       ...entry,
@@ -350,13 +432,29 @@ const withoutDue = (queues: readonly SkillQueue[], used: ReadonlySet<ULID>): Ski
     dueExercises: queue.dueExercises.filter(({ itemId }) => !used.has(itemId)),
   }));
 
+type Ceilings = Readonly<Record<BlockKind, number>>;
+
+interface Built {
+  blocks: SessionBlock[];
+  waiting: WaitingSkill[];
+  slices: SubjectSlice[];
+}
+
 /**
- * Monta a sessão do dia. `rng`, com semente, só muda a ordem dos itens dentro de um
- * Ofício: nunca quais entram, nem a ordem dos Ofícios.
+ * Os 4 blocos. Sem `custom`, os tetos são os do modo. No plano personalizado (D-128), os tetos
+ * vêm dos métodos escolhidos, só as matérias escolhidas entram (a revisão pré-matéria também
+ * traz os pré-requisitos diretos do bloco 2, de qualquer matéria), e o bloco 3 fica com as
+ * revisões que o bloco 1 não usou.
  */
-export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng): DaySession {
-  const ceilings = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
-  const queues = buildQueues(state);
+function buildSession(
+  state: StateSnapshot,
+  ceilings: Ceilings,
+  custom: NormalizedPlan | null,
+  rng: Rng | undefined,
+): Built {
+  const inScope = scopeOf(custom);
+  const allQueues = buildQueues(state);
+  const queues = allQueues.filter((queue) => inScope(queue.skill));
 
   // O bloco 2 vem primeiro na conta: a revisão começa pelos pré-requisitos dele.
   // Item da lista do bloco 2 não se repete nos blocos 1 e 3.
@@ -365,22 +463,27 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     waiting,
     resting,
     slices,
-  } = planNewMaterial(state, ceilings.materia_nova, rng);
+  } = planNewMaterial(state, ceilings.materia_nova, rng, custom);
   const planned = new Set(
     newMaterial.flatMap((entry) => entry.exercises.map(({ itemId }) => itemId)),
+  );
+  const reviewQueues = allQueues.filter(
+    (queue) =>
+      inScope(queue.skill) ||
+      newMaterial.some((entry) => entry.skill.prereqIds.includes(queue.skill.id)),
   );
   // A Fluência no teto do dia não volta pelos blocos 1 e 3 (D-122).
   const dueHeld = overFluencyCap(
     state,
     planned,
-    queues
+    reviewQueues
       .flatMap((queue) => queue.dueExercises.map(({ itemId }) => itemId))
       .filter((id) => !planned.has(id)),
   );
   const review = withReason(
     planPractice(
       orderReview(
-        withoutDue(queues, new Set([...planned, ...dueHeld])),
+        withoutDue(reviewQueues, new Set([...planned, ...dueHeld])),
         newMaterial.map((entry) => entry.skill),
       ),
       {
@@ -408,7 +511,9 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
       orderReinforcement(queues, new Set([...used, ...weakHeld])),
       {
         kind: 'reforco',
-        ceiling: ceilings.reforco,
+        // As revisões do plano personalizado são uma só: o que o bloco 1 não usou vai ao 3.
+        ceiling:
+          custom === null ? ceilings.reforco : custom.methods.revisoes.minutes - review.minutes,
         minutesEach: params.MIN_PER_MINI,
         names: ['exercício', 'exercícios'],
         empty: 'nenhum ponto fraco para reforçar hoje',
@@ -428,6 +533,7 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
       state,
       newMaterial.map((entry) => entry.skill),
       waiting,
+      inScope,
     ),
   ];
   const cards = planPractice(
@@ -457,7 +563,30 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     studyReason(newMaterial.length, waiting.length, resting),
   );
 
-  const blocks = [review, study, reinforcement, cards];
+  if (custom === null) return { blocks: [review, study, reinforcement, cards], waiting, slices };
+  // Método com 0 min no plano escolhido: o bloco é pulado com o motivo.
+  const outside = (block: SessionBlock, chosen: number, method: string): SessionBlock =>
+    chosen > 0 ? block : makeBlock(block.kind, [], [`fora do plano escolhido: 0 min de ${method}`]);
+  const reviews = custom.methods.revisoes.minutes;
+  return {
+    blocks: [
+      outside(review, reviews, 'revisões'),
+      outside(study, ceilings.materia_nova, 'leitura e exercícios'),
+      outside(reinforcement, reviews, 'revisões'),
+      outside(cards, ceilings.cartoes, 'cartões'),
+    ],
+    waiting,
+    slices,
+  };
+}
+
+function daySession(
+  state: StateSnapshot,
+  mode: SessionMode,
+  { blocks, waiting }: Built,
+  plan: StudyPlan,
+  notices: string[],
+): DaySession {
   const active = blocks.filter((block) => !block.skipped);
   const minutes = active.reduce((sum, block) => sum + block.minutes, 0);
   return {
@@ -465,8 +594,8 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     mode,
     blocks,
     waiting,
-    plan: recommendedPlanOf(state, mode, blocks, slices),
-    notices: [],
+    plan,
+    notices,
     reason:
       active.length === 0
         ? ['nada a estudar agora']
@@ -475,10 +604,70 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
   };
 }
 
+// A sessão do modo, com o plano recomendado lido dela (D-127).
+function recommendedSession(state: StateSnapshot, mode: SessionMode, rng?: Rng): DaySession {
+  const ceilings = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
+  const built = buildSession(state, ceilings, null, rng);
+  return daySession(
+    state,
+    mode,
+    built,
+    recommendedPlanOf(state, mode, built.blocks, built.slices),
+    [],
+  );
+}
+
+/**
+ * O plano personalizado (D-128): normalizado contra o recomendado do mesmo modo, que é montado
+ * sem `rng`. Igual ao recomendado, é a sessão do modo. Senão, a sessão dentro do plano, com os
+ * avisos do que ficou de fora.
+ */
+function customSession(state: StateSnapshot, custom: CustomPlan, rng?: Rng): DaySession {
+  const mode: SessionMode = custom.mode === 'curta' ? 'curta' : 'completa';
+  const base = recommendedSession(state, mode);
+  const plan = normalizePlan(state, custom, mode, base.plan);
+  if (plan.sameAsRecommended) return recommendedSession(state, mode, rng);
+
+  const { leitura, exercicios, revisoes, cartoes } = plan.methods;
+  // As revisões se repartem entre os blocos 1 e 3 como nos tetos da Completa (15 e 30).
+  const [first = 0] = byWeight(
+    [params.BLOCK_MINUTES_FULL.revisao_previa, params.BLOCK_MINUTES_FULL.reforco],
+    revisoes.minutes,
+  );
+  const built = buildSession(
+    state,
+    {
+      revisao_previa: first,
+      materia_nova: leitura.minutes + exercicios.minutes,
+      reforco: revisoes.minutes - first,
+      cartoes: cartoes.minutes,
+    },
+    plan,
+    rng,
+  );
+  const session = daySession(state, mode, built, customPlanOf(state, plan, built), []);
+  return { ...session, notices: customNotices(state, plan, base, session, built.slices) };
+}
+
+/**
+ * Monta a sessão do dia: a do modo (`'completa'` ou `'curta'`) ou a do plano que o aluno montou
+ * (`CustomPlan`, D-128). `rng`, com semente, só muda a ordem dos itens dentro de um Ofício:
+ * nunca quais entram, nem a ordem dos Ofícios.
+ */
+export function planSession(
+  state: StateSnapshot,
+  plan: SessionMode | CustomPlan,
+  rng?: Rng,
+): DaySession {
+  return typeof plan === 'string'
+    ? recommendedSession(state, plan, rng)
+    : customSession(state, plan, rng);
+}
+
 /**
  * O plano recomendado do modo, como escolhas editáveis (D-117, D-127): os minutos reais da
  * sessão do modo, por matéria e por método, cada um com o motivo.
  */
 export function recommendPlan(state: StateSnapshot, mode: SessionMode): StudyPlan {
-  return planSession(state, mode).plan;
+  return recommendedSession(state, mode).plan;
 }

@@ -268,7 +268,7 @@ export interface PlanSubject extends PlanChoice {
 export interface StudyPlan {
   source: 'recomendado' | 'personalizado';
   minutes: number; // o total
-  subjects: PlanSubject[]; // na ordem peso maior, depois `subjectId`
+  subjects: PlanSubject[]; // na ordem da divisão do bloco 2; as sem Ofício por último
   methods: Record<StudyMethod, PlanChoice>;
   reason: string[];
 }
@@ -534,7 +534,7 @@ dificuldade) fica para depois do MVP (seção 12).
 ## 5. Sessão do dia (`planner/session.ts`)
 
 ```
-planSession(state, mode: SessionMode, rng?) -> DaySession   // com o plano em DaySession.plan
+planSession(state, plan: SessionMode | CustomPlan, rng?) -> DaySession   // com o plano em DaySession.plan
 ```
 
 A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
@@ -564,7 +564,8 @@ enche até ele e termina antes se faltar o que estudar.
   calculados.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
-  blocos.
+  blocos. A única exceção é o plano personalizado, em que as revisões são um método só: o que o
+  bloco 1 não usa vai ao bloco 3 (D-128).
 - **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
   bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
   passa do teto.
@@ -575,7 +576,7 @@ enche até ele e termina antes se faltar o que estudar.
 - **Divisão pelo peso** (`planner/split.ts`, D-112, D-123): concorrem as matérias ativas com
   algum Ofício candidato (desbloqueado e não Dominado), aguardando ou não. `splitByWeight(subjects,
   minutes, studyDays, { rotation? })` decide quem entra e a fatia de cada uma, e `fillSlices(slices,
-  ordered)` põe os Ofícios dentro das fatias. O plano personalizado (ATL-190) usa as duas.
+  ordered)` põe os Ofícios dentro das fatias. O plano personalizado usa as duas (D-128).
 - **Vagas e piso:** cabem `floor(teto ÷ SUBJECT_MIN_MINUTES)` matérias (5 na Completa, 2 na
   Curta). Se todas as que têm Ofício para hoje cabem, todas entram. A fatia é teto × peso ÷ soma
   dos pesos de quem entra, em minutos inteiros pelo acumulado arredondado para cima, na ordem
@@ -627,6 +628,9 @@ enche até ele e termina antes se faltar o que estudar.
   linha só aparece se a matéria não entrou nem pela sobra e o bloco não foi pulado.
 - **Sem rodízio** (`rotation: false`, para o plano personalizado): todas as matérias passadas
   com Ofício para hoje entram, com piso `min(SUBJECT_MIN_MINUTES, floor(minutos ÷ matérias))`.
+  Com `chosen: true`, o `weight` de cada matéria são os minutos que o aluno escolheu: a fatia é a
+  parte por eles, **sem piso** (a escolha é dele, D-118), com o motivo "25 min escolhidos" ou "20
+  min, na proporção dos 40 min escolhidos".
 - **Fase Aprender** (D-052, D-094, D-122): Ofício do bloco 2 **sem nenhuma tentativa antes de
   hoje** (nem errada, nem de cartão, nem com solução vista; dia de calendário do fuso) e com
   texto de estudo (`hasStudy`) começa pela leitura. No dia da primeira tentativa a fase continua
@@ -794,6 +798,62 @@ revisões são 6 min, não 45.
 - `planSession(state, mode)` devolve o mesmo plano em `DaySession.plan`, com `notices: []`.
   `recommendPlan` só lê a sessão do modo: não muda bloco nenhum. Completa e Curta são os dois
   pontos de partida.
+
+### Plano personalizado (`planner/custom-plan.ts`, D-117, D-118, D-128)
+
+```
+planSession(state, plan: CustomPlan, rng?) -> DaySession   // DaySession.plan.source = 'personalizado'
+```
+
+O plano que o aluno monta na janela (ex.: 30 min de Cálculo e História, 15 de leitura e 15 de
+exercícios). **Nunca é recusado:** o que não vale é ajustado para o mais próximo válido, com o
+motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notices`.
+
+- **Ponto de partida:** `mode` (padrão `completa`; valor estranho vira `completa`) diz de qual
+  recomendado partir, e vai em `DaySession.mode`. "Começar" sem mexer manda só o modo
+  (`planSession(state, mode)`), sem `CustomPlan`.
+- **Ajustes, antes de montar:** minutos não numéricos, não finitos ou negativos viram 0; frações
+  vão para baixo; acima de `PLAN_MAX_MINUTES` (240, hipótese) viram o teto. Método ausente com
+  algum método dado = 0. Nenhum método dado, ou todos 0 = os minutos do recomendado,
+  escalados ao total escolhido (`byWeight`). Total ausente ou 0 = a soma dos métodos; métodos
+  que não somam o total são escalados a ele ("métodos ajustados de 40 para 30 min"). Total e
+  métodos que dão 0 = o recomendado. O total é cortado em `PLAN_MAX_MINUTES` depois da soma.
+- **Matérias:** repetida (vale a primeira), inexistente, arquivada ou com 0 min sai, com o
+  motivo; lista vazia depois disso = as matérias do recomendado (com o rodízio dele). Os minutos
+  por matéria só valem se todas as escolhidas têm; então são o peso da divisão, sem piso (D-123
+  não vale para eles). Sem eles, a divisão é pelo peso da matéria, com piso, sem rodízio. O
+  peso do estado continua na ordem do bloco 2.
+- **Igual ao recomendado:** se, depois dos ajustes, o total, os métodos e as matérias (sem as
+  de 0 min; onde há minutos, os mesmos) são os do recomendado do mesmo modo, a sessão é a do
+  modo, com `source: 'recomendado'` e sem avisos. A comparação vem antes de os minutos virarem
+  peso, e o recomendado comparado é montado sem `rng`.
+- **Orçamento por método:** leitura + exercícios = teto do bloco 2; revisões = blocos 1 e 3,
+  repartidas 1:2 pelos tetos da Completa (`byWeight([15, 30], revisões)`), e o que o bloco 1
+  não usar vai ao 3 (só nesse sentido: o 3 é calculado depois); cartões = bloco 4. Método com 0
+  min: o bloco é pulado com "fora do plano escolhido: 0 min de revisões".
+- **Só as matérias escolhidas:** os candidatos do bloco 2, o reforço e os cartões são filtrados
+  por elas; a revisão pré-matéria também traz os pré-requisitos diretos dos Ofícios do bloco 2,
+  de qualquer matéria. O estado não muda: o limite de cartões novos do dia (D-120), os
+  `unlocks` da ordem e os pré-requisitos contam todas as matérias.
+- **Leitura:** os minutos de leitura vão para os Ofícios do bloco 2 com texto, já começados ou
+  não, pelos minutos de cada um (`byWeight`), sem `LEARN_MINUTES` nem `LEARN_MAX_SHARE` (a
+  escolha é dele). Ofício já começado ganha "releitura: 6 min de leitura escolhidos". A leitura
+  de um Ofício nunca passa dos minutos dele; o que não couber, ou a leitura sem nenhum Ofício
+  com texto, fica nos exercícios do bloco 2, com aviso. No plano recomendado, a fase Aprender
+  segue a regra de cima.
+- **`DaySession.plan`:** os métodos como ficaram depois dos ajustes, com o motivo de cada um
+  ("15 min escolhidos", "ajustado de 30 para 23 min, pelo tempo total", "0 min: método não
+  escolhido"); as matérias com os minutos que cada uma tem no bloco 2, como no recomendado, e a
+  escolhida sem Ofício candidato com 0 min e o motivo.
+- **Avisos** (`notices`), curtos e sem bloquear nada: a soma das matérias diferente de leitura +
+  exercícios; matéria escolhida sem Ofício para hoje; leitura que não coube; o que o recomendado
+  do mesmo modo traria nos blocos 1, 3 e 4 e ficou de fora, separado por causa: de matéria
+  fora do plano ("2 cartões ficaram de fora, de matéria fora do plano: inclua a matéria para
+  revê-los") ou por falta de minutos ("4 exercícios de revisão ficaram de fora: com 8 min de
+  revisões eles entram", com o custo dos itens somado ao método); sessão menor que o tempo
+  escolhido ("sobram 6 min").
+- **O plano vale o dia (D-099):** mesma entrada, mesma sessão. O Gregor não guarda o plano: quem
+  grava é o banco, com o `CustomPlan` recebido no hash (D-128).
 
 O Planejar (Google Agenda) transforma a sessão em **um** evento com os blocos
 descritos no texto. O Gregor não escolhe horário no MVP.
@@ -1062,7 +1122,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `SUBJECT_MIN_MINUTES`, `PLAN_MAX_MINUTES`, `ITEM_MINUTES`, `EXPLANATIONS_PER_DAY`,
 `OPENING_TOLERANCE_MINUTES`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,

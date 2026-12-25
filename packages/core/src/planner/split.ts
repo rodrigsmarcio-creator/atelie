@@ -27,6 +27,9 @@ export interface SplitOptions {
   // false: todas as matérias passadas que têm Ofício para hoje entram, sem rodízio. É o plano
   // personalizado, que nunca deixa de fora uma matéria escolhida.
   rotation?: boolean;
+  // true: `weight` são os minutos que o aluno escolheu para a matéria (D-128). Sem piso: a
+  // escolha é dele, e a fatia é a parte pelos minutos escolhidos. Só com `rotation: false`.
+  chosen?: boolean;
 }
 
 /**
@@ -111,7 +114,7 @@ export function splitByWeight(
   subjects: readonly SplitSubject[],
   minutes: number,
   studyDays: number,
-  { rotation = true }: SplitOptions = {},
+  { rotation = true, chosen = false }: SplitOptions = {},
 ): SubjectSlice[] {
   const min = params.SUBJECT_MIN_MINUTES;
   const all = [...subjects].sort(
@@ -202,7 +205,7 @@ export function splitByWeight(
   }
 
   const inToday = all.filter((subject) => entering.has(subject.subjectId));
-  const floor = Math.min(min, Math.floor(minutes / Math.max(1, inToday.length)));
+  const floor = chosen ? 0 : Math.min(min, Math.floor(minutes / Math.max(1, inToday.length)));
   const { shares, held } = withFloor(
     inToday.map((subject) => (weighted ? subject.weight : 1)),
     minutes,
@@ -228,8 +231,11 @@ export function splitByWeight(
       };
     }
     const kind = entering.get(subject.subjectId);
-    const how =
-      inToday.length === 1
+    const how = chosen
+      ? share === subject.weight
+        ? `${share} min escolhidos`
+        : `${share} min, na proporção dos ${subject.weight} min escolhidos`
+      : inToday.length === 1
         ? `${share} min: a única matéria de hoje`
         : held.has(i)
           ? `${share} min, a fatia mínima (pelo peso seriam ${held.get(i) ?? 0})`

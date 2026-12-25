@@ -101,6 +101,11 @@ export const BLOCK_MINUTES_SHORT = {
   reforco: 15,
   cartoes: 10,
 } as const satisfies Record<BlockKind, number>;
+/**
+ * HIPÓTESE (D-128): teto do tempo total do plano personalizado, em minutos. Sem C-xx: o dobro
+ * da Completa (115), arredondado. Acima disso o Gregor corta, com motivo, em vez de recusar.
+ */
+export const PLAN_MAX_MINUTES = 240;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por mini exercício de revisão. Sem C-xx. */
 export const MIN_PER_MINI = 2;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por cartão. Sem C-xx. */

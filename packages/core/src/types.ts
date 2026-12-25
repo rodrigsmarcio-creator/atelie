@@ -242,7 +242,7 @@ export interface PlanSubject extends PlanChoice {
 export interface StudyPlan {
   source: 'recomendado' | 'personalizado';
   minutes: number; // o total
-  subjects: PlanSubject[]; // na ordem peso maior, depois `subjectId`
+  subjects: PlanSubject[]; // na ordem da divisão do bloco 2; as sem Ofício por último
   methods: Record<StudyMethod, PlanChoice>;
   reason: string[];
 }

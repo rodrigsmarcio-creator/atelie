@@ -60,12 +60,14 @@ const ORIGIN = [
  * revisão agendada e sem tentativa hoje, de Ofícios de matéria ativa já tentados (leitura
  * feita ou pulada). Ordem dos Ofícios: os do bloco 2, na ordem do bloco; os aguardando, na
  * ordem de `waiting`; os outros, pela primeira tentativa, da mais antiga. Dentro do Ofício,
- * o cartão nunca tentado antes do já visto; entre os vistos, o visto há mais tempo.
+ * o cartão nunca tentado antes do já visto; entre os vistos, o visto há mais tempo. `inScope`
+ * (o plano personalizado, D-128) só filtra os Ofícios: o limite do dia conta todas as matérias.
  */
 export function orderNewCards(
   state: StateSnapshot,
   studied: readonly SkillState[],
   waiting: readonly WaitingSkill[],
+  inScope: (skill: SkillState) => boolean = () => true,
 ): RankedPractice[] {
   let left = Math.max(0, NEW_CARDS_PER_DAY - newCardsTriedToday(state).size);
   if (left === 0) return [];
@@ -90,7 +92,7 @@ export function orderNewCards(
     return [2, firstAt.get(skill.id) ?? 0];
   };
   const skills = activeSkills(state)
-    .filter((skill) => tried.has(skill.id))
+    .filter((skill) => tried.has(skill.id) && inScope(skill))
     .map((skill) => ({ skill, key: keyOf(skill) }))
     .sort(
       (a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || compareText(a.skill.id, b.skill.id),
