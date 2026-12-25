@@ -129,6 +129,7 @@ describe('recusas de POST /api/openings, sem gravar', () => {
     ['campo desconhecido', { item_id: ME, opened_at: ABERTA_AS }, {}, 400, 'campo_desconhecido'],
     ['ID que não é ULID', { item_id: 'item-1' }, {}, 400, 'entrada_invalida'],
     ['outro site', { item_id: ME }, { Origin: 'https://outro.example' }, 403, 'origem_recusada'],
+    ['host desconhecido', { item_id: ME }, { Host: 'evil.example' }, 403, 'host_recusado'],
     ['tipo errado', { item_id: ME }, { 'Content-Type': 'text/plain' }, 415, 'tipo_invalido'],
   ])('%s', async (_nome, corpo, cabecalhos, status, code) => {
     const recusada = await abrir(corpo, cabecalhos);

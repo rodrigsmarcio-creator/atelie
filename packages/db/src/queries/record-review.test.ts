@@ -543,6 +543,25 @@ describe('dois pedidos juntos e falha no meio', () => {
     expect(await db.select().from(reviewLogs).where(eq(reviewLogs.id, both.id))).toHaveLength(1);
   });
 
+  test('o mesmo envio com abertura grava antes da leitura do outro: o reenvio devolve', async () => {
+    const opening = await openedAt(ME, NOW);
+    const data = input(ME, { choices: [1], openingId: opening });
+    // O primeiro grava logo depois do `findReplay` do segundo, antes do lote que lê a abertura.
+    const batch = db.batch.bind(db) as (...args: unknown[]) => Promise<never>;
+    let first: unknown;
+    vi.spyOn(db, 'batch').mockImplementation((async (...args: unknown[]) => {
+      if (first === undefined) {
+        first = 'gravando';
+        first = await recordReview(db, data, NOW);
+      }
+      return batch(...args);
+    }) as never);
+    const second = await recordReview(db, data, NOW);
+    expect(first).toMatchObject({ status: 'ok', replayed: false });
+    expect(second).toEqual({ ...(first as object), replayed: true });
+    expect(await db.select().from(reviewLogs).where(eq(reviewLogs.id, data.id))).toHaveLength(1);
+  });
+
   test('outra resposta usa a mesma abertura no meio: recusa, sem gravar', async () => {
     const opening = await openedAt(ME, NOW);
     const count = beforeWrite(() => ok(input(ME, { choices: [1], openingId: opening })));

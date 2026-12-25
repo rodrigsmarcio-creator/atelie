@@ -107,13 +107,13 @@ function isSameInput(
   );
 }
 
-type OpeningRow = { itemId: string; openedAt: string; used: boolean };
+type OpeningRow = { itemId: string; openedAt: string; usedBy: string | null };
 
 /** O que impede a abertura de valer para esta resposta, se houver. */
 function openingProblem(opening: OpeningRow | undefined, itemId: string, now: string) {
   if (opening === undefined) return 'essa abertura não existe';
   if (opening.itemId !== itemId) return 'essa abertura é de outro item';
-  if (opening.used) return 'essa abertura já está em outra resposta';
+  if (opening.usedBy !== null) return 'essa abertura já está em outra resposta';
   // Só se o relógio do servidor voltou: a abertura nunca fica depois do envio.
   if (opening.openedAt > now) return 'essa abertura está depois do envio';
   return undefined;
@@ -296,15 +296,17 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
         .select({
           itemId: itemOpenings.itemId,
           openedAt: itemOpenings.openedAt,
-          // A coluna escrita por extenso: o drizzle a poria sem a tabela, e no subselect ela
-          // seria `review_logs.id`.
-          used: sql`EXISTS (SELECT 1 FROM review_logs r WHERE r.opening_id = item_openings.id)`.mapWith(
-            Boolean,
-          ),
+          // A tentativa que já usa a abertura. A coluna escrita por extenso: o drizzle a poria
+          // sem a tabela, e no subselect ela seria `review_logs.id`.
+          usedBy: sql<
+            string | null
+          >`(SELECT r.id FROM review_logs r WHERE r.opening_id = item_openings.id)`,
         })
         .from(itemOpenings)
         .where(eq(itemOpenings.id, input.openingId ?? '')),
     ]);
+    // O mesmo envio gravou entre o `findReplay` e esta leitura: a volta seguinte o devolve.
+    if (opening?.usedBy === input.id) continue;
     if (item === undefined) return refuse('item_inexistente', 'esse item não existe');
     if (item.archivedAt !== null) return refuse('item_arquivado', 'esse item foi arquivado');
     const judged = judge(item, input);
