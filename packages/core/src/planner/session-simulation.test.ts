@@ -5,7 +5,14 @@ import { schedule } from '../memory/fsrs-adapter';
 import { gradeOf } from '../memory/review';
 import { streak } from '../streak/streak';
 import { SUBJECT_MIN_MINUTES } from '../params';
-import { makeAttempt, makeItem, makeSkill, makeState } from '../testing/builders';
+import {
+  makeAttempt,
+  makeItem,
+  makeSkill,
+  makeState,
+  makeTrap,
+  withAnswer,
+} from '../testing/builders';
 import type {
   Attempt,
   DaySession,
@@ -16,6 +23,7 @@ import type {
   StateSnapshot,
   ULID,
 } from '../types';
+import { fixationStates } from './fixation';
 import { problemRound } from './round';
 import { planSession } from './session';
 
@@ -540,5 +548,136 @@ describe('quatro matérias na Curta (40/30/20/10), por 6 semanas', () => {
 
   test('a matéria de peso 10, sempre no piso, chega à Explicação dos dois Ofícios', () => {
     expect(explained(weeks.state)).toEqual(expect.arrayContaining(['E1', 'E2']));
+  });
+});
+
+// Terceira corrida (D-130): a da sessão inteira, só na Curta (bloco 4 de 10 min), com uma
+// armadilha nova por exercício conceitual e de fluência. No dia em que cada Ofício entra no
+// bloco 2, o aluno também erra o c2 dele (o R1-c2 da simulação de 25/12); depois responde
+// certo, com Bom, tudo o que a sessão traz, os testes de fixação inclusive. Mede se os cartões
+// vencidos e novos ainda cabem com a fixação na frente, contra a mesma corrida sem armadilha e
+// sem erro (`plain`).
+
+interface FixationDay {
+  day: number;
+  session: DaySession;
+  tests: number;
+  due: number;
+  fresh: number;
+  left: number; // itens do bloco 4 de fora pelo tempo
+}
+
+function followCurta({ withTraps = true, withErrors = true } = {}) {
+  const base = startState();
+  let state: StateSnapshot = {
+    ...base,
+    memory: [...base.memory, ...base.skills.flatMap((skill) => cardsOf(skill.id))],
+    traps: base.memory
+      .filter(
+        (item) => withTraps && (item.dimension === 'conceitual' || item.dimension === 'fluencia'),
+      )
+      .map((item) => makeTrap(`${item.itemId}-t`, item.itemId, { skillId: item.skillId })),
+  };
+  const traps = new Set(state.traps.map((trap) => trap.itemId));
+  const cards = new Set(state.memory.filter((i) => i.kind === 'cartao').map((i) => i.itemId));
+  const erred = new Set<ULID>();
+  const days: FixationDay[] = [];
+  for (let day = 0; day < 42; day++) {
+    const at = dayAt(day);
+    state = { ...state, now: at };
+    const session = planSession(state, 'curta');
+    const [review, study, reinforcement, block4] = session.blocks;
+    for (const block of [review, reinforcement]) {
+      for (const { skillId, itemIds } of block?.items ?? []) {
+        for (const itemId of itemIds)
+          state = withAnswer(state, makeAttempt(itemId, at, { skillId }));
+      }
+    }
+    for (const item of study?.items ?? []) {
+      const answered = answer(state, item, at);
+      const attempt = answered.attempts.at(-1);
+      if (attempt !== undefined)
+        state = withAnswer({ ...answered, attempts: state.attempts }, attempt);
+      if (withErrors && !erred.has(item.skillId)) {
+        erred.add(item.skillId);
+        const c2 = `${item.skillId}-c2`;
+        state = withAnswer(state, makeAttempt(c2, at, { skillId: item.skillId, correct: false }));
+      }
+    }
+    for (const { skillId, itemIds } of block4?.items ?? []) {
+      for (const itemId of itemIds) {
+        const card = traps.has(itemId) || cards.has(itemId);
+        const attempt = card
+          ? makeAttempt(itemId, at, {
+              skillId,
+              kind: 'cartao',
+              grade: 3,
+              cardTry: traps.has(itemId) ? 1 : null,
+            })
+          : makeAttempt(itemId, at, { skillId });
+        state = withAnswer(state, attempt);
+      }
+    }
+    const sum = (key: string) =>
+      (block4?.items ?? []).reduce(
+        (total, item) => total + (key in item.breakdown ? item.itemIds.length : 0),
+        0,
+      );
+    const tests = sum('fixacao');
+    const fresh = sum('cartoesNovos');
+    const all = (block4?.items ?? []).reduce((total, item) => total + item.itemIds.length, 0);
+    const leftLine = block4?.reason.find((line) => line.includes('de fora'));
+    days.push({
+      day,
+      session,
+      tests,
+      due: all - tests - fresh,
+      fresh,
+      left: leftLine === undefined ? 0 : Number.parseInt(leftLine, 10),
+    });
+  }
+  return { state, days };
+}
+
+const curta = followCurta();
+const plain = followCurta({ withTraps: false, withErrors: false });
+
+describe('Curta com armadilhas e um erro por Ofício, por 6 semanas (D-130)', () => {
+  const daysOf = (state: StateSnapshot, itemId: ULID) =>
+    state.attempts
+      .filter((attempt) => attempt.itemId === itemId)
+      .map((attempt) => Math.round((Date.parse(attempt.at) - START) / DAY_MS));
+
+  test('R1-c2: errado no dia 0 e acertado no dia 1, nunca mais no reforço', () => {
+    expect(daysOf(curta.state, 'R1-c2').slice(0, 2)).toEqual([0, 1]);
+    const idsIn = (session: DaySession, blocks: number[]) =>
+      blocks.flatMap((n) => session.blocks[n]?.items ?? []).flatMap((item) => item.itemIds);
+    for (const { day, session } of curta.days.slice(2)) {
+      expect(idsIn(session, [2]), `dia ${day}`).not.toContain('R1-c2');
+      // Em fixação (dias 2 a 10), fora também da revisão e da lista do bloco 2; fixado, volta
+      // a ser um exercício como os outros.
+      if (day <= 10) expect(idsIn(session, [0, 1]), `dia ${day}`).not.toContain('R1-c2');
+    }
+  });
+
+  test('a armadilha nova com Bom: testes nos dias 2, 3 e 10, e fixa', () => {
+    expect(daysOf(curta.state, 'R1-c2-t')).toEqual([2, 3, 10]);
+    // Os 5 c2 erram uma vez e fixam com 3 testes cada.
+    expect(curta.days.reduce((sum, { tests }) => sum + tests, 0)).toBe(15);
+    expect(fixationStates({ ...curta.state, now: dayAt(42) })).toEqual([]);
+  });
+
+  // Registro da medição: o bloco 4 da Curta (10 min, 6 itens) já corta sem a fixação. Com os
+  // testes na frente, o corte cresce um pouco, mas todo cartão novo entra e os vencidos quase
+  // não mudam. O cenário não é ajustado para passar: os números ficam escritos aqui.
+  test('medida: cartões novos e vencidos ainda cabem na Curta', () => {
+    const total = (run: typeof curta, key: 'fresh' | 'due' | 'left') =>
+      run.days.reduce((sum, day) => sum + day[key], 0);
+    const cutDays = (run: typeof curta) => run.days.filter(({ left }) => left > 0).length;
+    expect([total(plain, 'fresh'), total(curta, 'fresh')]).toEqual([50, 50]);
+    expect([total(plain, 'due'), total(curta, 'due')]).toEqual([105, 104]);
+    expect([total(plain, 'left'), total(curta, 'left')]).toEqual([55, 67]);
+    expect([cutDays(plain), cutDays(curta)]).toEqual([13, 20]);
+    expect(Math.max(...curta.days.map(({ left }) => left))).toBe(8);
   });
 });
