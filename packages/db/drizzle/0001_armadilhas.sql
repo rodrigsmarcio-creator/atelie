@@ -20,7 +20,7 @@ CREATE TRIGGER `items_trap_origin_insert` BEFORE INSERT ON `items`
 WHEN NEW.trap_of IS NOT NULL
 BEGIN
 	SELECT RAISE(ABORT, 'items_trap_origin: a origem da armadilha precisa ser exercício do mesmo Ofício (nem cartão nem Explicação)')
-	WHERE EXISTS (
+	WHERE NEW.trap_of = NEW.id OR EXISTS (
 		SELECT 1 FROM items o
 		WHERE o.id = NEW.trap_of
 			AND (o.skill_id <> NEW.skill_id OR o.kind = 'cartao' OR COALESCE(o.dimension, '') = 'explicacao')

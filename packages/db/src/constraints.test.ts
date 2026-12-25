@@ -227,6 +227,12 @@ describe('items: armadilhas (D-113, D-124)', () => {
     await expectCheckRefused('items', { ...trap, ...change }, rule);
   });
 
+  test('a armadilha não pode apontar para ela mesma', async () => {
+    await expect(insertRow(db, 'items', { ...trap, trap_of: 'trap-1' })).rejects.toThrow(
+      ORIGIN_RULE,
+    );
+  });
+
   test('a origem tem de existir', async () => {
     await expect(insertRow(db, 'items', trap)).rejects.toThrow(FK_FAILED);
   });
