@@ -131,7 +131,9 @@ com motivo; o tempo não é redistribuído. Primeiro Ofício do bloco 2 que não
 entra como estudo parcial (D-038); o usuário novo reparte o bloco entre um Ofício de cada matéria (D-093).
 Ofício cujas provas que faltam estão todas paradas (Explicação esperando a nota da Jane, sem problemas
 inéditos para a rodada) fica **aguardando**: sai do bloco 2 para `DaySession.waiting`, com causa e
-motivo, e o próximo entra; não é estado da Árvore (D-119; hipótese, sem C-xx). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
+motivo, e o próximo entra; não é estado da Árvore (D-119; hipótese, sem C-xx).
+Depois dos cartões vencidos, o bloco 4 traz até `NEW_CARDS_PER_DAY` (5) cartões novos por dia,
+de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120). Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
 ## Ofensiva e XP

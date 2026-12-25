@@ -23,6 +23,7 @@ import {
   type RankedPractice,
   type RankedSkill,
 } from './order';
+import { orderNewCards } from './new-cards';
 import { buildQueues } from './queue';
 import { shuffled } from './shuffle';
 import { checkWaiting } from './waiting';
@@ -247,14 +248,25 @@ export function planSession(state: StateSnapshot, mode: SessionMode, rng?: Rng):
     },
     rng,
   );
+  // Vencidos antes, depois os novos: o corte pelo teto tira os novos primeiro.
+  const cardEntries = [
+    ...orderCards(queues),
+    ...orderNewCards(
+      state,
+      newMaterial.map((entry) => entry.skill),
+      waiting,
+    ),
+  ];
   const cards = planPractice(
-    orderCards(queues),
+    cardEntries,
     {
       kind: 'cartoes',
       ceiling: ceilings.cartoes,
       minutesEach: params.MIN_PER_CARD,
       names: ['cartão', 'cartões'],
-      empty: 'nenhum cartão com revisão vencida hoje',
+      empty: isNewUser(state)
+        ? 'nenhum cartão vencido; cartões novos aparecem depois da primeira resposta'
+        : 'nenhum cartão vencido nem novo hoje',
     },
     rng,
   );

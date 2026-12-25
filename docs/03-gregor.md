@@ -379,6 +379,10 @@ needsReview(skill, memory, now, timezone) = recuperabilidadeDoOficio < RETENTION
   vencer. Cartão com nota final Errei não é acerto.
 - O bloco 1 da sessão (mini exercícios) revisa itens que não são cartão; o bloco
   4 revisa cartões. Os dois usam o mesmo FSRS.
+- **Cartão novo** (D-111, D-120): cartão sem revisão agendada (`card: null`) nunca vence, então
+  a sessão o traz pelo limite de cartões novos do bloco 4 (seção 5). Na primeira resposta com
+  nota, `schedule(null, …)` cria o cartão, e daí em diante ele vence pela regra de sempre. Nada
+  muda no FSRS nem na nota.
 - Passar da data só liga o marcador "Precisa revisar". As dimensões
   conquistadas ficam (princípio 7).
 
@@ -414,7 +418,13 @@ Os outros blocos (D-092):
   vencidos (D-107). Em cada parte, mais erros recentes antes e depois o maior atraso; o
   mesmo Ofício pode aparecer nas duas. Item inédito nunca entra: gastaria a rodada de
   problemas.
-- **Cartões (bloco 4):** o maior atraso.
+- **Cartões (bloco 4):** os vencidos, pelo maior atraso; depois os **cartões novos**
+  (`planner/new-cards.ts`, D-120). Ordem dos Ofícios dos novos: (1) os do bloco 2 de hoje, na
+  ordem do bloco; (2) os aguardando, na ordem de `DaySession.waiting`; (3) os outros já
+  tentados (inclusive Dominado), pela primeira tentativa, da mais antiga para a mais nova, com
+  desempate por `id`. Dentro do Ofício, o cartão nunca tentado vem antes do já visto (só com a
+  solução ou sem nota); entre os vistos, o visto há mais tempo; empate por `itemId`. O mesmo
+  Ofício pode aparecer como vencido e como novo, em itens separados da sessão.
 
 **Matéria arquivada** (`SubjectState.archived`): nada dela é agendado, em bloco nenhum. Os
 Ofícios dela continuam no snapshot, porque valem como pré-requisito de outros.
@@ -435,7 +445,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 | 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
 | 2 | Estudo da matéria nova | 40 a 50 min | O Ofício (ou Ofícios) de maior ordem na seção 4, sem os aguardando, até preencher a faixa |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Ofícios com erro recente (fila de reforço) e, depois, os "Precisa revisar" que não couberam no bloco 1 |
-| 4 | Revisão com flashcards | 15 a 20 min | Cartões com revisão vencida |
+| 4 | Revisão com flashcards | 15 a 20 min | Cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
 
 Total de 85 a 115 minutos.
 
@@ -479,6 +489,20 @@ enche até ele e termina antes se faltar o que estudar.
 - Ler não grava tentativa (D-056): a fase não dá XP, não conta para a ofensiva e não sobe
   domínio. Quem só leu vê a fase de novo na sessão seguinte. No futuro, o nivelamento
   (ATL-125) fará quem marcar "já sei" pular a fase.
+- **Cartões novos** (`planner/new-cards.ts`, D-111, D-120): cartão de matéria ativa com
+  `card: null` e sem tentativa hoje, de Ofício **já tentado** (a leitura da fase Aprender foi
+  feita ou pulada, pela mesma regra de `triedSkillIds`). O limite de hoje é
+  `max(0, NEW_CARDS_PER_DAY − newCardsTriedToday)`: `newCardsTriedToday(state)` conta os
+  cartões com tentativa hoje (dia de calendário do fuso, até `now`) e sem tentativa com nota
+  antes de hoje; cartão visto só com a solução ou sem nota também gasta, e volta como novo
+  amanhã. Assim o plano refeito no mesmo dia (D-099) mostra só o que falta do limite.
+- Os novos entram **depois dos vencidos**, na mesma conta do bloco 4 (`MIN_PER_CARD`): o
+  corte pelo teto tira os novos primeiro, e o que não coube não vira crédito para amanhã. Cada
+  Ofício ganha um item com `reason` "N cartões novos" e a origem ("do Ofício da matéria nova
+  de hoje", "de Ofício aguardando", "de Ofício já estudado"); o `breakdown` traz
+  `cartoesNovos` e `origem` (1, 2 ou 3), e a tela distingue os novos por ele.
+- Bloco 4 sem vencido nem novo é pulado com "nenhum cartão vencido nem novo hoje"; no usuário
+  novo, com "nenhum cartão vencido; cartões novos aparecem depois da primeira resposta".
 - **Ofício aguardando** (`planner/waiting.ts`, D-119): uma dimensão que falta está
   **parada** em dois casos. A Explicação, quando a tentativa de Explicação mais recente do
   Ofício sem solução vista tem `awaitingGrade` ("Explicação: esperando a nota da Jane"); todas
@@ -510,7 +534,8 @@ enche até ele e termina antes se faltar o que estudar.
 Casos de borda obrigatórios:
 
 - Usuário novo (zero tentativas): blocos 1, 3 e 4 pulados; o bloco 2 traz o
-  primeiro Ofício de cada matéria, por peso, sem passar do teto. Se não cabem inteiros, o
+  primeiro Ofício de cada matéria, por peso, sem passar do teto. Depois da primeira resposta,
+  o plano refeito (D-099) já traz os cartões novos daquele Ofício. Se não cabem inteiros, o
   tempo é repartido por igual, quem precisa de menos cede a sobra, e quem não entra inteiro
   é estudo parcial (D-093). Exemplo: dois Ofícios de 30 min ficam com 25 cada na Completa e
   13 e 12 na Curta.
@@ -518,8 +543,9 @@ Casos de borda obrigatórios:
 - Todos os candidatos aguardando: bloco 2 pulado com "nenhum Ofício para estudar: N
   aguardando", e `waiting` com todos; os blocos 1, 3 e 4 seguem normais. O tempo do bloco 2
   não vai para outro bloco.
-- Tudo Dominado e nada vencido: sessão com os 4 blocos pulados e um `reason`
-  geral ("nada a estudar agora").
+- Tudo Dominado, nada vencido nem cartão novo: sessão com os 4 blocos pulados e um `reason`
+  geral ("nada a estudar agora"). Ofício Dominado com cartão nunca respondido ainda traz o
+  bloco 4.
 - `mode` curta com bloco 1, 3 ou 4 que, pela metade, não comporta nenhum item:
   bloco pulado com motivo. O bloco 2 nunca é pulado por falta de tempo: vale o
   estudo parcial.
@@ -776,7 +802,7 @@ Lista: `UNLOCK_MIN_DIMENSIONS`, `RETENTION_TARGET`, `ERROR_WINDOW_DAYS`,
 `QUESTION_GRADE_WRONG`, `QUESTION_GRADE_CORRECT`, `CARD_MAX_TRIES`,
 `CARD_GRADE_CAP_BY_TRY`, `CARD_GRADE_CAP_EXHAUSTED`, `BLOCK_MINUTES_FULL`,
 `BLOCK_MINUTES_SHORT`, `MIN_PER_MINI`, `MIN_PER_CARD`, `LEARN_MINUTES`,
-`LEARN_MAX_SHARE`, `XP_CORRECT`,
+`LEARN_MAX_SHARE`, `NEW_CARDS_PER_DAY`, `XP_CORRECT`,
 `XP_PROOF_BONUS`, `XP_CARD_TRY_1`, `XP_CARD_TRY_2`, `XP_CARD_TRY_3`,
 `XP_CARD_WRITTEN`, `CARD_WRITTEN_MIN_CHARS`,
 `LEVEL_COST_STEP`, `FEEDBACK_REQUIRED`.

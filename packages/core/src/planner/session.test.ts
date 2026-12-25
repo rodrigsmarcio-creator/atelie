@@ -41,8 +41,19 @@ describe('com o seed', () => {
   const practice = {
     review: ['revisao_previa', 6, [['Endereço IPv4 e máscara', 6, ['I01', 'I02', 'I03']]]],
     reinforcement: ['reforco', 2, [['Máximos e mínimos', 2, ['I02']]]],
-    cards: ['cartoes', 3, [['Endereço IPv4 e máscara', 3, ['I08', 'I09']]]],
   };
+  // Os 2 vencidos e, depois, os 5 cartões novos: bloco 2, depois pela primeira tentativa.
+  const cards = (minutes: number, last: string[]) => [
+    'cartoes',
+    minutes,
+    [
+      ['Endereço IPv4 e máscara', 3, ['I08', 'I09']],
+      ['Regra do produto e do quociente', 2, ['I10']],
+      ['Regra da cadeia', 1, ['I10']],
+      ['Endereço IPv4 e máscara', 2, ['I10']],
+      ['Máximos e mínimos', last.length === 2 ? 3 : 1, last],
+    ],
+  ];
 
   test('Completa', () => {
     const session = planSession(seed, 'completa');
@@ -57,12 +68,12 @@ describe('com o seed', () => {
         ],
       ],
       practice.reinforcement,
-      practice.cards,
+      cards(11, ['I09', 'I10']),
     ]);
     expect(session).toMatchObject({
       generatedAt: seed.now,
       mode: 'completa',
-      reason: ['61 min em 4 blocos'],
+      reason: ['69 min em 4 blocos'],
     });
     expect(blockOf(session, 'revisao_previa')).toMatchObject({
       reason: ['3 exercícios em 1 Ofício'],
@@ -80,7 +91,7 @@ describe('com o seed', () => {
       practice.review,
       ['materia_nova', 25, [['Regra do produto e do quociente', 25, []]]],
       practice.reinforcement,
-      practice.cards,
+      cards(9, ['I09']), // 6 cabem nos 10 min: o corte tira um novo
     ]);
   });
 });

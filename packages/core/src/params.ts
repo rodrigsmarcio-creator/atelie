@@ -98,6 +98,8 @@ export const MIN_PER_CARD = 1.5;
 export const LEARN_MINUTES = 10;
 /** HIPÓTESE (D-094): parte do tempo do Ofício que a fase Aprender pode ocupar. Inferência, sem C-xx. */
 export const LEARN_MAX_SHARE = 0.5;
+/** HIPÓTESE (D-111): cartões novos (sem revisão agendada) por dia de calendário no bloco 4. Sem C-xx. */
+export const NEW_CARDS_PER_DAY = 5;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 
