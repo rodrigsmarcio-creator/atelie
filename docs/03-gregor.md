@@ -297,7 +297,10 @@ para a ofensiva e também sai do plano refeito de hoje.
 
 Limites aceitos (D-126): às 00h05 a ofensiva mostra o dia anterior mantido e
 `activeToday: false`; a fase Aprender e a vez do rodízio do plano refeito depois da meia-noite
-podem mudar, porque passam a ver a tentativa como de ontem.
+podem mudar, porque passam a ver a tentativa como de ontem. Um erro enviado às 00h05 (aberto
+às 23h50) e refeito às 00h20 entra no FSRS com 1 dia decorrido, como já acontece com um erro
+às 23h55 refeito às 00h20. No plano refeito às 00h10, o item das 00h05 sai da lista do bloco 2
+mas não desconta os minutos, e aparece como "feito há 1 dia".
 
 ## 1. Domínio e confiança (`mastery/`)
 
