@@ -150,8 +150,7 @@ test('valores inválidos são ajustados com motivo, sem erro', () => {
   ]);
   expect(session.notices.filter((n) => n.subjectId !== null)).toEqual([
     { subjectId: 'NADA', text: 'não existe, sai do plano' },
-    { subjectId: 'SEEDCAL0000000000000000000', text: 'valor inválido, vira 0 min' },
-    { subjectId: 'SEEDCAL0000000000000000000', text: '0 min escolhidos, sai do plano' },
+    { subjectId: 'SEEDCAL0000000000000000000', text: 'valor inválido, sai do plano' },
   ]);
   expect(session.plan.methods.revisoes.reason).toEqual([
     '0 min escolhidos',

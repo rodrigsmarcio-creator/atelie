@@ -131,9 +131,17 @@ describe('ajustes, nunca recusa', () => {
       methods: { exercicios: 30 },
     });
     expect(session.notices.filter((n) => n.subjectId === RED)).toEqual([
-      { subjectId: RED, text: 'valor inválido, vira 0 min' },
-      { subjectId: RED, text: '0 min escolhidos, sai do plano' },
+      { subjectId: RED, text: 'valor inválido, sai do plano' },
     ]);
+  });
+
+  test('matéria desmarcada (0 min) sai calada, sem aviso', () => {
+    const session = planSession(seed, {
+      subjects: [{ subjectId: CAL }, { subjectId: RED, minutes: 0 }],
+      methods: { exercicios: 30 },
+    });
+    expect(session.notices.filter((n) => n.subjectId === RED)).toEqual([]);
+    expect(session.plan.subjects.map((s) => s.subjectId)).not.toContain(RED);
   });
 
   test('minutos por matéria só valem com minutos em todas as escolhidas', () => {

@@ -164,15 +164,12 @@ function normalizeMethods(
   return methods;
 }
 
-// A matéria com 0 min é a desmarcada: a do rodízio vem assim no recomendado.
-const DESELECTED = '0 min escolhidos, sai do plano';
-
 /**
  * Os avisos de matéria que valem mesmo quando o plano cai no recomendado (D-138): a matéria
  * escolhida que saiu (repetida, inexistente, arquivada, valor inválido). A desmarcada não avisa.
  */
 export const subjectNoticesOf = (plan: NormalizedPlan): PlanNotice[] =>
-  plan.notices.filter((notice) => notice.subjectId !== null && notice.text !== DESELECTED);
+  plan.notices.filter((notice) => notice.subjectId !== null);
 
 // O que a matéria escolhida ajustou ou o motivo de ela sair vão como aviso com o `subjectId`, sem
 // o nome, que o Gregor não recebe (D-123, D-138).
@@ -202,8 +199,9 @@ function normalizeSubjects(
     } else {
       const value = clean(entry.minutes, null);
       if (value.minutes === 0) {
-        // 0 min é a matéria desmarcada (a do rodízio no recomendado vem assim).
-        notice(...value.reason, DESELECTED);
+        // 0 min é a matéria desmarcada (a do rodízio no recomendado vem assim): sai calada, porque
+        // foi escolha do aluno (D-118). Só o valor inválido que virou 0 avisa.
+        if (value.reason.length > 0) notice('valor inválido, sai do plano');
       } else {
         scope.push({ subjectId: entry.subjectId, minutes: value.minutes });
         if (value.reason.length > 0) notes.set(entry.subjectId, value.reason);
