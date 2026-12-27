@@ -404,8 +404,9 @@ export function parseImportFile(raw: unknown): ParseResult {
 
   if ('type' in raw) {
     if (raw.type !== 'notas_explicacao') {
+      // Os arquivos do `grades:export` e do `jane:pending` são só leitura para a Jane.
       const dica =
-        raw.type === 'explicacoes_pendentes'
+        raw.type === 'explicacoes_pendentes' || raw.type === 'conteudo_pendente'
           ? ' (o arquivo de pendentes é só leitura para a Jane e não se importa)'
           : '';
       return {
