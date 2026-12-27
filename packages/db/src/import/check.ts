@@ -42,7 +42,7 @@ export type ExistingContext = {
 
 // Limites e mínimos por Ofício: hipótese (D-058), a rever com a primeira rodada
 // de conteúdo real (A-013).
-const ITEMS_PER_SKILL = {
+export const ITEMS_PER_SKILL = {
   min: 3, // abaixo disto, erro
   comfortableFrom: 8, // de min a aqui, aviso
   comfortableUntil: 40, // daqui até max, aviso

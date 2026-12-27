@@ -251,6 +251,21 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// O que pedir à Jane para uma dimensão que falta (D-136). `sem_itens` não para o Ofício:
+// não é `WaitCause` (D-119). A nota da Jane fica no aviso das Explicações, fora daqui.
+export type ContentCause = 'sem_exercicios' | 'sem_problemas' | 'sem_itens';
+
+export interface ContentNeed {
+  skillId: ULID;
+  waiting: boolean; // o Ofício está aguardando (fora do bloco 2)
+  needs: {
+    dimension: ProofKind;
+    cause: ContentCause;
+    lacking: number | null; // quantos de Fluência faltam; null nas outras causas
+    reason: string; // o que falta, nas palavras do Gregor
+  }[]; // na ordem das dimensões; nunca vazia
+}
+
 // Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
 // blocos 1 e 3, cartões é o bloco 4.
 export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
@@ -283,13 +298,20 @@ export interface CustomPlan {
   methods?: Partial<Record<StudyMethod, number>>;
 }
 
+// Um aviso do plano personalizado (D-138). `subjectId` é o da matéria escolhida de que ele fala,
+// e a tela põe o nome (o Gregor não o recebe, D-123); `null` nos avisos gerais.
+export interface PlanNotice {
+  subjectId: ULID | null;
+  text: string; // sem o nome da matéria
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
-  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
+  notices: PlanNotice[]; // avisos curtos do plano personalizado; vazio na sessão do modo
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
@@ -324,6 +346,11 @@ conceitual, mínimo por dia da Fluência), o FSRS (seção 3), a fase Aprender, 
 o desconto do que já foi feito hoje e o "feito há N dias" da lista do bloco 2. Continuam pelo
 envio (`at`): o filtro "até `now`" (D-095), a ordem das tentativas e a janela de erros recentes
 (D-083).
+
+**O dia em texto** (`dayKeyOf(timezone) -> (at) => 'AAAA-MM-DD'`, `calendar.ts`, exportado). É a
+única conta do dia do usuário: `calendarDays` sai dela, e o `db` a usa no nome dos arquivos
+de `imports/`, no dia do plano escolhido (`plano_do_dia`) e no hash do plano (D-099). O
+formatador é criado uma vez por fuso.
 
 As checagens que existem para **não repetir o que ele acabou de fazer** contam a tentativa
 quando o dia contado **ou** o dia do envio é hoje (`touchesDay`): acerto de hoje
@@ -732,7 +759,8 @@ enche até ele e termina antes se faltar o que estudar.
   tentativa de Explicação mais recente do Ofício sem solução vista tem `awaitingGrade`
   ("Explicação: esperando a nota da Jane"); todas as tentativas do snapshot valem, sem filtrar
   por `now`. A Compreensão conceitual e a Autonomia nunca param: dá para praticar repetindo
-  itens. `stalledDimensions(skill, state)` devolve as paradas, com a causa e o motivo.
+  itens. `stalledDimensions(skill, state)` devolve as paradas, com a causa, o motivo e, na
+  Fluência, quantos itens faltam (`lacking`; `null` nas outras).
 - O Ofício fica **aguardando** quando **todas** as dimensões que faltam estão paradas. Sai do
   bloco 2 e vai para `DaySession.waiting`, com as causas na ordem das dimensões
   (`sem_exercicios`, `sem_problemas`, `nota_da_jane`), a hora da Explicação pendente em
@@ -745,9 +773,24 @@ enche até ele e termina antes se faltar o que estudar.
   entram problemas inéditos ou exercícios de Fluência, o snapshot muda, o plano do dia é refeito (D-099) e o Ofício
   volta à ordem como antes.
 - O bloco 2 com Ofícios aguardando diz quantos ficaram de fora.
+- **O que pedir à Jane** (`planner/content-needs.ts`, D-136): `contentNeeds(state) ->
+  ContentNeed[]` dá um pedido por candidato ao bloco 2 com algo a pedir, **aguardando ou não**:
+  o aviso sai assim que uma dimensão que falta para por falta de conteúdo, sem esperar o Ofício
+  aguardar. Cada pedido lista as necessidades na ordem das dimensões: `sem_exercicios` (Fluência
+  com menos de 6 ativos, com `lacking` e "faltam 4 exercícios diferentes de Fluência
+  procedimental"), `sem_problemas` (o motivo da rodada, como "faltam problemas inéditos: 1 de
+  transferência") e `sem_itens`: dimensão que falta com 0 itens ativos dela ("sem exercícios de
+  Compreensão conceitual", "sem exercícios de Explicação"; na Autonomia, 0 exercícios fora da
+  Explicação, e cartão não conta: "sem exercícios para a Autonomia (fora da Explicação)"). A
+  causa específica vence `sem_itens`, sem repetir a dimensão; a Explicação que espera a nota da
+  Jane não entra (vai no aviso das Explicações, no `db`); dimensão marcada "não se aplica" não
+  falta. `waiting` marca o Ofício aguardando. Ordem: os aguardando na ordem de
+  `DaySession.waiting`, depois os outros na ordem do bloco 2 (seção 4); não olha o plano
+  escolhido. `sem_itens` **não para o Ofício**: não entra em `stalledDimensions`, em
+  `checkWaiting` nem em `WaitCause`, e a sessão não muda (D-119).
 - **Limite conhecido:** fora a Fluência, dimensão sem nenhum item cadastrado (a Compreensão
-  conceitual, a Autonomia ou a Explicação) não para o Ofício; a importação já avisa a falta.
-  A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
+  conceitual, a Autonomia ou a Explicação) não para o Ofício, que continua no bloco 2; o aviso
+  dela vem de `contentNeeds` (D-136). A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
   para a prova, que olha o histórico, mas não conta para o bloco 2, que olha só os ativos:
   com 6 ativos, um arquivado pode deixar o Ofício aguardando até a Jane mandar outro.
 - **Lista de exercícios do bloco 2** (`planner/study-list.ts`, D-115, D-122):
@@ -877,7 +920,8 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
 
 - **Ponto de partida:** `mode` (padrão `completa`; valor estranho vira `completa`) diz de qual
   recomendado partir, e vai em `DaySession.mode`. "Começar" sem mexer manda só o modo
-  (`planSession(state, mode)`), sem `CustomPlan`.
+  (`planSession(state, mode)`), sem `CustomPlan`; no `db`, só o modo não apaga a escolha de
+  hoje (D-139).
 - **Ajustes, antes de montar:** minutos não numéricos, não finitos ou negativos viram 0; frações
   vão para baixo; acima de `PLAN_MAX_MINUTES` (240, hipótese) viram o teto. Método ausente com
   algum método dado = 0. Nenhum método dado, ou todos 0 = os minutos do recomendado,
@@ -885,13 +929,18 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   que não somam o total são escalados a ele ("métodos ajustados de 40 para 30 min"). Total e
   métodos que dão 0 = o recomendado. O total é cortado em `PLAN_MAX_MINUTES` depois da soma.
 - **Matérias:** repetida (vale a primeira), inexistente, arquivada ou com 0 min sai, com o
-  motivo; lista vazia depois disso = as matérias do recomendado (com o rodízio dele). Os minutos
+  motivo num aviso com o `subjectId` e o texto sem o nome ("arquivada, sai do plano"; D-138);
+  o arredondamento e o corte dos minutos dela vão do mesmo jeito, sem rótulo, no motivo da
+  matéria em `plan.subjects`. A tela põe o nome pelo `subjectId` (o de `options`; a matéria
+  que não existe ganha um nome genérico). Lista vazia depois disso = as matérias do recomendado (com o rodízio dele). Os minutos
   por matéria só valem se todas as escolhidas têm; então são o peso da divisão, sem piso (D-123
   não vale para eles). Sem eles, a divisão é pelo peso da matéria, com piso, sem rodízio. O
   peso do estado continua na ordem do bloco 2.
 - **Igual ao recomendado:** se, depois dos ajustes, o total, os métodos e as matérias (sem as
   de 0 min; onde há minutos, os mesmos) são os do recomendado do mesmo modo, a sessão é a do
-  modo, com `source: 'recomendado'` e sem avisos. A comparação vem antes de os minutos virarem
+  modo, com `source: 'recomendado'` e sem avisos, fora os de matéria escolhida que saiu
+  (repetida, inexistente, arquivada, valor inválido; a desmarcada com 0 min não avisa). Assim a
+  escolha só de uma matéria arquivada ainda diz por que caiu no recomendado. A comparação vem antes de os minutos virarem
   peso, e o recomendado comparado é montado sem `rng`.
 - **Orçamento por método:** leitura + exercícios = teto do bloco 2; revisões = blocos 1 e 3:
   todos os minutos de revisões são o teto do bloco 1, que usa só o que as revisões vencidas
@@ -915,8 +964,11 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   ("15 min escolhidos", "ajustado de 30 para 23 min, pelo tempo total", "0 min: método não
   escolhido"); as matérias com os minutos que cada uma tem no bloco 2, como no recomendado, e a
   escolhida sem Ofício candidato com 0 min e o motivo.
-- **Avisos** (`notices`), curtos e sem bloquear nada: a soma das matérias diferente de leitura +
-  exercícios; matéria escolhida sem Ofício para hoje; leitura que não coube; o que o recomendado
+- **Avisos** (`notices: PlanNotice[]`, D-138), curtos e sem bloquear nada, cada um com o
+  `subjectId` da matéria de que fala (`null` nos gerais) e o texto sem o nome: as matérias
+  escolhidas que saíram (acima); a soma das matérias diferente de leitura +
+  exercícios; matéria escolhida sem Ofício para hoje (`subjectId` e "nenhum Ofício disponível
+  hoje", ou o motivo da fatia); leitura que não coube; o que o recomendado
   do mesmo modo traria nos blocos 1, 3 e 4 e ficou de fora, separado por causa: de matéria
   fora do plano ("2 cartões ficaram de fora, de matéria fora do plano: inclua a matéria para
   revê-los") ou por falta de minutos ("4 exercícios de revisão ficaram de fora: com 8 min de

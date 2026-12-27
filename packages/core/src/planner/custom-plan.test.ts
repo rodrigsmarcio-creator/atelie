@@ -89,11 +89,59 @@ describe('ajustes, nunca recusa', () => {
     });
     expect(session.plan.reason).toEqual([
       'plano personalizado a partir da sessão Completa: 30 min',
-      'matéria de "Derivada e regra da potência": repetida, vale a primeira',
-      'matéria NADA: não existe, sai do plano',
-      'matéria ARQ: arquivada, sai do plano',
     ]);
+    // O nome fica com a tela, pelo `subjectId` (D-123, D-138).
+    expect(session.notices.filter((n) => n.subjectId !== null)).toEqual([
+      { subjectId: CAL, text: 'repetida, vale a primeira' },
+      { subjectId: 'NADA', text: 'não existe, sai do plano' },
+      { subjectId: 'ARQ', text: 'arquivada, sai do plano' },
+    ]);
+    expect(JSON.stringify(session.notices)).not.toContain('matéria de');
     expect(session.plan.subjects.map((s) => s.subjectId)).toEqual([CAL]);
+  });
+
+  test('só a matéria arquivada escolhida: cai no recomendado, mas avisa', () => {
+    const state = {
+      ...seed,
+      subjects: [...seed.subjects, { id: 'ARQ', weight: 0, archived: true }],
+    };
+    const session = planSession(state, { subjects: [{ subjectId: 'ARQ' }] });
+    expect(session.plan.source).toBe('recomendado');
+    expect(session.blocks).toEqual(planSession(state, 'completa').blocks);
+    expect(session.notices).toEqual([{ subjectId: 'ARQ', text: 'arquivada, sai do plano' }]);
+  });
+
+  test('minutos da matéria arredondados ou cortados: o motivo vai sem o nome', () => {
+    const session = planSession(seed, {
+      subjects: [
+        { subjectId: CAL, minutes: 20.5 },
+        { subjectId: RED, minutes: 500 },
+      ],
+      methods: { exercicios: 30 },
+    });
+    const reasons = new Map(session.plan.subjects.map((s) => [s.subjectId, s.reason]));
+    expect(reasons.get(CAL)).toContain('20.5 min arredondados para 20');
+    expect(reasons.get(RED)).toContain('500 min acima de 240, cortados no teto');
+    expect(JSON.stringify(session.plan)).not.toContain('matéria de');
+  });
+
+  test('matéria com minuto inválido sai, com o motivo e o `subjectId`', () => {
+    const session = planSession(seed, {
+      subjects: [{ subjectId: CAL }, { subjectId: RED, minutes: -1 }],
+      methods: { exercicios: 30 },
+    });
+    expect(session.notices.filter((n) => n.subjectId === RED)).toEqual([
+      { subjectId: RED, text: 'valor inválido, sai do plano' },
+    ]);
+  });
+
+  test('matéria desmarcada (0 min) sai calada, sem aviso', () => {
+    const session = planSession(seed, {
+      subjects: [{ subjectId: CAL }, { subjectId: RED, minutes: 0 }],
+      methods: { exercicios: 30 },
+    });
+    expect(session.notices.filter((n) => n.subjectId === RED)).toEqual([]);
+    expect(session.plan.subjects.map((s) => s.subjectId)).not.toContain(RED);
   });
 
   test('minutos por matéria só valem com minutos em todas as escolhidas', () => {
@@ -162,8 +210,8 @@ describe('a sessão dentro do plano', () => {
       block(session, kind).items.flatMap((item) => item.itemIds),
     );
   const neededOf = (session: DaySession): number | null => {
-    const notice = session.notices.find((n) => n.includes('de revisão'));
-    const match = notice?.match(/com (\d+) min de revisões/);
+    const notice = session.notices.find((n) => n.text.includes('de revisão'));
+    const match = notice?.text.match(/com (\d+) min de revisões/);
     return match?.[1] === undefined ? null : Number(match[1]);
   };
 
@@ -184,7 +232,7 @@ describe('a sessão dentro do plano', () => {
       expect(reviewIds(planSession(state, plan(6))).sort()).toEqual(['r1', 'r2', 'r3']);
       expect(reviewIds(planSession(state, plan(5)))).toHaveLength(2);
       // Enquanto deixa vencida de fora, nada "sobra"; com todas dentro, sobra o que elas não usam.
-      expect(session.notices.filter((n) => n.includes('sobram'))).toEqual(
+      expect(session.notices.filter((n) => n.text.includes('sobram')).map((n) => n.text)).toEqual(
         minutes > 6
           ? [`a sessão tem 9 dos ${minutes + 3} min escolhidos: sobram ${minutes - 6} min`]
           : [],
@@ -211,9 +259,10 @@ describe('a sessão dentro do plano', () => {
     expect(block(four, 'reforco').reason).toEqual([
       'os 4 min de revisões ficaram com as revisões vencidas do bloco 1',
     ]);
-    expect(four.notices).toContain(
-      '2 exercícios de revisão ficaram de fora: com 8 min de revisões eles entram',
-    );
+    expect(four.notices).toContainEqual({
+      subjectId: null,
+      text: '2 exercícios de revisão ficaram de fora: com 8 min de revisões eles entram',
+    });
 
     const six = planSession(state, plan(6));
     expect(block(six, 'reforco').items.flatMap((i) => i.itemIds)).toHaveLength(1);
@@ -221,7 +270,7 @@ describe('a sessão dentro do plano', () => {
       '2 dos 6 min de revisões, os que as vencidas do bloco 1 não usaram',
     );
     expect(neededOf(six)).toBe(8);
-    expect(six.notices.some((n) => n.includes('sobram'))).toBe(false);
+    expect(six.notices.some((n) => n.text.includes('sobram'))).toBe(false);
 
     const eight = planSession(state, plan(8));
     expect(reviewIds(eight).sort()).toEqual(['r1', 'r2', 'w1', 'w2']);
@@ -242,7 +291,7 @@ describe('a sessão dentro do plano', () => {
       [RED, 5, '5 min escolhidos'],
     ]);
     // A soma bate com leitura + exercícios: o único aviso é o das revisões e cartões de fora.
-    expect(session.notices.some((n) => n.startsWith('as matérias somam'))).toBe(false);
+    expect(session.notices.some((n) => n.text.startsWith('as matérias somam'))).toBe(false);
   });
 
   test('split: com `chosen`, sem piso e o motivo da proporção', () => {
@@ -274,7 +323,7 @@ describe('a sessão dentro do plano', () => {
       );
     }
     expect(
-      session.notices.some((n) => n.includes('de matéria fora do plano: inclua a matéria')),
+      session.notices.some((n) => n.text.includes('de matéria fora do plano: inclua a matéria')),
     ).toBe(true);
   });
 
@@ -319,9 +368,10 @@ describe('a sessão dentro do plano', () => {
     expect(first?.reason).toContain('releitura: 20 min de leitura escolhidos');
     expect(second?.learnMinutes).toBe(0);
     expect(session.plan.methods.leitura.minutes).toBe(30);
-    expect(session.notices).toContain(
-      'a leitura coube em 20 dos 30 min escolhidos: o resto fica nos exercícios',
-    );
+    expect(session.notices).toContainEqual({
+      subjectId: null,
+      text: 'a leitura coube em 20 dos 30 min escolhidos: o resto fica nos exercícios',
+    });
   });
 
   test('Ofício respondido hoje pela primeira vez: leitura contada no dia da primeira resposta', () => {
@@ -338,9 +388,10 @@ describe('a sessão dentro do plano', () => {
   test('sem Ofício com texto, a leitura fica nos exercícios, com aviso', () => {
     const session = planSession(seed, { methods: { leitura: 10, exercicios: 20 } });
     expect(block(session, 'materia_nova').items.every((i) => i.learnMinutes === 0)).toBe(true);
-    expect(session.notices).toContain(
-      'nenhum Ofício de hoje tem texto de estudo: os 10 min de leitura ficam nos exercícios',
-    );
+    expect(session.notices).toContainEqual({
+      subjectId: null,
+      text: 'nenhum Ofício de hoje tem texto de estudo: os 10 min de leitura ficam nos exercícios',
+    });
   });
 
   test('a soma das matérias diferente de leitura + exercícios vira aviso', () => {
@@ -351,7 +402,7 @@ describe('a sessão dentro do plano', () => {
       ],
       methods: { exercicios: 30 },
     });
-    expect(session.notices[0]).toBe(
+    expect(session.notices[0]?.text).toBe(
       'as matérias somam 60 min e leitura + exercícios, 30: as matérias ficam na proporção dos minutos escolhidos',
     );
     expect(session.plan.subjects.map((s) => s.minutes)).toEqual([15, 15]);

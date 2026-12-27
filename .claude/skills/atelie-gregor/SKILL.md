@@ -17,9 +17,10 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 ## Contrato
 
 ```ts
-planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices (D-128)
+planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices, { subjectId, text } sem o nome da matéria (D-128, D-138)
 recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
+contentNeeds(state: StateSnapshot) -> ContentNeed[]   // o que pedir à Jane: candidatos com dimensão sem conteúdo, aguardando ou não; não muda a sessão (D-136)
 studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
 splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation?, chosen? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo
 fillSlices(slices: SubjectSlice[], ordered: RankedSkill[]) -> PlacedSkill[]   // o primeiro Ofício de cada matéria na fatia, a sobra em Ofícios inteiros
@@ -38,6 +39,7 @@ xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já f
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
 countedAt(attempt: { at, openedAt? }, timezone: string) -> ISODate   // o instante do dia da tentativa (D-126)
+dayKeyOf(timezone: string) -> (at: ISODate) => string   // o dia do usuário em AAAA-MM-DD; a única conta do dia, também no db
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca
@@ -146,7 +148,8 @@ o nome da matéria (o Gregor não o recebe).
 Ofício cujas provas que faltam estão todas paradas (Fluência com menos de 6 itens ativos, sem problemas
 inéditos para a rodada, Explicação esperando a nota da Jane) fica **aguardando**: sai do bloco 2 para
 `DaySession.waiting`, com causa e motivo, e o próximo entra; não é estado da Árvore (D-119, D-121;
-hipótese, sem C-xx). A prova de Fluência pede 6 itens diferentes entre os 10 (D-121).
+hipótese, sem C-xx). O que pedir à Jane sai antes, em `contentNeeds`, aguardando ou não, e
+inclui a dimensão sem nenhum item (`sem_itens`), que nunca faz o Ofício aguardar (D-136). A prova de Fluência pede 6 itens diferentes entre os 10 (D-121).
 Depois dos cartões vencidos, o bloco 4 traz até `NEW_CARDS_PER_DAY` (5) cartões novos por dia,
 de Ofícios já tentados, com o do bloco 2 primeiro; o que foi tentado hoje gasta o limite (D-120).
 Cada Ofício do bloco 2 traz a lista de exercícios (`exercises`, D-122): o que falta provar, na

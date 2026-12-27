@@ -642,9 +642,10 @@ describe('na sessão', () => {
       now: day(12),
     };
     const session = planSession(state, { minutes: 1, methods: { cartoes: 1 } });
-    expect(session.notices).toContain(
-      '1 teste de fixação ficou de fora: com 2 min de cartões ele entra',
-    );
+    expect(session.notices).toContainEqual({
+      subjectId: null,
+      text: '1 teste de fixação ficou de fora: com 2 min de cartões ele entra',
+    });
   });
 
   test('aviso de cartões com cartões e testes de fixação de fora: conta cada um', () => {
@@ -654,9 +655,10 @@ describe('na sessão', () => {
       now: day(12),
     };
     const session = planSession(state, { minutes: 1, methods: { cartoes: 1 } });
-    expect(session.notices).toContain(
-      '2 cartões e 1 teste de fixação ficaram de fora: com 5 min de cartões eles entram',
-    );
+    expect(session.notices).toContainEqual({
+      subjectId: null,
+      text: '2 cartões e 1 teste de fixação ficaram de fora: com 5 min de cartões eles entram',
+    });
   });
 
   test('determinístico, com armadilhas, substitutos e erro no teste', () => {

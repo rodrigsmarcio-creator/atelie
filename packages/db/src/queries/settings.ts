@@ -4,6 +4,7 @@ import { settings } from '../schema';
 
 // Configurações em chave-valor (docs/04-dados.md). O banco guarda o JSON como veio;
 // quem valida a chave e o valor é a borda (Zod na rota), porque as chaves ficam abertas.
+// A exceção é `plano_do_dia`, validada em `chosen-plan.ts` (D-132).
 
 // Valor da chave, ou `undefined` se ela ainda não foi gravada (quem chama usa o padrão).
 export async function getSetting(db: Db, key: string): Promise<unknown> {
@@ -34,6 +35,11 @@ export function parseTimezone(value: unknown): string {
 
 export async function getTimezone(db: Db): Promise<string> {
   return parseTimezone(await getSetting(db, TIMEZONE_KEY));
+}
+
+// Apaga a chave; apagar a que não existe não faz nada.
+export async function deleteSetting(db: Db, key: string): Promise<void> {
+  await db.delete(settings).where(eq(settings.key, key));
 }
 
 // Grava ou troca o valor da chave. `updated_at` é renovado na troca.

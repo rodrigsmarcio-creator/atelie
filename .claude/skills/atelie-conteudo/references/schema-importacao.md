@@ -845,3 +845,133 @@ Soma 8 de 10, com Correção e Justificativa em 2: pelo critério da seção 9 d
 O JSON **não vai para o Git**: conteúdo real fica fora do repositório público
 (D-034), e `imports/` está no `.gitignore` (só o `README.md` é versionado). O
 histórico do conteúdo é o banco.
+
+## Pedido pelo Duet
+
+Conteúdo novo e correção só acontecem quando o Márcio pede à Jane pelo Duet
+(D-109): a sessão do Claude Code no PC dele gera o JSON pela skill
+`atelie-conteudo`, confere e importa. Este fluxo fica ao lado do "Fluxo com o
+Claude Code", que continua sendo o da matéria nova (com a amostra de 20% para
+conferir): aqui o pedido é completar Ofícios que já existem e avaliar
+Explicações.
+
+### Quando pedir: `GET /api/jane-requests`
+
+A rota (D-134, D-137) devolve `{ requests, prompt }`: a lista do que pedir, que
+o Painel mostra, e `prompt`, todos os pedidos num texto só para o "copiar tudo"
+(`null` sem pedido). Cada aviso tem `kind`, `text` (para a tela) e `prompt` (o
+texto daquele pedido para colar no Duet, com nomes, não IDs: o comando abaixo
+dá os IDs na hora). A rota só lê, não grava plano.
+
+- **Explicações** (`kind: "explicacoes"`, um aviso só, com `count`): as
+  tentativas de Explicação sem nota e sem solução vista, pelo mesmo critério do
+  `grades:export`. Por isso a Explicação de um Ofício de matéria arquivada
+  também conta. Vem primeiro: corrigir é rápido e destrava logo.
+- **Conteúdo** (`kind: "conteudo"`, D-136), **um aviso por Ofício**, com
+  `skillId`, `skillName`, `subjectId`, `subjectName`, `waiting` e `needs`, o que
+  falta em cada dimensão, na ordem das dimensões: `{ dimension, cause, lacking,
+  reason }`. O aviso sai assim que **uma** dimensão que falta para por falta de
+  conteúdo, mesmo com o Ofício ainda no bloco 2. Causas: `sem_exercicios`
+  (menos exercícios de Fluência ativos que os diferentes que a prova pede,
+  D-121; `lacking` diz quantos faltam), `sem_problemas` (sem problemas inéditos
+  para uma rodada; `reason` diz o que falta por categoria) e `sem_itens`
+  (nenhum item ativo da dimensão: Compreensão conceitual, Explicação ou, na
+  Autonomia, nenhum exercício fora da Explicação; cartão não conta). Primeiro
+  os Ofícios **aguardando** (`waiting: true`, fora do bloco 2, D-119; o `text`
+  diz "(aguardando)"), depois os outros, na ordem do Gregor. Ofício de matéria
+  arquivada não avisa. A lista não segue o plano escolhido do dia (D-132):
+  falta conteúdo de qualquer jeito.
+- **O texto único** (`prompt` da resposta): as Explicações numa linha e os
+  Ofícios em grupos de **até 3 da mesma matéria** (D-131), um pedido por grupo
+  ("num arquivo da matéria …, gere para …"), com os passos do PC uma vez no fim.
+
+### Na sessão do PC: `pnpm jane:pending`
+
+1. Antes, conferir a pasta: a branch dela precisa ter o comando
+   (`jane:pending` no `package.json`) e o `.env` precisa ter o `DATABASE_URL`
+   local (`file:`), enquanto o banco não está na nuvem (D-036). Faltando um
+   dos dois, parar e avisar; não trocar de branch nem criar `.env` sozinha.
+2. `pnpm jane:pending` (D-135) mostra os avisos no terminal e grava em
+   `imports/`, só lendo o banco:
+   - `explicacoes-pendentes-<AAAA-MM-DD>.json`, o mesmo arquivo do
+     `grades:export` (seção "Notas da Jane para a Explicação"), quando há
+     Explicação esperando;
+   - `pendencias-jane-<AAAA-MM-DD>.json`, quando há Ofício pedindo conteúdo
+     (aguardando ou não).
+
+   No terminal, além dos avisos, sai o mesmo texto único da rota, para colar
+   no Duet.
+
+   O dia do nome é o do fuso do usuário; no mesmo dia, o arquivo é reescrito.
+   Sem pendência, não cria arquivo e avisa se o de mais cedo ficou vencido. Sem
+   `DATABASE_URL`, sai com código 1.
+3. Explicações: avaliar e importar as notas como em "Notas da Jane para a
+   Explicação".
+4. Conteúdo: **um arquivo de conteúdo por entrada de `files`** do arquivo de
+   pendências, que já vem dividido em grupos de até 3 Ofícios da mesma matéria
+   (D-131; o arquivo tem um `subject` só). O arquivo traz só os itens novos de
+   Ofícios que já existem: `subject` repetido da entrada, `skills: []` e, em
+   `items`, o `skill_id` do Ofício. Comece pelos Ofícios com `waiting: true`. O limite de 3 a 60 itens conta o arquivo
+   mais o banco. Cada item novo leva um ULID novo: um ID que já existe
+   atualiza aquele item (seção "Idempotência").
+   - Problema: `dimension: "problemas"` e `category`, os dois obrigatórios;
+     sem eles o problema não entra na rodada. Gerar o que falta em cada
+     categoria, como diz `reason`.
+   - Fluência: `dimension: "fluencia"`, exercícios diferentes entre si, pelo
+     menos os `lacking` que faltam.
+   - `sem_itens`: Compreensão conceitual com `dimension: "conceitual"` e
+     `evidence`; Explicação com `dimension: "explicacao"`, rubrica e pergunta
+     complementar; Autonomia com exercícios gerais (`dimension` ausente),
+     múltipla escolha ou aberta, nunca cartão.
+   - Não repetir os enunciados de `existing` e não passar de `max_items`
+     contando `items`.
+5. `pnpm import:validate` e `pnpm import:run` em cada arquivo, como na matéria
+   nova.
+
+O arquivo de pendências é só leitura para a Jane: o `import:validate` o recusa
+e diz isso.
+
+```jsonc
+{
+  "version": 2,                 // 2: em grupos (`files`), D-137
+  "type": "conteudo_pendente",
+  "exported_at": "2026-12-27T21:00:00.000Z",
+  "files": [
+    {
+      // Um arquivo de conteúdo a gerar: até 3 Ofícios desta matéria. A mesma matéria
+      // pode vir em mais de uma entrada. Os campos que o arquivo de conteúdo repete;
+      // campo vazio não vem.
+      "subject": { "id": "...", "name": "...", "color": "#...", "icon": "...", "weight": 50 },
+      "skills": [
+        {
+          "skill_id": "...", "skill_name": "...",
+          "waiting": true,    // aguardando: fora do bloco 2, o mais urgente
+          "items": 10,        // itens ativos, sem armadilha, como o limite conta
+          "max_items": 60,
+          "missing": [
+            {
+              "dimension": "fluencia",
+              "cause": "sem_exercicios",
+              "lacking": 4,     // só na Fluência
+              "reason": "faltam 4 exercícios diferentes de Fluência procedimental",
+              "existing": [{ "id": "...", "prompt": "..." }]
+            },
+            {
+              "dimension": "problemas",
+              "cause": "sem_problemas",
+              "reason": "faltam problemas inéditos: 1 de transferência",
+              "existing": [{ "id": "...", "prompt": "...", "category": "rotineira" }]
+            },
+            {
+              "dimension": "autonomia",
+              "cause": "sem_itens", // nenhum item ativo da dimensão
+              "reason": "sem exercícios para a Autonomia (fora da Explicação)",
+              "existing": []        // a Autonomia não tem itens dela
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```

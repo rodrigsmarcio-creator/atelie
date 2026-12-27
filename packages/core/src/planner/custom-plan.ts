@@ -4,6 +4,7 @@ import type {
   CustomPlan,
   DaySession,
   PlanChoice,
+  PlanNotice,
   PlanSubject,
   SessionBlock,
   SessionMode,
@@ -36,7 +37,7 @@ export interface NormalizedPlan {
   subjectMinutes: ReadonlyMap<ULID, number> | null;
   subjectNotes: ReadonlyMap<ULID, string[]>;
   reason: string[];
-  notices: string[];
+  notices: PlanNotice[];
   sameAsRecommended: boolean;
 }
 
@@ -44,29 +45,25 @@ const sum = (values: readonly number[]): number => values.reduce((total, n) => t
 
 /**
  * Minutos válidos: número finito, inteiro (para baixo), de 0 a `PLAN_MAX_MINUTES`. O que não é
- * vira o mais próximo válido, com o motivo.
+ * vira o mais próximo válido, com o motivo. `what` = `null` deixa o motivo sem rótulo: o da
+ * matéria vai com o `subjectId` ao lado, e a tela põe o nome (D-138).
  */
-function clean(value: unknown, what: string): PlanChoice {
+function clean(value: unknown, what: string | null): PlanChoice {
+  const label = what === null ? '' : `${what}: `;
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    return { minutes: 0, reason: [`${what}: valor inválido, vira 0 min`] };
+    return { minutes: 0, reason: [`${label}valor inválido, vira 0 min`] };
   }
   const whole = Math.floor(value);
   const minutes = Math.min(whole, params.PLAN_MAX_MINUTES);
   return {
     minutes,
     reason: [
-      ...(whole !== value ? [`${what}: ${value} min arredondados para ${whole}`] : []),
+      ...(whole !== value ? [`${label}${value} min arredondados para ${whole}`] : []),
       ...(minutes < whole
-        ? [`${what}: ${whole} min acima de ${params.PLAN_MAX_MINUTES}, cortados no teto`]
+        ? [`${label}${whole} min acima de ${params.PLAN_MAX_MINUTES}, cortados no teto`]
         : []),
     ],
   };
-}
-
-/** A matéria pelo primeiro Ofício dela: o Gregor não recebe o nome da matéria. */
-export function subjectLabel(state: StateSnapshot, subjectId: ULID): string {
-  const skill = state.skills.find((candidate) => candidate.subjectId === subjectId);
-  return skill === undefined ? `matéria ${subjectId}` : `matéria de "${skill.name}"`;
 }
 
 // Reparte `target` pelos minutos de `from`, com a linha do ajuste em quem mudou.
@@ -167,31 +164,44 @@ function normalizeMethods(
   return methods;
 }
 
+/**
+ * Os avisos de matéria que valem mesmo quando o plano cai no recomendado (D-138): a matéria
+ * escolhida que saiu (repetida, inexistente, arquivada, valor inválido). A desmarcada não avisa.
+ */
+export const subjectNoticesOf = (plan: NormalizedPlan): PlanNotice[] =>
+  plan.notices.filter((notice) => notice.subjectId !== null);
+
+// O que a matéria escolhida ajustou ou o motivo de ela sair vão como aviso com o `subjectId`, sem
+// o nome, que o Gregor não recebe (D-123, D-138).
 function normalizeSubjects(
   state: StateSnapshot,
   custom: CustomPlan,
   reason: string[],
+  notices: PlanNotice[],
   notes: Map<ULID, string[]>,
 ): NormalizedPlan['scope'] {
   const given = custom.subjects ?? [];
   if (given.length === 0) return null;
   const scope: { subjectId: ULID; minutes?: number }[] = [];
   for (const entry of given) {
-    const label = subjectLabel(state, entry.subjectId);
-    const subject = state.subjects.find((candidate) => candidate.id === entry.subjectId);
-    if (scope.some((chosen) => chosen.subjectId === entry.subjectId)) {
-      reason.push(`${label}: repetida, vale a primeira`);
+    const { subjectId } = entry;
+    const notice = (...texts: string[]) =>
+      notices.push(...texts.map((text) => ({ subjectId, text })));
+    const subject = state.subjects.find((candidate) => candidate.id === subjectId);
+    if (scope.some((chosen) => chosen.subjectId === subjectId)) {
+      notice('repetida, vale a primeira');
     } else if (subject === undefined) {
-      reason.push(`${label}: não existe, sai do plano`);
+      notice('não existe, sai do plano');
     } else if (subject.archived) {
-      reason.push(`${label}: arquivada, sai do plano`);
+      notice('arquivada, sai do plano');
     } else if (entry.minutes === undefined) {
-      scope.push({ subjectId: entry.subjectId });
+      scope.push({ subjectId });
     } else {
-      const value = clean(entry.minutes, label);
+      const value = clean(entry.minutes, null);
       if (value.minutes === 0) {
-        // 0 min é a matéria desmarcada (a do rodízio no recomendado vem assim).
-        reason.push(...value.reason, `${label}: 0 min escolhidos, sai do plano`);
+        // 0 min é a matéria desmarcada (a do rodízio no recomendado vem assim): sai calada, porque
+        // foi escolha do aluno (D-118). Só o valor inválido que virou 0 avisa.
+        if (value.reason.length > 0) notice('valor inválido, sai do plano');
       } else {
         scope.push({ subjectId: entry.subjectId, minutes: value.minutes });
         if (value.reason.length > 0) notes.set(entry.subjectId, value.reason);
@@ -244,13 +254,13 @@ export function normalizePlan(
   base: StudyPlan,
 ): NormalizedPlan {
   const reason: string[] = [];
-  const notices: string[] = [];
+  const notices: PlanNotice[] = [];
   const notes = new Map<ULID, string[]>();
   if (custom.mode !== undefined && custom.mode !== mode) {
     reason.push('modo inválido: vale a sessão Completa');
   }
   const methods = normalizeMethods(custom, base, reason);
-  const scope = normalizeSubjects(state, custom, reason, notes);
+  const scope = normalizeSubjects(state, custom, reason, notices, notes);
   let subjectMinutes: Map<ULID, number> | null = null;
   if (scope !== null) {
     const withMinutes = scope.flatMap((entry) =>
@@ -266,9 +276,10 @@ export function normalizePlan(
   const study = methods.leitura.minutes + methods.exercicios.minutes;
   const chosenStudy = subjectMinutes === null ? study : sum([...subjectMinutes.values()]);
   if (chosenStudy !== study) {
-    notices.push(
-      `as matérias somam ${chosenStudy} min e leitura + exercícios, ${study}: as matérias ficam na proporção dos minutos escolhidos`,
-    );
+    notices.push({
+      subjectId: null,
+      text: `as matérias somam ${chosenStudy} min e leitura + exercícios, ${study}: as matérias ficam na proporção dos minutos escolhidos`,
+    });
   }
   return {
     minutes: sum(METHODS.map((method) => methods[method].minutes)),
@@ -431,20 +442,16 @@ export function customNotices(
   session: DaySession,
   slices: readonly SubjectSlice[],
   rebuild: Rebuild,
-): string[] {
+): PlanNotice[] {
   const study = blockOf(session.blocks, 'materia_nova');
-  const noSkill = (plan.scope ?? []).flatMap((entry) => {
-    const slice = slices.find((candidate) => candidate.subjectId === entry.subjectId);
+  const noSkill = (plan.scope ?? []).flatMap(({ subjectId }): PlanNotice[] => {
+    const slice = slices.find((candidate) => candidate.subjectId === subjectId);
     const inBlock = study.items.some(
-      (item) =>
-        state.skills.find((skill) => skill.id === item.skillId)?.subjectId === entry.subjectId,
+      (item) => state.skills.find((skill) => skill.id === item.skillId)?.subjectId === subjectId,
     );
     if (inBlock || plan.methods.leitura.minutes + plan.methods.exercicios.minutes === 0) return [];
-    if (slice === undefined)
-      return [`${subjectLabel(state, entry.subjectId)}: nenhum Ofício disponível hoje`];
-    return slice.minutes === 0
-      ? [`${subjectLabel(state, entry.subjectId)}: ${slice.reason.join('; ')}`]
-      : [];
+    if (slice === undefined) return [{ subjectId, text: 'nenhum Ofício disponível hoje' }];
+    return slice.minutes === 0 ? [{ subjectId, text: slice.reason.join('; ') }] : [];
   });
 
   const chosenReading = plan.methods.leitura.minutes;
@@ -517,12 +524,10 @@ export function customNotices(
           `a sessão tem ${minutes} dos ${plan.minutes} min escolhidos: sobram ${spare} min${held.length > 0 ? `, fora ${held.map((entry) => entry.name).join(' e ')}` : ''}`,
         ]
       : [];
+  const general = (text: string): PlanNotice => ({ subjectId: null, text });
   return [
     ...plan.notices,
     ...noSkill,
-    ...readingNotice,
-    ...reviews.lines,
-    ...cards.lines,
-    ...spareNotice,
+    ...[...readingNotice, ...reviews.lines, ...cards.lines, ...spareNotice].map(general),
   ];
 }

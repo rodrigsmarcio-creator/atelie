@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Db } from '../client';
 import { createDb } from '../client';
 import { runMigrations } from '../migrate';
-import { getSetting, parseTimezone, setSetting } from './settings';
+import { deleteSetting, getSetting, parseTimezone, setSetting } from './settings';
 
 let db: Db;
 
@@ -35,6 +35,15 @@ test('gravar de novo troca o valor e não duplica a linha', async () => {
 test('guarda valor que não é texto', async () => {
   await setSetting(db, 'nada', { a: 1 });
   expect(await getSetting(db, 'nada')).toEqual({ a: 1 });
+});
+
+test('apaga só a chave pedida; apagar a que não existe não faz nada', async () => {
+  await setSetting(db, 'tema', 'verde');
+  await setSetting(db, 'outra', 1);
+  await deleteSetting(db, 'tema');
+  await deleteSetting(db, 'nunca');
+  expect(await getSetting(db, 'tema')).toBeUndefined();
+  expect(await getSetting(db, 'outra')).toBe(1);
 });
 
 test('fuso: o gravado, ou o padrão quando não há', () => {

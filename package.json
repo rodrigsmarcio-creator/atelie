@@ -17,7 +17,8 @@
     "memory:rebuild": "tsx --env-file-if-exists=.env packages/db/src/rebuild-memory.ts",
     "import:validate": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts validate",
     "import:run": "tsx --env-file-if-exists=.env packages/db/src/import/cli.ts run",
-    "grades:export": "tsx --env-file-if-exists=.env packages/db/src/export-grades.ts"
+    "grades:export": "tsx --env-file-if-exists=.env packages/db/src/export-grades.ts",
+    "jane:pending": "tsx --env-file-if-exists=.env packages/db/src/jane-pending.ts"
   },
   "devDependencies": {
     "@eslint/js": "~9.39.5",

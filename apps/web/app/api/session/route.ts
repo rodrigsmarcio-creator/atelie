@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 const busca = z.strictObject({ mode: z.enum(['completa', 'curta']) });
 
-// O `planId` devolvido é o `session_id` das respostas dadas nesta sessão.
+// O `planId` devolvido é o `session_id` das respostas dadas nesta sessão. Com o plano escolhido
+// de hoje, ele manda na sessão e `mode` só troca o `recommended` (D-132, D-133).
 export function GET(request: Request): Promise<Response> {
   return rota(request, 'GET /api/session', async () => {
     const { mode } = conferirBusca(busca, request);

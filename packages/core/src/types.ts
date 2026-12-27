@@ -225,6 +225,21 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// O que pedir à Jane para uma dimensão que falta (D-136). `sem_itens` não para o Ofício:
+// não é `WaitCause` (D-119). A nota da Jane fica no aviso das Explicações, fora daqui.
+export type ContentCause = 'sem_exercicios' | 'sem_problemas' | 'sem_itens';
+
+export interface ContentNeed {
+  skillId: ULID;
+  waiting: boolean; // o Ofício está aguardando (fora do bloco 2)
+  needs: {
+    dimension: ProofKind;
+    cause: ContentCause;
+    lacking: number | null; // quantos de Fluência faltam; null nas outras causas
+    reason: string; // o que falta, nas palavras do Gregor
+  }[]; // na ordem das dimensões; nunca vazia
+}
+
 // Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
 // blocos 1 e 3, cartões é o bloco 4.
 export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
@@ -257,13 +272,20 @@ export interface CustomPlan {
   methods?: Partial<Record<StudyMethod, number>>;
 }
 
+// Um aviso do plano personalizado (D-138). `subjectId` é o da matéria escolhida de que ele fala,
+// e a tela põe o nome (o Gregor não o recebe, D-123); `null` nos avisos gerais.
+export interface PlanNotice {
+  subjectId: ULID | null;
+  text: string; // sem o nome da matéria
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
-  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
+  notices: PlanNotice[]; // avisos curtos do plano personalizado; vazio na sessão do modo
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }

@@ -6,8 +6,16 @@ export * from './import';
 export { ULID_PATTERN } from './import/schema';
 export { isStorableText } from './guard';
 export * from './queries/items';
+export {
+  getJaneRequests,
+  type ContentRequest,
+  type ExplanationsRequest,
+  type JaneRequest,
+  type JaneRequests,
+} from './queries/jane-requests';
 export * from './queries/materials';
 export * from './queries/openings';
+export { customPlanSchema, type ChosenPlanInput } from './queries/chosen-plan';
 export * from './queries/plans';
 export * from './queries/progress';
 export * from './queries/record-review';

@@ -52,9 +52,9 @@ mapa e a parada. A grade entra no mapa; o PDF de livro só é lido depois que o
 usuário escolher a disciplina.
 
 Depois da escolha, para cada disciplina siga o Fluxo: **um arquivo e uma matéria
-por disciplina**, com **até 6 Ofícios por arquivo** e **uma disciplina por
-rodada** (D-070). Disciplina com mais de 6 Ofícios vira duas rodadas, com os
-mesmos IDs.
+por disciplina**, com **até 3 Ofícios por arquivo** e **uma disciplina por
+rodada** (D-070, D-131). Disciplina com mais de 3 Ofícios vira mais rodadas,
+com os mesmos IDs.
 
 **Aresta entre disciplinas.** Aponte o Ofício concreto de que o primeiro Ofício
 da nova disciplina depende, não a disciplina inteira. O validador recusa ID que
@@ -130,6 +130,33 @@ o `.md` por nome.
 
 Nunca faça INSERT direto no banco. A importação existe para que todo conteúdo
 passe por validação de schema e pelo mesmo caminho auditável.
+
+### Pedido pelo Duet: completar Ofício e avaliar Explicações
+
+Quando o pedido vem pelo Duet ("gere problemas novos para o Ofício…", "avalie
+as Explicações…"; D-109), é completar o que já existe, não matéria nova.
+Detalhes em `docs/09`, seção "Pedido pelo Duet".
+
+1. Confira a pasta antes: a branch tem o comando (`jane:pending` no
+   `package.json`) e o `.env` tem o `DATABASE_URL` local. Faltando um dos dois,
+   pare e avise; não troque de branch nem crie `.env`.
+2. Rode `pnpm jane:pending`: ele mostra o que pedir e grava em `imports/` as
+   Explicações pendentes (avalie como abaixo, em "Escrever itens") e
+   `pendencias-jane-<dia>.json`, com o que falta em cada Ofício que pede
+   conteúdo, aguardando ou não (D-136). Esse arquivo é só leitura: não o
+   importe.
+3. Gere **um arquivo por entrada de `files`** do arquivo de pendências, que já
+   vem em grupos de até 3 Ofícios **da mesma matéria** (D-131, D-137): `subject`
+   copiado da entrada, `skills: []` e só os itens novos, com o `skill_id` do
+   Ofício e ULID novo em cada um. Comece pelos de `waiting: true`.
+4. Problema sempre com `dimension: "problemas"` **e** `category`: sem os dois
+   ele não conta na rodada. Gere o que falta em cada categoria, como diz
+   `reason`. Fluência com `dimension: "fluencia"`, exercícios diferentes entre
+   si, pelo menos os `lacking`. `cause: "sem_itens"` é dimensão sem nenhum item:
+   Compreensão conceitual com `evidence`, Explicação com `rubric` e `followup`,
+   Autonomia com exercícios gerais (sem `dimension`, nunca cartão).
+5. Não repita os enunciados de `existing` e não passe de `max_items` contando
+   `items`. Valide e importe como no fluxo acima.
 
 ## Decompor em Ofícios
 
@@ -220,7 +247,8 @@ Márcio escreve a resposta. Prefira alternativas quando a resposta é curta e
 verificável; dissertativo quando é uma frase de raciocínio.
 
 Depois da explicação, a avaliação das notas da rubrica é um segundo trabalho seu:
-`pnpm grades:export` lista as pendentes e você devolve o arquivo
+`pnpm grades:export` (ou o `pnpm jane:pending`, que grava o mesmo arquivo) lista
+as pendentes e você devolve o arquivo
 `notas-explicacao` (`docs/09`, seção "Notas da Jane para a Explicação"). Nunca
 repita o texto do Márcio no arquivo de notas.
 
@@ -356,9 +384,9 @@ exercício, menos a Explicação: umas 21) vêm além disso e não contam nesse
 limite. Mais que isso numa tanda só
 gera volume que o usuário nunca revisa e esconde os erros no meio. Se o volume
 total da tanda estiver grande, gere menos Ofícios, não menos itens por Ofício: um
-Ofício sem os mínimos não chega a Dominado. O teto da rodada é de 6 Ofícios
-por arquivo (D-070): com uns 26 s por item, os 20% de conferência de um
-arquivo assim cabem em cerca de 15 minutos, ou uns 26 com as armadilhas.
+Ofício sem os mínimos não chega a Dominado. O teto da rodada é de 3 Ofícios
+por arquivo (D-131, refina a D-070): com uns 26 s por item, os 20% de
+conferência de um arquivo assim, com as armadilhas, cabem em cerca de 13 minutos.
 
 Ao terminar, avise quantos itens você recomenda que ele confira por amostragem
 antes de usar. Sugestão: 20% dos itens, ou todos de um Ofício onde você teve

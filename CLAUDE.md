@@ -137,6 +137,7 @@ pnpm memory:rebuild      # refaz memory_states a partir de review_logs e lista a
 pnpm import:validate <arquivo.json>
 pnpm import:run <arquivo.json>      # conteúdo ou notas da Jane (campo type)
 pnpm grades:export                  # explicações aguardando avaliação, para a Jane
+pnpm jane:pending                   # o que pedir à Jane: avisos e arquivos em imports/ (D-135)
 ```
 
 ## Modelo recomendado por tipo de tarefa

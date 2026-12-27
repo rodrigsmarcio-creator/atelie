@@ -2,46 +2,52 @@ import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { dayKeyOf } from '@atelie/core';
 import type { Db } from './client';
+import { pendingExplanations } from './queries/jane-requests';
 import { getTimezone } from './queries/settings';
 import { messageOf, openFromEnv } from './rebuild-memory';
-import { explanationGrades, items, reviewLogs, skills } from './schema';
 
 // `pnpm grades:export` (docs/09-schema-importacao.md, "Notas da Jane"; D-104): grava em
 // `imports/` as Explicações que esperam a nota. Só lê o banco. O arquivo leva o texto do
 // Márcio, por isso fica fora do Git.
 
-const IMPORTS_DIR = fileURLToPath(new URL('../../../imports', import.meta.url));
+export const IMPORTS_DIR = fileURLToPath(new URL('../../../imports', import.meta.url));
 
-/** As tentativas de Explicação sem nota e sem solução vista, da mais antiga à mais nova. */
-export const pendingExplanations = (db: Db) =>
-  db
-    .select({
-      review_log_id: reviewLogs.id,
-      reviewed_at: reviewLogs.reviewedAt,
-      skill_id: reviewLogs.skillId,
-      skill_name: skills.name,
-      item_id: items.id,
-      prompt: items.prompt,
-      answer: items.answer,
-      rubric: items.rubricJson,
-      followup: items.followup,
-      response: reviewLogs.response,
-      followup_answer: reviewLogs.followupAnswer,
-    })
-    .from(reviewLogs)
-    .innerJoin(items, eq(items.id, reviewLogs.itemId))
-    .innerJoin(skills, eq(skills.id, reviewLogs.skillId))
-    .leftJoin(explanationGrades, eq(explanationGrades.reviewLogId, reviewLogs.id))
-    .where(
-      and(
-        eq(items.dimension, 'explicacao'),
-        eq(reviewLogs.viewedSolution, false),
-        isNull(explanationGrades.id),
-      ),
-    )
-    .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id));
+/** O dia do usuário, em AAAA-MM-DD (`dayKeyOf` do Gregor), para o nome dos arquivos. */
+export async function userDay(db: Db, now: string): Promise<string> {
+  return dayKeyOf(await getTimezone(db))(now);
+}
+
+/**
+ * Sem pendência: não cria arquivo e, se há um de mais cedo no mesmo dia, avisa que ele está
+ * vencido (ainda pediria o que já foi feito). Serve aos dois arquivos de `imports/` (D-135).
+ */
+export function reportNothing(path: string, nothing: string, out: (line: string) => void): void {
+  out(`${nothing} Nenhum arquivo foi criado.`);
+  if (existsSync(path)) out(`O arquivo de antes está vencido, pode apagar: ${path}`);
+}
+
+/**
+ * Grava `explicacoes-pendentes-<dia>.json` em `dir`, ou avisa que não há pendentes. Serve ao
+ * `grades:export` e ao `jane:pending` (D-135).
+ */
+export async function exportPendingExplanations(
+  db: Db,
+  now: string,
+  dir: string,
+  out: (line: string) => void,
+): Promise<void> {
+  const pending = await pendingExplanations(db);
+  const path = join(dir, `explicacoes-pendentes-${await userDay(db, now)}.json`);
+  if (pending.length === 0) {
+    reportNothing(path, 'Nenhuma Explicação aguardando avaliação.', out);
+    return;
+  }
+  const content = { version: 1, type: 'explicacoes_pendentes', exported_at: now, pending };
+  await writeFile(path, `${JSON.stringify(content, null, 2)}\n`);
+  out(`Explicações aguardando avaliação: ${pending.length}. Arquivo: ${path}`);
+}
 
 export type ExportCliIo = {
   env: Record<string, string | undefined>;
@@ -62,22 +68,7 @@ export async function runExportCli(args: readonly string[], io: ExportCliIo): Pr
   try {
     const { db, close } = await (io.openDb ?? (() => openFromEnv(io.env)))();
     try {
-      const pending = await pendingExplanations(db);
-      const now = io.now();
-      // O dia do usuário, em AAAA-MM-DD (o formato do `en-CA`).
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: await getTimezone(db) }).format(
-        new Date(now),
-      );
-      const path = join(io.dir ?? IMPORTS_DIR, `explicacoes-pendentes-${day}.json`);
-      if (pending.length === 0) {
-        io.out('Nenhuma Explicação aguardando avaliação. Nenhum arquivo foi criado.');
-        // Um arquivo de mais cedo no mesmo dia ainda listaria tentativas já avaliadas.
-        if (existsSync(path)) io.out(`O arquivo de antes está vencido, pode apagar: ${path}`);
-        return 0;
-      }
-      const content = { version: 1, type: 'explicacoes_pendentes', exported_at: now, pending };
-      await writeFile(path, `${JSON.stringify(content, null, 2)}\n`);
-      io.out(`Explicações aguardando avaliação: ${pending.length}. Arquivo: ${path}`);
+      await exportPendingExplanations(db, io.now(), io.dir ?? IMPORTS_DIR, io.out);
       return 0;
     } finally {
       close();

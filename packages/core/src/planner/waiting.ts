@@ -15,7 +15,10 @@ import { problemRound } from './round';
 // Ofício aguardando (docs/03-gregor.md, seção 5; D-119): candidato ao bloco 2 que não tem
 // nada que o aluno possa fazer nele hoje. É marca da sessão, não estado da Árvore.
 
-export type StalledDimensions = Partial<Record<ProofKind, { cause: WaitCause; reason: string[] }>>;
+// `lacking`: quantos itens de Fluência faltam para a prova (D-121); `null` nas outras causas.
+export type StalledDimensions = Partial<
+  Record<ProofKind, { cause: WaitCause; lacking: number | null; reason: string[] }>
+>;
 
 /**
  * A Explicação que conta para a espera: a tentativa de Explicação mais recente do Ofício
@@ -60,6 +63,7 @@ export function stalledDimensions(skill: SkillState, state: StateSnapshot): Stal
     if (lacking > 0) {
       stalled.fluencia = {
         cause: 'sem_exercicios',
+        lacking,
         reason: [
           `${DIMENSION_NAMES.fluencia}: sem exercícios diferentes para a prova`,
           `${lacking === 1 ? 'falta' : 'faltam'} ${plural(lacking, 'exercício', 'exercícios')} de Fluência: peça à Jane`,
@@ -72,6 +76,8 @@ export function stalledDimensions(skill: SkillState, state: StateSnapshot): Stal
     if (round.itemIds.length === 0) {
       stalled.problemas = {
         cause: 'sem_problemas',
+        lacking: null,
+        // Depois do título, o motivo da rodada: o que falta, por categoria.
         reason: [`${DIMENSION_NAMES.problemas}: sem problemas novos`, ...round.reason],
       };
     }
@@ -79,6 +85,7 @@ export function stalledDimensions(skill: SkillState, state: StateSnapshot): Stal
   if (missing.includes('explicacao') && latestExplanation(skill, state)?.awaitingGrade === true) {
     stalled.explicacao = {
       cause: 'nota_da_jane',
+      lacking: null,
       reason: [`${DIMENSION_NAMES.explicacao}: esperando a nota da Jane`],
     };
   }
