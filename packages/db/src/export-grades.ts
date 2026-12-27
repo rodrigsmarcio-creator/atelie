@@ -2,46 +2,16 @@ import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Db } from './client';
+import { pendingExplanations } from './queries/jane-requests';
 import { getTimezone } from './queries/settings';
 import { messageOf, openFromEnv } from './rebuild-memory';
-import { explanationGrades, items, reviewLogs, skills } from './schema';
 
 // `pnpm grades:export` (docs/09-schema-importacao.md, "Notas da Jane"; D-104): grava em
 // `imports/` as Explicações que esperam a nota. Só lê o banco. O arquivo leva o texto do
 // Márcio, por isso fica fora do Git.
 
 const IMPORTS_DIR = fileURLToPath(new URL('../../../imports', import.meta.url));
-
-/** As tentativas de Explicação sem nota e sem solução vista, da mais antiga à mais nova. */
-export const pendingExplanations = (db: Db) =>
-  db
-    .select({
-      review_log_id: reviewLogs.id,
-      reviewed_at: reviewLogs.reviewedAt,
-      skill_id: reviewLogs.skillId,
-      skill_name: skills.name,
-      item_id: items.id,
-      prompt: items.prompt,
-      answer: items.answer,
-      rubric: items.rubricJson,
-      followup: items.followup,
-      response: reviewLogs.response,
-      followup_answer: reviewLogs.followupAnswer,
-    })
-    .from(reviewLogs)
-    .innerJoin(items, eq(items.id, reviewLogs.itemId))
-    .innerJoin(skills, eq(skills.id, reviewLogs.skillId))
-    .leftJoin(explanationGrades, eq(explanationGrades.reviewLogId, reviewLogs.id))
-    .where(
-      and(
-        eq(items.dimension, 'explicacao'),
-        eq(reviewLogs.viewedSolution, false),
-        isNull(explanationGrades.id),
-      ),
-    )
-    .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id));
 
 export type ExportCliIo = {
   env: Record<string, string | undefined>;
