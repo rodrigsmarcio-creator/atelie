@@ -17,7 +17,7 @@ import { plural } from './order';
 import { buildQueues, compareText, settledToday } from './queue';
 import { problemRound } from './round';
 import { shuffled } from './shuffle';
-import { activeFluencyItems, missingDimensions, stalledDimensions } from './waiting';
+import { missingDimensions, stalledDimensions } from './waiting';
 
 // A lista de exercícios de um Ofício do bloco 2 (docs/03-gregor.md, seção 5; D-115, D-122):
 // primeiro o que falta provar, depois a prática do que já foi provado, até os minutos.
@@ -73,7 +73,8 @@ interface Group {
  * já sem a fase Aprender: quem chama decide a leitura). Mesma entrada, mesma lista; `rng`
  * só embaralha, depois do corte, os itens nunca feitos de uma mesma dimensão e a rodada de
  * problemas. O exercício em fixação e o item do teste dele ficam fora, salvo na rodada de
- * problemas, que é fixa (D-093, D-130); `fixation` é o da sessão.
+ * problemas, que é fixa (D-093, D-130), e na prova que ainda falta, onde voltam depois dos
+ * livres (D-144); `fixation` é o da sessão.
  */
 export function studyList(
   skill: SkillState,
@@ -118,12 +119,27 @@ export function studyList(
     (lastAt.get(a.itemId) ?? -1) - (lastAt.get(b.itemId) ?? -1) || compareText(a.itemId, b.itemId);
   const settled = settledToday(state);
   const held = fixationHeld(fixation);
-  const own = state.memory
+  const unsettled = state.memory
     .filter((item) => item.skillId === skill.id && item.kind !== 'cartao')
-    .filter((item) => !settled.has(item.itemId) && !held.has(item.itemId))
+    .filter((item) => !settled.has(item.itemId))
     .sort(freshFirst);
+  const own = unsettled.filter((item) => !held.has(item.itemId));
   const ofDimension = (dimension: ItemDimension | null) =>
     own.filter((item) => item.dimension === dimension);
+  // Os guardados para a fixação, com os de armadilha ativa antes: neles quem testa é a armadilha,
+  // no bloco 4, e fazer o exercício não é teste. Nos outros, o acerto aqui já conta como teste.
+  const trapped = new Set(state.traps.filter((trap) => !trap.archived).map((t) => t.trapOf));
+  const heldOnes = unsettled.filter((item) => held.has(item.itemId));
+  const fixing = [
+    ...heldOnes.filter((item) => trapped.has(item.itemId)),
+    ...heldOnes.filter((item) => !trapped.has(item.itemId)),
+  ];
+  // Para a prova que falta: os livres, depois os guardados. Sem eles, um Ofício com poucos
+  // exercícios ficaria sem nada a fazer, sem aguardar nem avisar a Jane (D-144).
+  const forProof = (dimension: ItemDimension) => [
+    ...ofDimension(dimension),
+    ...fixing.filter((item) => item.dimension === dimension),
+  ];
 
   const lastSeen = (item: MemoryItem): string => {
     const last = lastAttempt.get(item.itemId);
@@ -133,6 +149,9 @@ export function studyList(
   };
   const toProve = (goal: ProofKind) => (item: MemoryItem) => [
     `${DIMENSION_NAMES[goal]}: ${lastSeen(item)}`,
+    ...(fixing.includes(item)
+      ? ['guardado para a fixação: volta porque esta prova ainda falta']
+      : []),
   ];
 
   const exercises: PlannedExercise[] = [];
@@ -159,9 +178,7 @@ export function studyList(
   const active = missing.filter((kind) => stalled[kind] === undefined);
 
   const fluencyToday = fluencyDoneToday(skill.id, state);
-  const fluency = activeFluencyItems(skill, state)
-    .filter((item) => !settled.has(item.itemId) && !held.has(item.itemId))
-    .sort(freshFirst);
+  const fluency = forProof('fluencia');
   const fluencyLimit = Math.max(0, FLUENCY_PER_DAY - fluencyToday);
   const explanationLimit = Math.max(0, EXPLANATIONS_PER_DAY - explanationsToday);
 
@@ -186,7 +203,7 @@ export function studyList(
     if (goal === 'conceitual') {
       place({
         goal,
-        items: ofDimension('conceitual'),
+        items: forProof('conceitual'),
         limit: Infinity,
         roundId: null,
         reason: toProve(goal),
@@ -233,7 +250,7 @@ export function studyList(
         );
         place({
           goal,
-          items: [...ofDimension(null), ...others],
+          items: [...ofDimension(null), ...others, ...fixing],
           limit: 1,
           roundId: null,
           reason: () => [`${DIMENSION_NAMES.autonomia}: um acerto sem consultar conquista a prova`],

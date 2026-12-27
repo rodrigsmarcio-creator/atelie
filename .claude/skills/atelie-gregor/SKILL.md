@@ -157,7 +157,8 @@ ordem das dimensões (a Explicação vem primeiro quando a conceitual já está 
 ainda cabe o mínimo do dia da Fluência), o nunca feito antes, até 6 de Fluência por dia (os blocos
 1 e 3 não passam desse teto), a rodada do `problemRound` com o
 `roundId` dela, nada acertado hoje, cortada pelos `ITEM_MINUTES` e descontado o já feito hoje;
-sobra vira prática do já provado. Esses itens saem dos blocos 1 e 3. No dia da primeira
+sobra vira prática do já provado. O exercício guardado para a fixação só entra na prova que ainda
+falta, depois dos livres (D-144). Esses itens saem dos blocos 1 e 3. No dia da primeira
 tentativa a fase Aprender continua contada, para o plano refeito não passar dos minutos. Vence por dia de calendário, e o que foi acertado hoje só volta amanhã (D-092). O Gregor não escolhe horário (o Planejar cria **um** evento por
 sessão).
 
