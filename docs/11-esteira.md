@@ -22,6 +22,11 @@ Ordem do projeto: alinhar ideias → montar a esteira → criar o roadmap no Jir
   conector). Concluído **só depois do merge confirmado**.
 - O plano dos épicos e histórias é aprovado pelo Márcio **antes** de criar
   qualquer ticket.
+- Quando uma decisão nova ou uma correção mudar um ticket, atualizar no mesmo
+  momento o **pai, as subtarefas e os tickets que dependem dele**. A descrição da
+  subtarefa é o prompt que a sessão executa.
+- Ao fim de cada história, apresentar ao Márcio as decisões marcadas "revisar",
+  em linguagem simples.
 - **Ao iniciar um ticket**, o Claude, antes de qualquer outra coisa: (1) põe o
   Márcio como **responsável** do ticket; (2) move o ticket para **Em andamento**;
   (3) move para **Em andamento** também a **história** e o **épico** acima dele,
