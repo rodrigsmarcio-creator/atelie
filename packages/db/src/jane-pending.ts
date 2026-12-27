@@ -1,19 +1,23 @@
-import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { and, asc, inArray, isNull } from 'drizzle-orm';
 import type { Db } from './client';
-import { exportPendingExplanations, IMPORTS_DIR, userDay, type ExportCliIo } from './export-grades';
+import {
+  exportPendingExplanations,
+  IMPORTS_DIR,
+  reportNothing,
+  userDay,
+  type ExportCliIo,
+} from './export-grades';
 import { ITEMS_PER_SKILL } from './import/check';
-import { getJaneRequests, type JaneRequest } from './queries/jane-requests';
+import { getJaneRequests, groupBySubject, type ContentRequest } from './queries/jane-requests';
 import { messageOf, openFromEnv } from './rebuild-memory';
-import { items, skills, subjects } from './schema';
+import { items, subjects } from './schema';
 
-// `pnpm jane:pending` (docs/09-schema-importacao.md, "Pedido pelo Duet"; D-135): mostra o que
-// pedir à Jane (os avisos da D-134) e grava em `imports/` o que ela precisa para gerar. Só lê o
-// banco. Os arquivos levam enunciados e o texto do Márcio, por isso ficam fora do Git.
-
-type SkillRequest = JaneRequest & { kind: 'problemas' | 'fluencia'; skillId: string };
+// `pnpm jane:pending` (docs/09-schema-importacao.md, "Pedido pelo Duet"; D-135, D-137): mostra o
+// que pedir à Jane (os avisos da D-134 e o texto único para colar no Duet) e grava em `imports/` o
+// que ela precisa para gerar. Só lê o banco. Os arquivos levam enunciados e o texto do Márcio,
+// por isso ficam fora do Git.
 
 // O que o arquivo de conteúdo repete da matéria (`subject` é obrigatório nele).
 const subjectFields = async (db: Db, ids: string[]) =>
@@ -44,33 +48,33 @@ const activeItems = async (db: Db, skillIds: string[]) =>
     .where(and(inArray(items.skillId, skillIds), isNull(items.archivedAt), isNull(items.trapOf)))
     .orderBy(asc(items.id));
 
-/** O arquivo de pendências: por matéria, os Ofícios que aguardam conteúdo e o que falta. */
-async function pendingContent(db: Db, requests: readonly SkillRequest[], now: string) {
-  const skillIds = [...new Set(requests.map(({ skillId }) => skillId))];
-  const skillRows = await db
-    .select({ id: skills.id, subjectId: skills.subjectId })
-    .from(skills)
-    .where(inArray(skills.id, skillIds));
-  const subjectOf = new Map(skillRows.map(({ id, subjectId }) => [id, subjectId]));
-  const subjectIds = [...new Set(skillRows.map(({ subjectId }) => subjectId))];
+/**
+ * O arquivo de pendências: um grupo por arquivo de conteúdo a gerar, com até `SKILLS_PER_FILE`
+ * Ofícios da mesma matéria (D-131, D-137), na ordem dos avisos; por Ofício, o que falta.
+ */
+async function pendingContent(db: Db, requests: readonly ContentRequest[], now: string) {
+  const skillIds = requests.map(({ skillId }) => skillId);
+  const subjectIds = [...new Set(requests.map(({ subjectId }) => subjectId))];
   const [subjectRows, itemRows] = await Promise.all([
     subjectFields(db, subjectIds),
     activeItems(db, skillIds),
   ]);
-  const skillEntry = (skillId: string) => {
+  const skillEntry = ({ skillId, skillName, waiting, needs }: ContentRequest) => {
     const own = itemRows.filter((item) => item.skillId === skillId);
-    const mine = requests.filter((request) => request.skillId === skillId);
     return {
       skill_id: skillId,
-      skill_name: mine[0]?.skillName,
+      skill_name: skillName,
+      waiting,
       items: own.length,
       max_items: ITEMS_PER_SKILL.max,
-      missing: mine.map(({ kind, text }) => ({
-        dimension: kind,
-        reason: text,
-        // Para a Jane não repetir o que já existe.
+      missing: needs.map(({ dimension, cause, lacking, reason }) => ({
+        dimension,
+        cause,
+        ...(lacking === null ? {} : { lacking }),
+        reason,
+        // Para a Jane não repetir o que já existe. A Autonomia não tem itens dela: sai vazio.
         existing: own
-          .filter((item) => item.dimension === kind)
+          .filter((item) => item.dimension === dimension)
           .map(({ id, prompt, category }) =>
             category === null ? { id, prompt } : { id, prompt, category },
           ),
@@ -78,26 +82,45 @@ async function pendingContent(db: Db, requests: readonly SkillRequest[], now: st
     };
   };
   return {
-    version: 1,
+    version: 2,
     type: 'conteudo_pendente',
     exported_at: now,
-    // Um arquivo de conteúdo por matéria, até 3 Ofícios cada (D-131).
-    subjects: subjectIds.map((subjectId) => {
-      const row = subjectRows.find(({ id }) => id === subjectId);
+    files: groupBySubject(requests).map((group) => {
+      const row = subjectRows.find(({ id }) => id === group[0].subjectId);
       // `null` não passa no arquivo de conteúdo: campo vazio sai.
       const subject = Object.fromEntries(
-        Object.entries(row ?? { id: subjectId }).filter(([, value]) => value !== null),
+        Object.entries(row ?? { id: group[0].subjectId }).filter(([, value]) => value !== null),
       );
-      return {
-        subject,
-        skills: skillIds.filter((id) => subjectOf.get(id) === subjectId).map(skillEntry),
-      };
+      return { subject, skills: group.map(skillEntry) };
     }),
   };
 }
 
-const isSkillRequest = (request: JaneRequest): request is SkillRequest =>
-  request.kind !== 'explicacoes' && request.skillId !== null;
+/**
+ * Grava `pendencias-jane-<dia>.json` em `dir` com os Ofícios que precisam de conteúdo, ou avisa
+ * que não há nenhum.
+ */
+export async function exportPendingContent(
+  db: Db,
+  now: string,
+  dir: string,
+  requests: readonly ContentRequest[],
+  out: (line: string) => void,
+): Promise<void> {
+  const path = join(dir, `pendencias-jane-${await userDay(db, now)}.json`);
+  if (requests.length === 0) {
+    reportNothing(path, 'Nenhum Ofício precisa de conteúdo.', out);
+    return;
+  }
+  const file = await pendingContent(db, requests, now);
+  await writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
+  const waiting = requests.filter((request) => request.waiting).length;
+  out(
+    `Ofícios que precisam de conteúdo: ${requests.length} (${waiting} aguardando), em ${plural(file.files.length, 'arquivo', 'arquivos')} de conteúdo. Arquivo: ${path}`,
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // Devolve o código de saída: 0 deu certo (ou não havia pendências), 1 falhou, 2 uso errado.
 export async function runJanePendingCli(args: readonly string[], io: ExportCliIo): Promise<number> {
@@ -110,25 +133,15 @@ export async function runJanePendingCli(args: readonly string[], io: ExportCliIo
     try {
       const now = io.now();
       const dir = io.dir ?? IMPORTS_DIR;
-      const requests = await getJaneRequests(db, now);
-      if (requests.length === 0) io.out('Nada a pedir à Jane agora.');
-      else io.out(['O que pedir à Jane:', ...requests.map(({ text }) => `- ${text}`)].join('\n'));
-
-      await exportPendingExplanations(db, now, dir, io.out);
-
-      const content = requests.filter(isSkillRequest);
-      const path = join(dir, `pendencias-jane-${await userDay(db, now)}.json`);
-      if (content.length === 0) {
-        io.out('Nenhum Ofício aguardando conteúdo. Nenhum arquivo foi criado.');
-        // Um arquivo de mais cedo no mesmo dia ainda pediria o que já chegou.
-        if (existsSync(path)) io.out(`O arquivo de antes está vencido, pode apagar: ${path}`);
-        return 0;
+      const { requests, prompt } = await getJaneRequests(db, now);
+      if (prompt === null) io.out('Nada a pedir à Jane agora.');
+      else {
+        io.out(['O que pedir à Jane:', ...requests.map(({ text }) => `- ${text}`)].join('\n'));
+        io.out(`Para colar no Duet:\n${prompt}`);
       }
-      const file = await pendingContent(db, content, now);
-      await writeFile(path, `${JSON.stringify(file, null, 2)}\n`);
-      io.out(
-        `Ofícios aguardando conteúdo: ${new Set(content.map(({ skillId }) => skillId)).size}. Arquivo: ${path}`,
-      );
+      await exportPendingExplanations(db, now, dir, io.out);
+      const content = requests.filter((request) => request.kind === 'conteudo');
+      await exportPendingContent(db, now, dir, content, io.out);
       return 0;
     } finally {
       close();

@@ -142,15 +142,19 @@ Detalhes em `docs/09`, seção "Pedido pelo Duet".
    pare e avise; não troque de branch nem crie `.env`.
 2. Rode `pnpm jane:pending`: ele mostra o que pedir e grava em `imports/` as
    Explicações pendentes (avalie como abaixo, em "Escrever itens") e
-   `pendencias-jane-<dia>.json`, com o que falta em cada Ofício aguardando.
-   Esse arquivo é só leitura: não o importe.
-3. Gere **um arquivo por matéria**, com até 3 Ofícios **da mesma matéria**
-   (D-131): `subject` copiado do arquivo de pendências, `skills: []` e só os
-   itens novos, com o `skill_id` do Ofício e ULID novo em cada um.
+   `pendencias-jane-<dia>.json`, com o que falta em cada Ofício que pede
+   conteúdo, aguardando ou não (D-136). Esse arquivo é só leitura: não o
+   importe.
+3. Gere **um arquivo por entrada de `files`** do arquivo de pendências, que já
+   vem em grupos de até 3 Ofícios **da mesma matéria** (D-131, D-137): `subject`
+   copiado da entrada, `skills: []` e só os itens novos, com o `skill_id` do
+   Ofício e ULID novo em cada um. Comece pelos de `waiting: true`.
 4. Problema sempre com `dimension: "problemas"` **e** `category`: sem os dois
    ele não conta na rodada. Gere o que falta em cada categoria, como diz
    `reason`. Fluência com `dimension: "fluencia"`, exercícios diferentes entre
-   si.
+   si, pelo menos os `lacking`. `cause: "sem_itens"` é dimensão sem nenhum item:
+   Compreensão conceitual com `evidence`, Explicação com `rubric` e `followup`,
+   Autonomia com exercícios gerais (sem `dimension`, nunca cartão).
 5. Não repita os enunciados de `existing` e não passe de `max_items` contando
    `items`. Valide e importe como no fluxo acima.
 

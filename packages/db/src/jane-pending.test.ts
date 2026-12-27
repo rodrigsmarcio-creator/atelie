@@ -11,9 +11,12 @@ import { baseRows, insertRow, openMigratedDrizzle } from './test-db';
 // 23h30 em São Paulo do dia 15; em UTC já é dia 16.
 const NOW = '2026-12-16T02:30:00.000Z';
 const DIA = '2026-12-15';
-// No seed, Compreensão conceitual e Autonomia provadas; nenhum item de Fluência, de problemas
-// nem de Explicação. Sem a Explicação a provar, o que falta fica parado: o Ofício aguarda.
+// No seed, CAL2 tem Compreensão conceitual e Autonomia provadas e nenhum item de Fluência, de
+// problemas nem de Explicação: fica no bloco 2, mas pede conteúdo (D-136). Sem a Explicação a
+// provar, o que falta fica todo parado: aguarda. Cálculo I tem 3 Ofícios a pedir; Redes, 2.
 const CAL2 = 'SEEDCAL0200000000000000000';
+const CAL = 'SEEDCAL0000000000000000000';
+const RED = 'SEEDRED0000000000000000000';
 
 let db: Awaited<ReturnType<typeof openMigratedDrizzle>>;
 let dir: string;
@@ -64,58 +67,81 @@ const explicacaoSemNota = () =>
   });
 const read = async (name: string) => JSON.parse(await readFile(join(dir, name), 'utf8')) as unknown;
 
+const arquivarMaterias = () =>
+  db.$client.execute({ sql: 'UPDATE subjects SET archived_at = ?', args: [NOW] });
+type Pendencias = {
+  version: number;
+  files: { subject: Record<string, unknown>; skills: Record<string, unknown>[] }[];
+};
+
 test('sem pendência: avisa e não cria arquivo', async () => {
+  await arquivarMaterias();
   const { code, out } = await run();
   expect(code).toBe(0);
   expect(out).toContain('Nada a pedir à Jane agora.');
-  expect(out).toContain('Nenhum Ofício aguardando conteúdo. Nenhum arquivo foi criado.');
+  expect(out).toContain('Nenhum Ofício precisa de conteúdo. Nenhum arquivo foi criado.');
   expect(await readdir(dir)).toEqual([]);
 });
 
-test('com Ofício parado: mostra os avisos e grava o que a Jane precisa', async () => {
+test('mostra os avisos e o texto do Duet, e grava um grupo por arquivo de conteúdo', async () => {
   await aguardando(CAL2, ['explicacao']);
   await explicacaoSemNota();
   const { code, out } = await run();
   expect(code).toBe(0);
-  expect(out).toContain('O que pedir à Jane:\n- 1 Explicação esperando avaliação\n- Cálculo I');
-  expect(out).toContain('Ofícios aguardando conteúdo: 1.');
+  expect(out).toContain(
+    'O que pedir à Jane:\n- 1 Explicação esperando avaliação\n- Cálculo I · Regra do produto e do quociente (aguardando): ',
+  );
+  expect(out).toContain(
+    'Para colar no Duet:\nJane, no Ateliê:\n- avalie a Explicação esperando nota;',
+  );
+  expect(out).toContain(
+    'Ofícios que precisam de conteúdo: 5 (1 aguardando), em 2 arquivos de conteúdo.',
+  );
   // O dia do arquivo é o do fuso do usuário; as Explicações saem como no `grades:export`.
   expect((await readdir(dir)).sort()).toEqual([
     `explicacoes-pendentes-${DIA}.json`,
     `pendencias-jane-${DIA}.json`,
   ]);
   const file = await read(`pendencias-jane-${DIA}.json`);
-  expect(file).toMatchObject({ version: 1, type: 'conteudo_pendente', exported_at: NOW });
-  const { subjects } = file as {
-    subjects: { subject: Record<string, unknown>; skills: Record<string, unknown>[] }[];
-  };
-  expect(subjects).toHaveLength(1);
-  // Os campos que o arquivo de conteúdo repete; o vazio não vem como null.
-  expect(subjects[0]?.subject).toMatchObject({
-    id: 'SEEDCAL0000000000000000000',
-    name: 'Cálculo I',
-  });
-  expect(Object.values(subjects[0]?.subject ?? {})).not.toContain(null);
-  expect(subjects[0]?.skills).toEqual([
-    {
-      skill_id: CAL2,
-      skill_name: 'Regra do produto e do quociente',
-      items: 10,
-      max_items: 60,
-      missing: [
-        {
-          dimension: 'fluencia',
-          reason: expect.stringContaining('faltam 6 exercícios diferentes'),
-          existing: [],
-        },
-        {
-          dimension: 'problemas',
-          reason: expect.stringContaining('faltam problemas inéditos: 2 rotineiros'),
-          existing: [],
-        },
-      ],
-    },
+  expect(file).toMatchObject({ version: 2, type: 'conteudo_pendente', exported_at: NOW });
+  const { files } = file as Pendencias;
+  // Até 3 Ofícios da mesma matéria por arquivo (D-131), na ordem dos avisos.
+  expect(files.map(({ subject, skills }) => [subject['id'], skills.length])).toEqual([
+    [CAL, 3],
+    [RED, 2],
   ]);
+  // Os campos que o arquivo de conteúdo repete; o vazio não vem como null.
+  expect(files[0]?.subject).toMatchObject({ id: CAL, name: 'Cálculo I' });
+  expect(Object.values(files[0]?.subject ?? {})).not.toContain(null);
+  expect(files[0]?.skills[0]).toEqual({
+    skill_id: CAL2,
+    skill_name: 'Regra do produto e do quociente',
+    waiting: true,
+    items: 10,
+    max_items: 60,
+    missing: [
+      {
+        dimension: 'fluencia',
+        cause: 'sem_exercicios',
+        lacking: 6,
+        reason: 'faltam 6 exercícios diferentes de Fluência procedimental',
+        existing: [],
+      },
+      {
+        dimension: 'problemas',
+        cause: 'sem_problemas',
+        reason: expect.stringContaining('faltam problemas inéditos: 2 rotineiros') as string,
+        existing: [],
+      },
+    ],
+  });
+  // O que fica no bloco 2 também vai, com a dimensão sem nenhum item (`sem_itens`).
+  expect(files[0]?.skills[1]).toMatchObject({
+    waiting: false,
+    missing: expect.arrayContaining([
+      expect.objectContaining({ dimension: 'explicacao', cause: 'sem_itens' }),
+    ]) as unknown,
+  });
   // O `import:validate` recusa e diz que é só leitura.
   const parsed = parseImportFile(file);
   expect(parsed.ok).toBe(false);
@@ -138,10 +164,11 @@ test('leva os enunciados que o Ofício já tem naquela dimensão, sem os arquiva
     archived_at: NOW,
   });
   await run();
-  const { subjects } = (await read(`pendencias-jane-${DIA}.json`)) as {
-    subjects: { skills: { items: number; missing: { existing: unknown[] }[] }[] }[];
+  const { files } = (await read(`pendencias-jane-${DIA}.json`)) as {
+    files: { skills: { skill_id: string; items: number; missing: { existing: unknown[] }[] }[] }[];
   };
-  const [skill] = subjects[0]?.skills ?? [];
+  const [skill] = files[0]?.skills ?? [];
+  expect(skill?.skill_id).toBe(CAL2);
   expect(skill?.items).toBe(11);
   expect(skill?.missing[0]?.existing).toEqual([
     { id: '01KJANEPROB000000000000001', prompt: 'Problema de teste', category: 'rotineira' },
@@ -153,11 +180,11 @@ test('no mesmo dia reescreve; sem pendência, avisa que o de antes está vencido
   await run();
   await aguardando(CAL2, ['explicacao', 'fluencia']);
   await run();
-  const { subjects } = (await read(`pendencias-jane-${DIA}.json`)) as {
-    subjects: { skills: { missing: unknown[] }[] }[];
+  const { files } = (await read(`pendencias-jane-${DIA}.json`)) as {
+    files: { skills: { missing: unknown[] }[] }[];
   };
-  expect(subjects[0]?.skills[0]?.missing).toHaveLength(1);
-  await aguardando(CAL2, []);
+  expect(files[0]?.skills[0]?.missing).toHaveLength(1);
+  await arquivarMaterias();
   const { out } = await run();
   expect(out).toContain('está vencido');
 });

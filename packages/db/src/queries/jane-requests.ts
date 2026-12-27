@@ -1,20 +1,13 @@
-import {
-  activeFluencyItems,
-  FLUENCY_MIN_DISTINCT_ITEMS,
-  planSession,
-  problemRound,
-  type ISODate,
-  type SkillState,
-  type StateSnapshot,
-} from '@atelie/core';
+import { contentNeeds, type ContentNeed, type ISODate, type ProofKind } from '@atelie/core';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../client';
 import { explanationGrades, items, reviewLogs, skills, subjects } from '../schema';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
-// Avisos do que pedir à Jane (D-134): pela D-109 ela só gera ou corrige quando o Márcio pede
-// pelo Duet. Fonte única da rota `GET /api/jane-requests` e do `pnpm jane:pending`. Só lê.
+// Avisos do que pedir à Jane (D-134, D-136, D-137): pela D-109 ela só gera ou corrige quando o
+// Márcio pede pelo Duet. Fonte única da rota `GET /api/jane-requests` e do `pnpm jane:pending`.
+// O que falta vem do Gregor (`contentNeeds`); aqui só entram os nomes e os textos. Só lê.
 
 /** As tentativas de Explicação sem nota e sem solução vista, da mais antiga à mais nova. */
 export const pendingExplanations = (db: Db) =>
@@ -45,91 +38,155 @@ export const pendingExplanations = (db: Db) =>
     )
     .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id));
 
-export type JaneRequestKind = 'explicacoes' | 'problemas' | 'fluencia';
+/** Até 3 Ofícios da mesma matéria por arquivo de conteúdo (D-131): um pedido por grupo. */
+export const SKILLS_PER_FILE = 3;
 
-export interface JaneRequest {
-  kind: JaneRequestKind;
-  skillId: string | null; // null no aviso das Explicações, que junta todas
-  skillName: string | null;
-  subjectName: string | null;
-  count: number | null; // só nas Explicações: quantas esperam a nota
+// As Explicações esperando a nota: um aviso só, que junta todas.
+export interface ExplanationsRequest {
+  kind: 'explicacoes';
+  count: number;
+  text: string; // para o Painel
+  prompt: string; // para colar no Duet
+}
+
+// Um Ofício com dimensão sem conteúdo, aguardando ou não (D-136): um aviso por Ofício.
+export interface ContentRequest {
+  kind: 'conteudo';
+  skillId: string;
+  skillName: string;
+  subjectId: string;
+  subjectName: string;
+  waiting: boolean; // fora do bloco 2: o mais urgente
+  needs: ContentNeed['needs'];
   text: string; // para o Painel
   prompt: string; // para colar no Duet; nomes, não IDs (o comando dá os IDs na hora)
 }
 
-const PC_STEPS =
-  'Rode `pnpm jane:pending` na pasta do Ateliê no PC, gere o arquivo pela skill atelie-conteudo, confira com `pnpm import:validate` e importe com `pnpm import:run`.';
+export type JaneRequest = ExplanationsRequest | ContentRequest;
+
+export interface JaneRequests {
+  requests: JaneRequest[];
+  // Todos os pedidos num texto só, com os passos do PC uma vez, para o "copiar tudo"; `null`
+  // sem pedido. Os Ofícios vão em grupos de até `SKILLS_PER_FILE` da mesma matéria.
+  prompt: string | null;
+}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const listed = (parts: readonly string[]) =>
+  parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
 
-function explanationsRequest(count: number): JaneRequest {
-  const what = plural(count, 'Explicação esperando avaliação', 'Explicações esperando avaliação');
+const VALIDATE_AND_IMPORT = 'confira com `pnpm import:validate` e importe com `pnpm import:run`.';
+const RUN_PENDING = 'Rode `pnpm jane:pending` na pasta do Ateliê no PC';
+const GRADE_STEP = 'dê as notas pelo arquivo de Explicações pendentes';
+const CONTENT_STEP = 'gere o arquivo pela skill atelie-conteudo';
+
+// O que gerar para cada dimensão, nas palavras do pedido.
+const WHAT: Record<ProofKind, string> = {
+  conceitual: 'exercícios de Compreensão conceitual',
+  fluencia: 'exercícios de Fluência procedimental',
+  problemas: 'problemas novos',
+  autonomia: 'exercícios gerais (para a Autonomia)',
+  explicacao: 'exercícios de Explicação',
+};
+
+const whatOf = (needs: ContentNeed['needs']) =>
+  listed(needs.map(({ dimension }) => WHAT[dimension]));
+const explanationsOf = (count: number) =>
+  count === 1 ? 'a Explicação' : `as ${count} Explicações`;
+
+function explanationsRequest(count: number): ExplanationsRequest {
   return {
     kind: 'explicacoes',
-    skillId: null,
-    skillName: null,
-    subjectName: null,
     count,
-    text: what,
-    prompt: `Jane, avalie no Ateliê ${count === 1 ? 'a Explicação' : `as ${count} Explicações`} esperando nota. Rode \`pnpm jane:pending\` na pasta do Ateliê no PC, dê as notas pelo arquivo de Explicações pendentes, confira com \`pnpm import:validate\` e importe com \`pnpm import:run\`.`,
+    text: plural(count, 'Explicação esperando avaliação', 'Explicações esperando avaliação'),
+    prompt: `Jane, avalie no Ateliê ${explanationsOf(count)} esperando nota. ${RUN_PENDING}, ${GRADE_STEP}, ${VALIDATE_AND_IMPORT}`,
   };
 }
 
-/** O que falta, nas palavras do Gregor: a categoria dos problemas ou quantos de Fluência. */
-function lackingOf(kind: 'problemas' | 'fluencia', skill: SkillState, state: StateSnapshot) {
-  if (kind === 'problemas') return problemRound(skill, state).reason.join('; ');
-  const lacking = FLUENCY_MIN_DISTINCT_ITEMS - activeFluencyItems(skill, state).length;
-  return `${lacking === 1 ? 'falta' : 'faltam'} ${plural(lacking, 'exercício diferente', 'exercícios diferentes')} de Fluência procedimental`;
-}
-
-function skillRequest(
-  kind: 'problemas' | 'fluencia',
-  skill: SkillState,
+function contentRequest(
+  { skillId, waiting, needs }: ContentNeed,
+  skill: { name: string; subjectId: string },
   subjectName: string,
-  state: StateSnapshot,
-): JaneRequest {
-  const what = kind === 'problemas' ? 'problemas novos' : 'exercícios de Fluência procedimental';
+): ContentRequest {
+  const reasons = needs.map(({ reason }) => reason).join('; ');
   return {
-    kind,
-    skillId: skill.id,
+    kind: 'conteudo',
+    skillId,
     skillName: skill.name,
+    subjectId: skill.subjectId,
     subjectName,
-    count: null,
-    text: `${subjectName} · ${skill.name}: ${lackingOf(kind, skill, state)}`,
-    prompt: `Jane, gere ${what} para o Ofício "${skill.name}", da matéria "${subjectName}", no Ateliê. ${PC_STEPS}`,
+    waiting,
+    needs,
+    text: `${subjectName} · ${skill.name}${waiting ? ' (aguardando)' : ''}: ${reasons}`,
+    prompt: `Jane, gere ${whatOf(needs)} para o Ofício "${skill.name}", da matéria "${subjectName}", no Ateliê. ${RUN_PENDING}, ${CONTENT_STEP}, ${VALIDATE_AND_IMPORT}`,
   };
 }
 
 /**
- * Os avisos de hoje: as Explicações primeiro (corrigir é rápido e destrava logo), depois um
- * por Ofício aguardando **e por causa**, na ordem de `waiting` (D-119). A Explicação que espera
- * a nota entra no primeiro aviso, contada pelo critério do `grades:export`, com as de matéria
- * arquivada. A lista não é filtrada pelo plano escolhido do dia: falta conteúdo de qualquer
- * jeito. Ofício a que falta só Compreensão conceitual ou Autonomia sem item nunca aguarda e
- * não gera aviso (limite aceito na D-134).
+ * Os Ofícios em grupos de até `SKILLS_PER_FILE` da mesma matéria, um por arquivo de conteúdo
+ * (D-131). Os grupos ficam na ordem do primeiro Ofício de cada um; dentro, na ordem recebida.
  */
-export async function getJaneRequests(db: Db, now: ISODate): Promise<JaneRequest[]> {
+export function groupBySubject<T extends { subjectId: string }>(
+  requests: readonly T[],
+): [T, ...T[]][] {
+  const groups: [T, ...T[]][] = [];
+  const open = new Map<string, [T, ...T[]]>();
+  for (const request of requests) {
+    const group = open.get(request.subjectId);
+    if (group !== undefined && group.length < SKILLS_PER_FILE) {
+      group.push(request);
+    } else {
+      const fresh: [T, ...T[]] = [request];
+      groups.push(fresh);
+      open.set(request.subjectId, fresh);
+    }
+  }
+  return groups;
+}
+
+function allInOne(requests: readonly JaneRequest[]): string | null {
+  if (requests.length === 0) return null;
+  const content = requests.filter((request) => request.kind === 'conteudo');
+  const grading = requests.filter((request) => request.kind === 'explicacoes');
+  const lines = grading.map(({ count }) => `- avalie ${explanationsOf(count)} esperando nota;`);
+  for (const group of groupBySubject(content)) {
+    const skills = group.map((request) => `para "${request.skillName}", ${whatOf(request.needs)}`);
+    lines.push(`- num arquivo da matéria "${group[0].subjectName}", gere ${skills.join('; ')};`);
+  }
+  const steps = [
+    ...(grading.length > 0 ? [GRADE_STEP] : []),
+    ...(content.length > 0 ? ['gere cada arquivo pela skill atelie-conteudo'] : []),
+  ];
+  return [
+    'Jane, no Ateliê:',
+    ...lines,
+    `${RUN_PENDING}, ${steps.join(', ')}, ${VALIDATE_AND_IMPORT}`,
+  ].join('\n');
+}
+
+/**
+ * Os avisos de hoje: as Explicações primeiro (corrigir é rápido e destrava logo), depois um por
+ * Ofício com dimensão sem conteúdo, na ordem de `contentNeeds`: os aguardando primeiro (D-136).
+ * A Explicação que espera a nota entra no primeiro aviso, contada pelo critério do
+ * `grades:export`, com as de matéria arquivada. A lista não é filtrada pelo plano escolhido do
+ * dia: falta conteúdo de qualquer jeito.
+ */
+export async function getJaneRequests(db: Db, now: ISODate): Promise<JaneRequests> {
   const state = await getStateSnapshot(db, now, await getTimezone(db));
   const [explanations, subjectRows] = await Promise.all([
     pendingExplanations(db),
     db.select({ id: subjects.id, name: subjects.name }).from(subjects),
   ]);
   const subjectNames = new Map(subjectRows.map(({ id, name }) => [id, name]));
-  // O teto do modo não muda a lista; `planSession` não grava plano (só `getDaySession` grava).
-  const { waiting } = planSession(state, 'completa');
-  const requests = explanations.length > 0 ? [explanationsRequest(explanations.length)] : [];
-  for (const { skillId, causes } of waiting) {
-    const skill = state.skills.find(({ id }) => id === skillId);
-    if (skill === undefined) continue;
-    const subjectName = subjectNames.get(skill.subjectId) ?? '';
-    for (const cause of causes) {
-      if (cause === 'sem_problemas') {
-        requests.push(skillRequest('problemas', skill, subjectName, state));
-      }
-      if (cause === 'sem_exercicios') {
-        requests.push(skillRequest('fluencia', skill, subjectName, state));
-      }
-    }
+  const skillsById = new Map(state.skills.map((skill) => [skill.id, skill]));
+  const requests: JaneRequest[] =
+    explanations.length > 0 ? [explanationsRequest(explanations.length)] : [];
+  for (const need of contentNeeds(state)) {
+    const skill = skillsById.get(need.skillId);
+    const subjectName = skill === undefined ? undefined : subjectNames.get(skill.subjectId);
+    // O Gregor só devolve Ofícios do snapshot, de matéria que existe: não acontece.
+    if (skill === undefined || subjectName === undefined) continue;
+    requests.push(contentRequest(need, skill, subjectName));
   }
-  return requests;
+  return { requests, prompt: allInOne(requests) };
 }

@@ -13,7 +13,6 @@ export { contentNeeds } from './planner/content-needs';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
-export { activeFluencyItems } from './planner/waiting';
 export { planSession, recommendPlan } from './planner/session';
 export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';

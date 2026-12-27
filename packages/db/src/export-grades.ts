@@ -20,6 +20,15 @@ export async function userDay(db: Db, now: string): Promise<string> {
 }
 
 /**
+ * Sem pendência: não cria arquivo e, se há um de mais cedo no mesmo dia, avisa que ele está
+ * vencido (ainda pediria o que já foi feito). Serve aos dois arquivos de `imports/` (D-135).
+ */
+export function reportNothing(path: string, nothing: string, out: (line: string) => void): void {
+  out(`${nothing} Nenhum arquivo foi criado.`);
+  if (existsSync(path)) out(`O arquivo de antes está vencido, pode apagar: ${path}`);
+}
+
+/**
  * Grava `explicacoes-pendentes-<dia>.json` em `dir`, ou avisa que não há pendentes. Serve ao
  * `grades:export` e ao `jane:pending` (D-135).
  */
@@ -32,9 +41,7 @@ export async function exportPendingExplanations(
   const pending = await pendingExplanations(db);
   const path = join(dir, `explicacoes-pendentes-${await userDay(db, now)}.json`);
   if (pending.length === 0) {
-    out('Nenhuma Explicação aguardando avaliação. Nenhum arquivo foi criado.');
-    // Um arquivo de mais cedo no mesmo dia ainda listaria tentativas já avaliadas.
-    if (existsSync(path)) out(`O arquivo de antes está vencido, pode apagar: ${path}`);
+    reportNothing(path, 'Nenhuma Explicação aguardando avaliação.', out);
     return;
   }
   const content = { version: 1, type: 'explicacoes_pendentes', exported_at: now, pending };
