@@ -20,7 +20,7 @@ afterEach(() => {
 interface Sessao {
   planId: string;
   plan: { source: string; minutes: number; reason: string[] };
-  notices: string[];
+  notices: { subjectId: string | null; text: string }[];
   recommended: { minutes: number };
   chosen: unknown;
   options: { subjects: { subjectId: string; archived: boolean }[] };
@@ -74,10 +74,13 @@ test('plano estranho é ajustado, não recusado: minutos negativos e matéria ar
   });
   expect(resposta.status).toBe(200);
   const sessao = (await resposta.json()) as Sessao;
-  const motivos = sessao.plan.reason.join(' ');
-  expect(motivos).toContain('arquivada');
-  expect(motivos).toContain('não existe');
-  expect(motivos).toContain('teto');
+  // A matéria vai pelo `subjectId`; a tela põe o nome (D-138).
+  expect(sessao.notices).toContainEqual({ subjectId: arquivada, text: 'arquivada, sai do plano' });
+  expect(sessao.notices).toContainEqual({
+    subjectId: 'nao-existe',
+    text: 'não existe, sai do plano',
+  });
+  expect(sessao.plan.reason.join(' ')).toContain('teto');
   expect(sessao.plan.minutes).toBe(240);
   expect(sessao.options.subjects).toContainEqual({
     subjectId: arquivada,

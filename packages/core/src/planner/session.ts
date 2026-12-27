@@ -11,6 +11,7 @@ import type {
   SessionItem,
   SessionMode,
   PlannedExercise,
+  PlanNotice,
   SkillState,
   StateSnapshot,
   StudyPlan,
@@ -30,7 +31,13 @@ import {
 } from './order';
 import { fixationOf, orderFixation, type Fixation, type FixationState } from './fixation';
 import { orderNewCards } from './new-cards';
-import { customNotices, customPlanOf, normalizePlan, type NormalizedPlan } from './custom-plan';
+import {
+  customNotices,
+  customPlanOf,
+  normalizePlan,
+  subjectNoticesOf,
+  type NormalizedPlan,
+} from './custom-plan';
 import { recommendedPlanOf } from './plan';
 import { buildQueues, type SkillQueue } from './queue';
 import { shuffled } from './shuffle';
@@ -633,7 +640,7 @@ function daySession(
   mode: SessionMode,
   { blocks, waiting }: Built,
   plan: StudyPlan,
-  notices: string[],
+  notices: PlanNotice[],
 ): DaySession {
   const active = blocks.filter((block) => !block.skipped);
   const minutes = active.reduce((sum, block) => sum + block.minutes, 0);
@@ -692,7 +699,10 @@ function customSession(state: StateSnapshot, custom: CustomPlan, rng?: Rng): Day
   const fixation = fixationOf(state);
   const base = recommendedSession(state, mode, undefined, fixation);
   const plan = normalizePlan(state, custom, mode, base.plan);
-  if (plan.sameAsRecommended) return recommendedSession(state, mode, rng, fixation);
+  if (plan.sameAsRecommended) {
+    // A matéria escolhida que saiu (arquivada, inexistente...) ainda avisa (D-138).
+    return { ...recommendedSession(state, mode, rng, fixation), notices: subjectNoticesOf(plan) };
+  }
 
   const built = buildSession(state, customCeilings(plan), plan, rng, fixation);
   const session = daySession(state, mode, built, customPlanOf(state, plan, built), []);

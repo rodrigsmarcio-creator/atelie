@@ -298,13 +298,20 @@ export interface CustomPlan {
   methods?: Partial<Record<StudyMethod, number>>;
 }
 
+// Um aviso do plano personalizado (D-138). `subjectId` é o da matéria escolhida de que ele fala,
+// e a tela põe o nome (o Gregor não o recebe, D-123); `null` nos avisos gerais.
+export interface PlanNotice {
+  subjectId: ULID | null;
+  text: string; // sem o nome da matéria
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
-  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
+  notices: PlanNotice[]; // avisos curtos do plano personalizado; vazio na sessão do modo
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
@@ -921,13 +928,18 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   que não somam o total são escalados a ele ("métodos ajustados de 40 para 30 min"). Total e
   métodos que dão 0 = o recomendado. O total é cortado em `PLAN_MAX_MINUTES` depois da soma.
 - **Matérias:** repetida (vale a primeira), inexistente, arquivada ou com 0 min sai, com o
-  motivo; lista vazia depois disso = as matérias do recomendado (com o rodízio dele). Os minutos
+  motivo num aviso com o `subjectId` e o texto sem o nome ("arquivada, sai do plano"; D-138);
+  o arredondamento e o corte dos minutos dela vão do mesmo jeito, sem rótulo, no motivo da
+  matéria em `plan.subjects`. A tela põe o nome pelo `subjectId` (o de `options`; a matéria
+  que não existe ganha um nome genérico). Lista vazia depois disso = as matérias do recomendado (com o rodízio dele). Os minutos
   por matéria só valem se todas as escolhidas têm; então são o peso da divisão, sem piso (D-123
   não vale para eles). Sem eles, a divisão é pelo peso da matéria, com piso, sem rodízio. O
   peso do estado continua na ordem do bloco 2.
 - **Igual ao recomendado:** se, depois dos ajustes, o total, os métodos e as matérias (sem as
   de 0 min; onde há minutos, os mesmos) são os do recomendado do mesmo modo, a sessão é a do
-  modo, com `source: 'recomendado'` e sem avisos. A comparação vem antes de os minutos virarem
+  modo, com `source: 'recomendado'` e sem avisos, fora os de matéria escolhida que saiu
+  (repetida, inexistente, arquivada, valor inválido; a desmarcada com 0 min não avisa). Assim a
+  escolha só de uma matéria arquivada ainda diz por que caiu no recomendado. A comparação vem antes de os minutos virarem
   peso, e o recomendado comparado é montado sem `rng`.
 - **Orçamento por método:** leitura + exercícios = teto do bloco 2; revisões = blocos 1 e 3:
   todos os minutos de revisões são o teto do bloco 1, que usa só o que as revisões vencidas
@@ -951,8 +963,11 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
   ("15 min escolhidos", "ajustado de 30 para 23 min, pelo tempo total", "0 min: método não
   escolhido"); as matérias com os minutos que cada uma tem no bloco 2, como no recomendado, e a
   escolhida sem Ofício candidato com 0 min e o motivo.
-- **Avisos** (`notices`), curtos e sem bloquear nada: a soma das matérias diferente de leitura +
-  exercícios; matéria escolhida sem Ofício para hoje; leitura que não coube; o que o recomendado
+- **Avisos** (`notices: PlanNotice[]`, D-138), curtos e sem bloquear nada, cada um com o
+  `subjectId` da matéria de que fala (`null` nos gerais) e o texto sem o nome: as matérias
+  escolhidas que saíram (acima); a soma das matérias diferente de leitura +
+  exercícios; matéria escolhida sem Ofício para hoje (`subjectId` e "nenhum Ofício disponível
+  hoje", ou o motivo da fatia); leitura que não coube; o que o recomendado
   do mesmo modo traria nos blocos 1, 3 e 4 e ficou de fora, separado por causa: de matéria
   fora do plano ("2 cartões ficaram de fora, de matéria fora do plano: inclua a matéria para
   revê-los") ou por falta de minutos ("4 exercícios de revisão ficaram de fora: com 8 min de

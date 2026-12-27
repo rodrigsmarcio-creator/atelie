@@ -159,5 +159,5 @@ test('matéria arquivada: fora das opções, salvo se está na escolha', async (
     { subjectId: active?.id, name: active?.name, archived: false },
     { subjectId: id, name: archived?.name, archived: true },
   ]);
-  expect(chosen.plan.reason.join(' ')).toContain('arquivada');
+  expect(chosen.notices).toContainEqual({ subjectId: id, text: 'arquivada, sai do plano' });
 });

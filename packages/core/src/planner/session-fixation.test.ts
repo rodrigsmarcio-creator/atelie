@@ -21,7 +21,10 @@ test('fixationOf roda uma vez por planSession, no recomendado e no personalizado
   // Sem revisões: o aviso refaz os blocos com mais minutos até as revisões entrarem.
   const session = planSession(seed, { methods: { exercicios: 50, cartoes: 12 } });
   expect(session.notices).toEqual([
-    '3 exercícios de revisão ficaram de fora: com 6 min de revisões eles entram',
+    {
+      subjectId: null,
+      text: '3 exercícios de revisão ficaram de fora: com 6 min de revisões eles entram',
+    },
   ]);
   expect(counted).toHaveBeenCalledTimes(1);
 });

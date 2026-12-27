@@ -110,7 +110,10 @@ test('plano sem revisões gera o aviso, com quantas ficaram e os minutos que bas
     'fora do plano escolhido: 0 min de revisões',
   ]);
   expect(session.notices).toEqual([
-    '3 exercícios de revisão ficaram de fora: com 6 min de revisões eles entram',
+    {
+      subjectId: null,
+      text: '3 exercícios de revisão ficaram de fora: com 6 min de revisões eles entram',
+    },
   ]);
 });
 
@@ -143,10 +146,12 @@ test('valores inválidos são ajustados com motivo, sem erro', () => {
     'modo inválido: vale a sessão Completa',
     'tempo total: 30.9 min arredondados para 30',
     'métodos ajustados de 45 para 30 min, o tempo total escolhido',
-    'matéria NADA: não existe, sai do plano',
-    'matéria de "Derivada e regra da potência": valor inválido, vira 0 min',
-    'matéria de "Derivada e regra da potência": 0 min escolhidos, sai do plano',
     'nenhuma matéria válida escolhida: valem as do recomendado',
+  ]);
+  expect(session.notices.filter((n) => n.subjectId !== null)).toEqual([
+    { subjectId: 'NADA', text: 'não existe, sai do plano' },
+    { subjectId: 'SEEDCAL0000000000000000000', text: 'valor inválido, vira 0 min' },
+    { subjectId: 'SEEDCAL0000000000000000000', text: '0 min escolhidos, sai do plano' },
   ]);
   expect(session.plan.methods.revisoes.reason).toEqual([
     '0 min escolhidos',
@@ -195,8 +200,11 @@ test('leitura maior que o Ofício com texto: para nos minutos dele, com aviso', 
   expect(only?.minutes).toBe(10);
   expect(only?.learnMinutes).toBe(10);
   expect(session.notices).toEqual([
-    'a leitura coube em 10 dos 20 min escolhidos: o resto fica nos exercícios',
-    'a sessão tem 10 dos 20 min escolhidos: sobram 10 min',
+    {
+      subjectId: null,
+      text: 'a leitura coube em 10 dos 20 min escolhidos: o resto fica nos exercícios',
+    },
+    { subjectId: null, text: 'a sessão tem 10 dos 20 min escolhidos: sobram 10 min' },
   ]);
 });
 

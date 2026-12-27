@@ -272,13 +272,20 @@ export interface CustomPlan {
   methods?: Partial<Record<StudyMethod, number>>;
 }
 
+// Um aviso do plano personalizado (D-138). `subjectId` é o da matéria escolhida de que ele fala,
+// e a tela põe o nome (o Gregor não o recebe, D-123); `null` nos avisos gerais.
+export interface PlanNotice {
+  subjectId: ULID | null;
+  text: string; // sem o nome da matéria
+}
+
 export interface DaySession {
   generatedAt: ISODate;
   mode: SessionMode;
   blocks: SessionBlock[]; // sempre 4, na ordem fixa
   waiting: WaitingSkill[]; // Ofícios fora do bloco 2 por estarem aguardando, na ordem da seção 4
   plan: StudyPlan; // o plano desta sessão: as escolhas, com os motivos
-  notices: string[]; // avisos curtos do plano personalizado; vazio no recomendado
+  notices: PlanNotice[]; // avisos curtos do plano personalizado; vazio na sessão do modo
   reason: string[]; // o resumo da sessão, ou "nada a estudar agora"
   params: Record<string, ParamValue>; // cópia dos params usados
 }
