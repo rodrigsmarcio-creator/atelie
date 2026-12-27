@@ -37,6 +37,11 @@ export async function getTimezone(db: Db): Promise<string> {
   return parseTimezone(await getSetting(db, TIMEZONE_KEY));
 }
 
+// Apaga a chave; apagar a que não existe não faz nada.
+export async function deleteSetting(db: Db, key: string): Promise<void> {
+  await db.delete(settings).where(eq(settings.key, key));
+}
+
 // Grava ou troca o valor da chave. `updated_at` é renovado na troca.
 export async function setSetting(db: Db, key: string, value: unknown): Promise<void> {
   await setSettings(db, { [key]: value });

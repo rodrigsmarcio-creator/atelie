@@ -5,7 +5,7 @@ import { plans, reviewLogs, settings, subjects } from '../schema';
 import { seedDatabase } from '../seed';
 import { baseRows, insertRow, openMigratedDrizzle } from '../test-db';
 import { CHOSEN_PLAN_KEY } from './chosen-plan';
-import { getDaySession, saveChosenPlan } from './plans';
+import { clearDayPlan, getDaySession, saveChosenPlan } from './plans';
 import { getSetting, setSetting } from './settings';
 import { getStateSnapshot } from './snapshot';
 
@@ -117,17 +117,43 @@ test('forma canônica: as mesmas escolhas em outra ordem gravam o mesmo valor', 
   expect((await getDaySession(db, NOW, 'curta')).planId).toBe(a);
 });
 
-test('só o modo, ou nada, apaga a escolha e dá a sessão do modo', async () => {
+test('sem escolha, só o modo ou nada não grava e dá a sessão do modo', async () => {
   const curta = await getDaySession(db, NOW, 'curta');
-  await saveChosenPlan(db, NOW, PLAN);
-  const cleared = await saveChosenPlan(db, NOW, { mode: 'curta' });
+  const saved = await saveChosenPlan(db, NOW, { mode: 'curta' });
   expect(await settingRows()).toEqual([]);
-  expect(cleared.chosen).toBeNull();
-  expect(cleared.planId).toBe(curta.planId);
-  await saveChosenPlan(db, NOW, PLAN);
+  expect(saved.chosen).toBeNull();
+  expect(saved.planId).toBe(curta.planId);
   const empty = await saveChosenPlan(db, NOW, { subjects: [], methods: {} });
   expect(await settingRows()).toEqual([]);
   expect(empty.planId).toBe((await getDaySession(db, NOW, 'completa')).planId);
+});
+
+test('"Começar" sem mexer não apaga a escolha: só o modo troca só o modo (D-139)', async () => {
+  const saved = await saveChosenPlan(db, NOW, PLAN);
+  // O mesmo modo, ou `{}`: nada muda, nem o plano.
+  const same = await saveChosenPlan(db, NOW, { mode: 'completa' });
+  const empty = await saveChosenPlan(db, NOW, {});
+  expect([same.planId, empty.planId]).toEqual([saved.planId, saved.planId]);
+  expect(empty.chosen).toEqual(PLAN);
+  // Outro modo: a escolha fica, com o modo novo, e o `recommended` é o dele.
+  const curta = await saveChosenPlan(db, NOW, { mode: 'curta' });
+  expect(curta.chosen).toEqual({ ...PLAN, mode: 'curta' });
+  expect(curta.recommended.minutes).toBe(
+    (await getDaySession(db, NOW, 'curta')).recommended.minutes,
+  );
+  expect(await settingRows()).toHaveLength(1);
+  // `{}` depois da troca mantém a Curta.
+  expect((await saveChosenPlan(db, NOW, {})).chosen).toEqual({ ...PLAN, mode: 'curta' });
+});
+
+test('clearDayPlan apaga a escolha e dá a sessão do modo; repetido, o mesmo', async () => {
+  const curta = await getDaySession(db, NOW, 'curta');
+  await saveChosenPlan(db, NOW, PLAN);
+  const cleared = await clearDayPlan(db, NOW, 'curta');
+  expect(await settingRows()).toEqual([]);
+  expect(cleared.chosen).toBeNull();
+  expect(cleared.planId).toBe(curta.planId);
+  expect(await clearDayPlan(db, NOW, 'curta')).toEqual(cleared);
 });
 
 test('a escolha sobrevive a uma resposta gravada: plano novo, mesma escolha', async () => {

@@ -920,7 +920,8 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
 
 - **Ponto de partida:** `mode` (padrão `completa`; valor estranho vira `completa`) diz de qual
   recomendado partir, e vai em `DaySession.mode`. "Começar" sem mexer manda só o modo
-  (`planSession(state, mode)`), sem `CustomPlan`.
+  (`planSession(state, mode)`), sem `CustomPlan`; no `db`, só o modo não apaga a escolha de
+  hoje (D-139).
 - **Ajustes, antes de montar:** minutos não numéricos, não finitos ou negativos viram 0; frações
   vão para baixo; acima de `PLAN_MAX_MINUTES` (240, hipótese) viram o teto. Método ausente com
   algum método dado = 0. Nenhum método dado, ou todos 0 = os minutos do recomendado,

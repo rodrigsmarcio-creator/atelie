@@ -1,9 +1,7 @@
 import { dayKeyOf, type CustomPlan, type StudyMethod } from '@atelie/core';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../client';
-import { settings } from '../schema';
-import { getSetting, setSetting } from './settings';
+import { deleteSetting, getSetting, setSetting } from './settings';
 
 // O plano que o aluno escolheu para o dia (D-117, D-132), na chave `plano_do_dia` de `settings`.
 // Diferente das outras chaves, esta é validada aqui, na leitura e na escrita: o valor entra no
@@ -74,7 +72,7 @@ export function canonicalPlan(plan: ChosenPlanInput): CustomPlan {
   };
 }
 
-// Só o modo (ou nada) não é escolha: é o recomendado daquele modo (D-128).
+// Só o modo (ou nada) não é escolha: é o recomendado daquele modo (D-128, D-139).
 export const isChoice = (plan: CustomPlan): boolean =>
   plan.minutes !== undefined || plan.subjects !== undefined || plan.methods !== undefined;
 
@@ -93,17 +91,40 @@ export async function readChosenPlan(
   return isChoice(plan) ? plan : null;
 }
 
-/** Grava a escolha de hoje (troca a anterior) ou, se não é escolha, apaga a chave. */
+/**
+ * Grava a escolha de hoje (troca a anterior) e devolve a que vale depois, ou `null`. Só o modo,
+ * ou nada, não é escolha e nunca apaga a de hoje (D-139): com escolha gravada, `{ mode }` troca
+ * só o modo dela e `{}` não muda nada; sem escolha, nada é gravado e vale a sessão do modo.
+ * A escolha só sai com `clearChosenPlan`.
+ */
 export async function writeChosenPlan(
   db: Db,
   now: string,
   timezone: string,
   plan: ChosenPlanInput,
-): Promise<void> {
+): Promise<CustomPlan | null> {
+  const save = (chosen: CustomPlan) =>
+    setSetting(db, CHOSEN_PLAN_KEY, { dia: dayKeyOf(timezone)(now), plano: chosen });
   const canonical = canonicalPlan(customPlanSchema.parse(plan));
-  if (!isChoice(canonical)) {
-    await db.delete(settings).where(eq(settings.key, CHOSEN_PLAN_KEY));
-    return;
+  if (isChoice(canonical)) {
+    await save(canonical);
+    return canonical;
   }
-  await setSetting(db, CHOSEN_PLAN_KEY, { dia: dayKeyOf(timezone)(now), plano: canonical });
+  const current = await readChosenPlan(db, now, timezone);
+  // `{}`, ou o mesmo modo (mesmo o implícito, `completa`), não regrava: o `planId` fica.
+  if (
+    current === null ||
+    canonical.mode === undefined ||
+    canonical.mode === (current.mode ?? 'completa')
+  ) {
+    return current;
+  }
+  const chosen = canonicalPlan({ ...current, mode: canonical.mode });
+  await save(chosen);
+  return chosen;
+}
+
+/** Apaga a escolha (D-139): vale o recomendado. Sem escolha, não faz nada. */
+export async function clearChosenPlan(db: Db): Promise<void> {
+  await deleteSetting(db, CHOSEN_PLAN_KEY);
 }

@@ -432,7 +432,7 @@ leitura e na escrita, porque o valor entra no hash do plano. Chaves:
 |---|---|---|
 | `fuso_horario` | fuso do "dia" da ofensiva | `America/Sao_Paulo` |
 | `tema` | paleta ativa: `tokyo` (E), `borgonha` (G), `verde` (H) | `borgonha` |
-| `plano_do_dia` | o plano que o aluno escolheu: `{ "dia": "AAAA-MM-DD", "plano": CustomPlan }`, em forma canônica (chaves em ordem fixa, matérias na ordem recebida). Vale só no `dia` (fuso de `fuso_horario`); de outro dia ou ilegível = sem escolha, sem erro. Escolher de novo troca; só o modo, ou nada, apaga a chave (D-132) | sem escolha |
+| `plano_do_dia` | o plano que o aluno escolheu: `{ "dia": "AAAA-MM-DD", "plano": CustomPlan }`, em forma canônica (chaves em ordem fixa, matérias na ordem recebida). Vale só no `dia` (fuso de `fuso_horario`); de outro dia ou ilegível = sem escolha, sem erro. Escolher de novo troca; só o modo, ou nada, não apaga: com a escolha de hoje, o modo troca só o `mode` dela e `{}` não muda nada; sem ela, nada é gravado. Só o `DELETE /api/session/plan` apaga a chave (D-132, D-139) | sem escolha |
 
 Dado de conexão do Google (acesso e renovação) **nunca** vai para o Git; onde
 ele fica é decidido no ticket do Google Agenda (A-007).

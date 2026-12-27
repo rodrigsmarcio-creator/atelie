@@ -17,7 +17,13 @@ import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { newId } from '../import/ids';
 import { plans, subjects } from '../schema';
-import { PLAN_METHODS, readChosenPlan, writeChosenPlan, type ChosenPlanInput } from './chosen-plan';
+import {
+  clearChosenPlan,
+  PLAN_METHODS,
+  readChosenPlan,
+  writeChosenPlan,
+  type ChosenPlanInput,
+} from './chosen-plan';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
@@ -185,7 +191,8 @@ export async function getDaySession(
 
 /**
  * Guarda a escolha de hoje e devolve a sessão dela, com o `recommended` do modo da escolha
- * (padrão `completa`). Só modo, ou nada, apaga a escolha: vale a sessão do modo (D-132).
+ * (padrão `completa`). Só o modo, ou nada, não apaga a escolha (D-139): com ela, `{ mode }`
+ * troca só o modo; sem ela, vale a sessão do modo pedido.
  */
 export async function saveChosenPlan(
   db: Db,
@@ -193,6 +200,19 @@ export async function saveChosenPlan(
   plan: ChosenPlanInput,
 ): Promise<DaySessionView> {
   const timezone = await getTimezone(db);
-  await writeChosenPlan(db, now, timezone, plan);
-  return daySession(db, now, timezone, plan.mode ?? 'completa');
+  const chosen = await writeChosenPlan(db, now, timezone, plan);
+  return daySession(db, now, timezone, chosen?.mode ?? plan.mode ?? 'completa');
+}
+
+/**
+ * Apaga a escolha de hoje e devolve a sessão recomendada do modo (D-139): o "Usar o
+ * recomendado" da janela. Sem escolha, não muda nada (repetir dá o mesmo).
+ */
+export async function clearDayPlan(
+  db: Db,
+  now: string,
+  mode: SessionMode,
+): Promise<DaySessionView> {
+  await clearChosenPlan(db);
+  return daySession(db, now, await getTimezone(db), mode);
 }

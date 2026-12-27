@@ -6,7 +6,7 @@ let db: Db;
 vi.mock('../../../../lib/banco', () => ({ abrirBanco: () => Promise.resolve(db) }));
 
 import { GET } from '../route';
-import { PUT } from './route';
+import { DELETE, PUT } from './route';
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(AGORA) });
@@ -90,14 +90,50 @@ test('plano estranho é ajustado, não recusado: minutos negativos e matéria ar
   expect(await escolhaGravada()).toHaveLength(1);
 });
 
-test('{} apaga a escolha, e o GET da Curta dá a Curta', async () => {
-  const curta = await ler('curta');
+test('"Começar" com só o modo ou {} não apaga a escolha (D-139)', async () => {
   await escolher({ minutes: 30 });
-  const resposta = await escolher({});
-  expect(resposta.status).toBe(200);
+  const vazio = await escolher({});
+  expect(vazio.status).toBe(200);
+  expect(((await vazio.json()) as Sessao).chosen).toEqual({ minutes: 30 });
+  const curta = (await (await escolher({ mode: 'curta' })).json()) as Sessao;
+  expect(curta.chosen).toEqual({ mode: 'curta', minutes: 30 });
+  expect(await escolhaGravada()).toHaveLength(1);
+});
+
+test('sem escolha, só o modo não grava, e o GET da Curta dá a Curta', async () => {
+  const curta = await ler('curta');
+  const resposta = await escolher({ mode: 'curta' });
   expect(((await resposta.json()) as Sessao).chosen).toBeNull();
   expect(await escolhaGravada()).toHaveLength(0);
   expect(await ler('curta')).toEqual(curta);
+});
+
+const apagar = (busca = '?mode=curta', cabecalhos?: Record<string, string>) =>
+  DELETE(
+    new Request(`http://localhost/api/session/plan${busca}`, {
+      method: 'DELETE',
+      ...(cabecalhos === undefined ? {} : { headers: cabecalhos }),
+    }),
+  );
+
+test('DELETE apaga a escolha e dá o GET do modo; repetido, 200 igual', async () => {
+  const curta = await ler('curta');
+  await escolher({ minutes: 30 });
+  const resposta = await apagar();
+  expect(resposta.status).toBe(200);
+  expect(await resposta.json()).toEqual(curta);
+  expect(await escolhaGravada()).toHaveLength(0);
+  const deNovo = await apagar();
+  expect([deNovo.status, await deNovo.json()]).toEqual([200, curta]);
+});
+
+test('DELETE de outra origem é 403 e sem modo é 400, sem apagar', async () => {
+  await escolher({ minutes: 30 });
+  const outra = await apagar('?mode=curta', { Origin: 'https://exemplo.com' });
+  expect([outra.status, await codigo(outra)]).toEqual([403, 'origem_recusada']);
+  const semModo = await apagar('');
+  expect([semModo.status, await codigo(semModo)]).toEqual([400, 'entrada_invalida']);
+  expect(await escolhaGravada()).toHaveLength(1);
 });
 
 test('virada do dia: às 0h10 a escolha das 23h50 não vale mais', async () => {
