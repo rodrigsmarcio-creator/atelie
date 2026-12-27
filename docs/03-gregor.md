@@ -738,7 +738,8 @@ enche até ele e termina antes se faltar o que estudar.
     espera amanhã com o motivo dele. Só as matérias da sessão (plano personalizado, D-128);
     plano com 0 min de cartões deixa o teste esperando, sem prazo.
   - **Fora dos blocos 1 a 3 e da lista do bloco 2:** X em fixação e o item do teste dele (salvo
-    na rodada de problemas, que é fixa). O domínio continua contando o erro recente de X.
+    na rodada de problemas, que é fixa, e na prova que ainda falta, D-144: ver a lista de
+    exercícios). O domínio continua contando o erro recente de X.
   - A armadilha nunca gasta o limite de cartões novos (`newCardsTriedToday` a ignora). XP: a
     armadilha dá o de cartão (seção 7) e nunca prova; o substituto e o próprio X são exercício
     comum.
@@ -826,6 +827,15 @@ enche até ele e termina antes se faltar o que estudar.
     senão entra um item para ela, o geral antes, depois outro exercício (nunca problema
     inédito).
   - Explicação: `EXPLANATIONS_PER_DAY` (1) por dia; nenhuma se já houve uma hoje.
+- **Guardado para a fixação volta quando a prova falta** (D-144): X em fixação e o item do teste
+  dele entram na Compreensão conceitual, na Fluência e, sem outro exercício, na Autonomia que
+  faltam, **depois dos livres** e dentro do mesmo teto e dos mesmos minutos; entre eles, os X com
+  armadilha ativa antes. O `reason` diz "guardado para a fixação: volta porque esta prova ainda
+  falta". Sem isso, um Ofício com poucos exercícios ficava semanas sem nada para a prova, sem
+  aguardar nem avisar a Jane. Com armadilha, fazer X aqui não é teste: o acerto não muda a data e o
+  erro o devolve ao reforço. **Custo aceito:** sem armadilha, o acerto aqui é o teste contado do
+  dia, antes da data do FSRS, e a fixação pode acabar mais cedo; a revisão de X segue no FSRS.
+  Provada a dimensão, ele sai da lista, também da prática.
 - **Corte pelos minutos:** cada exercício custa `ITEM_MINUTES` pela dimensão do item
   (conceitual 2, fluência 2, problemas 5, explicação 10, geral 2; hipótese). Entra o que cabe
   e pula o que não cabe, como os Ofícios do bloco 2. O plano refeito no mesmo dia (D-099)
@@ -838,8 +848,8 @@ enche até ele e termina antes se faltar o que estudar.
   Ofício não mudam. Sem nada para as provas, o motivo diz "nenhum exercício para as provas
   que faltam" e a prática enche o tempo.
 - **Blocos 1 e 3 sem os itens do bloco 2:** o que está na lista sai dos vencidos do bloco 1 e
-  do reforço, e é feito no bloco 2. O exercício em fixação e o item do teste dele não entram
-  na lista (D-130).
+  do reforço, e é feito no bloco 2. O exercício em fixação e o item do teste dele só entram
+  na lista para a prova que ainda falta (D-130, D-144).
 - **O teto da Fluência vale para o dia todo:** num Ofício que ainda não provou a Fluência, os
   blocos 1 e 3 só trazem de Fluência o que falta para os 6 de hoje, contados os feitos hoje, a
   lista do bloco 2 e, para o reforço, o que o bloco 1 já traz: o 7º tiraria da janela o mínimo

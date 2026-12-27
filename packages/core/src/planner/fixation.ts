@@ -321,7 +321,7 @@ export function fixationStates(state: StateSnapshot): FixationState[] {
   return fixationOf(state).states;
 }
 
-/** X em fixação e o item do teste dele: saem dos blocos 1 a 3 e da lista do bloco 2. */
+/** X em fixação e o item do teste dele: fora dos blocos 1 a 3, salvo na prova que falta (D-144). */
 export function fixationHeld(states: readonly FixationState[]): Set<ULID> {
   return new Set(
     states

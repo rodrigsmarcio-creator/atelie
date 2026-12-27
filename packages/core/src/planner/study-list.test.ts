@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest';
-import { makeAttempt, makeItem, makeSkill, makeState, NOW, seededRng } from '../testing/builders';
+import {
+  makeAttempt,
+  makeItem,
+  makeSkill,
+  makeState,
+  makeTrap,
+  NOW,
+  seededRng,
+} from '../testing/builders';
 import type {
   Attempt,
   ItemCategory,
@@ -8,6 +16,7 @@ import type {
   SkillState,
   StateSnapshot,
 } from '../types';
+import { fixationStates } from './fixation';
 import { planSession } from './session';
 import { studyList } from './study-list';
 
@@ -199,6 +208,112 @@ describe('dentro da dimensão', () => {
     const result = list(stateOf(skill, memory, attempts), 30);
     expect(result.exercises.some((e) => e.goal === 'explicacao')).toBe(false);
     expect(result.reason).toContain('Explicação: já feita hoje');
+  });
+});
+
+// O exercício guardado para a fixação volta à lista da prova que falta (D-144).
+describe('exercício em fixação', () => {
+  // Errado há 3 dias e acertado há 2: em fixação desde então, com o 1º teste vencido ontem.
+  const fixing = (ids: string[], dimension: 'fluencia' | 'conceitual' | null = 'fluencia') => ({
+    memory: ids.map((id) => makeItem(id, { dimension })),
+    attempts: [
+      ...ids.map((id) => makeAttempt(id, daysAgo(3), { correct: false })),
+      ...ids.map((id) => makeAttempt(id, daysAgo(2))),
+    ],
+  });
+  const F = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'];
+  const onlyFluency = makeSkill({ proofs: ['conceitual', 'problemas', 'autonomia', 'explicacao'] });
+  const trapsOf = (ids: string[], archived = false) =>
+    ids.map((id) => makeTrap(`t-${id}`, id, { archived }));
+
+  test('todos em fixação: a lista traz os 6 do dia, com o motivo, e a armadilha segue no bloco 4', () => {
+    const state = makeState({ skills: [onlyFluency], ...fixing(F), traps: trapsOf(F) });
+    const result = list(state, 20);
+    expect(idsOf(result)).toEqual(['f1', 'f2', 'f3', 'f4', 'f5', 'f6']);
+    expect(goalsOf(result)).toEqual(Array<ProofKind>(6).fill('fluencia'));
+    expect(result.exercises[0]?.reason).toEqual([
+      'Fluência procedimental: feito há 2 dias',
+      'guardado para a fixação: volta porque esta prova ainda falta',
+    ]);
+    const { blocks } = planSession(state, 'completa');
+    expect(blocks[1]?.items[0]?.itemIds).toHaveLength(6);
+    expect(blocks[3]?.items.flatMap((item) => item.itemIds).sort()).toEqual(
+      F.map((id) => `t-${id}`),
+    );
+  });
+
+  test('os livres vêm antes, e a fixação só completa o teto do dia', () => {
+    const held = fixing(['f1', 'f2', 'f3', 'f4']);
+    const free = ['f5', 'f6', 'f7', 'f8'];
+    const state = makeState({
+      skills: [onlyFluency],
+      memory: [...held.memory, ...free.map((id) => makeItem(id, { dimension: 'fluencia' }))],
+      attempts: [...held.attempts, ...free.map((id) => makeAttempt(id, YESTERDAY))],
+      traps: trapsOf(['f1', 'f2', 'f3', 'f4']),
+    });
+    expect(idsOf(list(state, 20))).toEqual([...free, 'f1', 'f2']);
+  });
+
+  test('Compreensão conceitual: também volta', () => {
+    const state = makeState({
+      skills: [makeSkill({ proofs: ['autonomia'] })],
+      ...fixing(['c1', 'c2'], 'conceitual'),
+      traps: trapsOf(['c1', 'c2']),
+    });
+    expect(idsOf(list(state, 20))).toEqual(['c1', 'c2']);
+  });
+
+  test('Autonomia sem nenhum outro exercício: o em fixação serve', () => {
+    const state = makeState({
+      skills: [makeSkill({ proofs: ['conceitual', 'fluencia', 'problemas', 'explicacao'] })],
+      ...fixing(['g1', 'g2'], null),
+      traps: trapsOf(['g1', 'g2']),
+    });
+    const result = list(state, 20);
+    expect(idsOf(result)).toEqual(['g1']);
+    expect(goalsOf(result)).toEqual(['autonomia']);
+  });
+
+  test('dimensão já provada: continua fora, também da prática', () => {
+    const state = makeState({
+      skills: [makeSkill({ proofs: ['fluencia', 'autonomia'] })],
+      ...fixing(F),
+      traps: trapsOf(F),
+    });
+    expect(list(state, 20).exercises).toEqual([]);
+  });
+
+  test('sem armadilha ativa também volta, depois dos com armadilha', () => {
+    const state = makeState({
+      skills: [onlyFluency],
+      ...fixing(F),
+      traps: [...trapsOf(['f6', 'f7']), ...trapsOf(['f1'], true)],
+    });
+    expect(idsOf(list(state, 20))).toEqual(['f6', 'f7', 'f1', 'f2', 'f3', 'f4']);
+  });
+
+  test('sem armadilha, o item da lista não se repete no bloco 4', () => {
+    const state = makeState({ skills: [onlyFluency], ...fixing(F) });
+    const { blocks } = planSession(state, 'completa');
+    const ids = blocks.flatMap((block) => block.items.flatMap((item) => item.itemIds));
+    expect(blocks[1]?.items[0]?.itemIds).toHaveLength(6);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('com armadilha, respondê-lo na lista não é teste: o acerto não muda a fixação, o erro volta ao reforço', () => {
+    const { memory, attempts } = fixing(['f1']);
+    const base = { skills: [onlyFluency], memory, traps: trapsOf(['f1']) };
+    const before = fixationStates(makeState({ ...base, attempts }));
+    const answered = (correct: boolean) =>
+      fixationStates(
+        makeState({
+          ...base,
+          attempts: [...attempts, makeAttempt('f1', EARLIER_TODAY, { correct })],
+        }),
+      );
+    expect(before[0]).toMatchObject({ phase: 'fixacao', hits: 0, daysLate: 1 });
+    expect(answered(true)).toEqual(before);
+    expect(answered(false)[0]).toMatchObject({ phase: 'reforco', testError: false });
   });
 });
 

@@ -150,10 +150,11 @@ function follow(
 }
 
 describe('R1-c2 da simulação: errado no dia 0, acertado no dia 1, com armadilha nova', () => {
-  // Dia 0 = 10/12. O Ofício ainda não provou nada: R1 também concorre ao bloco 2.
+  // Dia 0 = 10/12. R1 ainda concorre ao bloco 2, mas já tem as provas a que o R1-c2 serve: com
+  // uma delas por fazer, ele volta à lista do bloco 2 (D-144, em study-list.test.ts).
   const start = stateOf(
     {
-      skills: [makeSkill({ id: 'R1' })],
+      skills: [makeSkill({ id: 'R1', proofs: ['conceitual', 'autonomia'] })],
       memory: [conceptual('R1-c2', { skillId: 'R1' })],
       traps: [makeTrap('R1-t2', 'R1-c2', { skillId: 'R1' })],
     },
