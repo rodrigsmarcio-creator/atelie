@@ -52,9 +52,9 @@ mapa e a parada. A grade entra no mapa; o PDF de livro só é lido depois que o
 usuário escolher a disciplina.
 
 Depois da escolha, para cada disciplina siga o Fluxo: **um arquivo e uma matéria
-por disciplina**, com **até 6 Ofícios por arquivo** e **uma disciplina por
-rodada** (D-070). Disciplina com mais de 6 Ofícios vira duas rodadas, com os
-mesmos IDs.
+por disciplina**, com **até 3 Ofícios por arquivo** e **uma disciplina por
+rodada** (D-070, D-131). Disciplina com mais de 3 Ofícios vira mais rodadas,
+com os mesmos IDs.
 
 **Aresta entre disciplinas.** Aponte o Ofício concreto de que o primeiro Ofício
 da nova disciplina depende, não a disciplina inteira. O validador recusa ID que
@@ -356,9 +356,9 @@ exercício, menos a Explicação: umas 21) vêm além disso e não contam nesse
 limite. Mais que isso numa tanda só
 gera volume que o usuário nunca revisa e esconde os erros no meio. Se o volume
 total da tanda estiver grande, gere menos Ofícios, não menos itens por Ofício: um
-Ofício sem os mínimos não chega a Dominado. O teto da rodada é de 6 Ofícios
-por arquivo (D-070): com uns 26 s por item, os 20% de conferência de um
-arquivo assim cabem em cerca de 15 minutos, ou uns 26 com as armadilhas.
+Ofício sem os mínimos não chega a Dominado. O teto da rodada é de 3 Ofícios
+por arquivo (D-131, refina a D-070): com uns 26 s por item, os 20% de
+conferência de um arquivo assim, com as armadilhas, cabem em cerca de 13 minutos.
 
 Ao terminar, avise quantos itens você recomenda que ele confira por amostragem
 antes de usar. Sugestão: 20% dos itens, ou todos de um Ofício onde você teve
