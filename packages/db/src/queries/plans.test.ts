@@ -58,6 +58,10 @@ test('grava uma linha por item, e o bloco pulado como linha sem Ofício', async 
 
 test('sem escolha, o hash é o de antes do plano escolhido (D-132)', async () => {
   // Valor fixo: se a chave do hash mudar sem escolha, os planos já gravados refazem.
+  // Quando atualizar: só quando a mudança refaz os planos de propósito (param novo ou mudado
+  // em `params.ts`, campo novo no `StateSnapshot`, seed ou fixture mudados) e isso estiver
+  // anotado na decisão do ticket. Mudou só a forma de calcular o dia ou a chave (ex.:
+  // `dayKeyOf`, D-132)? O valor não muda: corrija o código, não o teste.
   await getDaySession(db, NOW, 'completa');
   const [plan] = await savedPlans();
   expect(plan?.stateHash).toBe('b5e96f19d093c6e0c6f6996cd2adbcdc89f2f103317976bfcd8126d5ccb6ec67');

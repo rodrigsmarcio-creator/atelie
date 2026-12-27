@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dayKeyOf } from '@atelie/core';
 import type { Db } from './client';
 import { pendingExplanations } from './queries/jane-requests';
 import { getTimezone } from './queries/settings';
@@ -13,11 +14,9 @@ import { messageOf, openFromEnv } from './rebuild-memory';
 
 export const IMPORTS_DIR = fileURLToPath(new URL('../../../imports', import.meta.url));
 
-/** O dia do usuário, em AAAA-MM-DD (o formato do `en-CA`), para o nome dos arquivos. */
+/** O dia do usuário, em AAAA-MM-DD (`dayKeyOf` do Gregor), para o nome dos arquivos. */
 export async function userDay(db: Db, now: string): Promise<string> {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: await getTimezone(db) }).format(
-    new Date(now),
-  );
+  return dayKeyOf(await getTimezone(db))(now);
 }
 
 /**

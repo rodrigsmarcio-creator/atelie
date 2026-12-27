@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  dayKeyOf,
   PLAN_MAX_MINUTES,
   planSession,
   recommendPlan,
@@ -16,13 +17,7 @@ import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { newId } from '../import/ids';
 import { plans, subjects } from '../schema';
-import {
-  dayOf,
-  PLAN_METHODS,
-  readChosenPlan,
-  writeChosenPlan,
-  type ChosenPlanInput,
-} from './chosen-plan';
+import { PLAN_METHODS, readChosenPlan, writeChosenPlan, type ChosenPlanInput } from './chosen-plan';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
@@ -37,7 +32,7 @@ function hashOf(
   { mode, params }: DaySession,
   plan: CustomPlan | null,
 ): string {
-  const day = dayOf(now, state.timezone);
+  const day = dayKeyOf(state.timezone)(now);
   const key = plan === null ? { day, mode, params, state } : { day, mode, params, state, plan };
   return createHash('sha256').update(JSON.stringify(key)).digest('hex');
 }

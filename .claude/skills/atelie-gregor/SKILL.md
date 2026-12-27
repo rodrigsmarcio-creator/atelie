@@ -39,6 +39,7 @@ xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já f
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta
 countedAt(attempt: { at, openedAt? }, timezone: string) -> ISODate   // o instante do dia da tentativa (D-126)
+dayKeyOf(timezone: string) -> (at: ISODate) => string   // o dia do usuário em AAAA-MM-DD; a única conta do dia, também no db
 ```
 
 Tipos completos em `docs/03-gregor.md`. `db` monta o `StateSnapshot`; o core nunca

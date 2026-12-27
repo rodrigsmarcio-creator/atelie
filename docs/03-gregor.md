@@ -340,6 +340,11 @@ o desconto do que já foi feito hoje e o "feito há N dias" da lista do bloco 2.
 envio (`at`): o filtro "até `now`" (D-095), a ordem das tentativas e a janela de erros recentes
 (D-083).
 
+**O dia em texto** (`dayKeyOf(timezone) -> (at) => 'AAAA-MM-DD'`, `calendar.ts`, exportado). É a
+única conta do dia do usuário: `calendarDays` sai dela, e o `db` a usa no nome dos arquivos
+de `imports/`, no dia do plano escolhido (`plano_do_dia`) e no hash do plano (D-099). O
+formatador é criado uma vez por fuso.
+
 As checagens que existem para **não repetir o que ele acabou de fazer** contam a tentativa
 quando o dia contado **ou** o dia do envio é hoje (`touchesDay`): acerto de hoje
 (`settledToday`), cota de cartões novos, teto de Fluência de hoje, Explicação de hoje e

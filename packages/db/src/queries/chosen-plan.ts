@@ -1,4 +1,4 @@
-import type { CustomPlan, StudyMethod } from '@atelie/core';
+import { dayKeyOf, type CustomPlan, type StudyMethod } from '@atelie/core';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../client';
@@ -78,10 +78,6 @@ export function canonicalPlan(plan: ChosenPlanInput): CustomPlan {
 export const isChoice = (plan: CustomPlan): boolean =>
   plan.minutes !== undefined || plan.subjects !== undefined || plan.methods !== undefined;
 
-// O dia de calendário de `now` no fuso (D-099), em `AAAA-MM-DD`.
-export const dayOf = (now: string, timezone: string): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(now));
-
 /**
  * A escolha de hoje, ou `null`. Valor de outro dia ou ilegível também é `null`, sem erro: uma
  * escolha estragada não pode travar a sessão (D-118).
@@ -92,7 +88,7 @@ export async function readChosenPlan(
   timezone: string,
 ): Promise<CustomPlan | null> {
   const stored = storedSchema.safeParse(await getSetting(db, CHOSEN_PLAN_KEY));
-  if (!stored.success || stored.data.dia !== dayOf(now, timezone)) return null;
+  if (!stored.success || stored.data.dia !== dayKeyOf(timezone)(now)) return null;
   const plan = canonicalPlan(stored.data.plano);
   return isChoice(plan) ? plan : null;
 }
@@ -109,5 +105,5 @@ export async function writeChosenPlan(
     await db.delete(settings).where(eq(settings.key, CHOSEN_PLAN_KEY));
     return;
   }
-  await setSetting(db, CHOSEN_PLAN_KEY, { dia: dayOf(now, timezone), plano: canonical });
+  await setSetting(db, CHOSEN_PLAN_KEY, { dia: dayKeyOf(timezone)(now), plano: canonical });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attemptDays, calendarDays, countedAt, touchesDay } from './calendar';
+import { attemptDays, calendarDays, countedAt, dayKeyOf, touchesDay } from './calendar';
 
 test.each([
   ['23h59 e 00h01 em São Paulo', 'America/Sao_Paulo', '02:59', '03:01', 1],
@@ -15,6 +15,37 @@ test.each([
 test('atravessa mês e ano', () => {
   const dayOf = calendarDays('America/Sao_Paulo');
   expect(dayOf('2027-01-01T15:00:00.000Z') - dayOf('2026-12-30T15:00:00.000Z')).toBe(2);
+});
+
+describe('dayKeyOf: o dia do usuário em AAAA-MM-DD', () => {
+  test.each([
+    [
+      '02:30 UTC ainda é o dia anterior em São Paulo',
+      'America/Sao_Paulo',
+      '2026-12-16T02:30:00.000Z',
+      '2026-12-15',
+    ],
+    [
+      '03:00 UTC já é o dia em São Paulo',
+      'America/Sao_Paulo',
+      '2026-12-16T03:00:00.000Z',
+      '2026-12-16',
+    ],
+    [
+      'em Tóquio, 15h UTC já é o dia seguinte',
+      'Asia/Tokyo',
+      '2026-12-31T15:00:00.000Z',
+      '2027-01-01',
+    ],
+    ['mês e dia com 2 dígitos', 'America/Sao_Paulo', '2027-03-05T15:00:00.000Z', '2027-03-05'],
+  ])('%s', (_name, timezone, at, expected) => {
+    expect(dayKeyOf(timezone)(at)).toBe(expected);
+  });
+
+  test('calendarDays conta os mesmos dias', () => {
+    const at = '2026-12-16T02:30:00.000Z';
+    expect(calendarDays(TZ)(at)).toBe(Date.parse(`${dayKeyOf(TZ)(at)}T00:00:00.000Z`) / 86_400_000);
+  });
 });
 
 // Datas fixas em UTC; São Paulo é UTC−3. 02:50Z do dia 16 = 23h50 do dia 15.
