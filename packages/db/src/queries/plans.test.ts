@@ -26,10 +26,16 @@ const savedItems = () => db.select().from(planItems).orderBy(planItems.block, pl
 
 test('grava uma linha por item, e o bloco pulado como linha sem Ofício', async () => {
   const session = await getDaySession(db, NOW, 'completa');
-  const { planId, ...rest } = session;
+  const { planId, recommended, chosen, options, ...rest } = session;
   expect(rest).toEqual(
     planSession(await getStateSnapshot(db, NOW, 'America/Sao_Paulo'), 'completa'),
   );
+  // Os campos da janela (D-132) estão em chosen-plan.test.ts.
+  expect({ recommended, chosen, methods: options.methods.length }).toEqual({
+    recommended: rest.plan,
+    chosen: null,
+    methods: 4,
+  });
 
   const [plan] = await savedPlans();
   expect(plan).toMatchObject({ id: planId, generatedAt: NOW, mode: 'completa' });
@@ -48,6 +54,13 @@ test('grava uma linha por item, e o bloco pulado como linha sem Ofício', async 
         })),
   );
   expect(await savedItems()).toMatchObject(expected);
+});
+
+test('sem escolha, o hash é o de antes do plano escolhido (D-132)', async () => {
+  // Valor fixo: se a chave do hash mudar sem escolha, os planos já gravados refazem.
+  await getDaySession(db, NOW, 'completa');
+  const [plan] = await savedPlans();
+  expect(plan?.stateHash).toBe('b5e96f19d093c6e0c6f6996cd2adbcdc89f2f103317976bfcd8126d5ccb6ec67');
 });
 
 test('banco sem conteúdo: 4 linhas puladas', async () => {

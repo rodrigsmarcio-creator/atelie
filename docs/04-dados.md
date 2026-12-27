@@ -397,8 +397,9 @@ capítulo).
 
 `plans`: `id`, `generated_at`, `mode` (`CHECK IN ('completa','curta')`),
 `params_json` (cópia dos params), `state_hash` (SHA-256 do snapshot com o dia no
-lugar da hora, do modo e dos params: o mesmo hash é o mesmo plano, que não se
-grava duas vezes; D-099). O plano não se altera: `generated_at` faz o papel de `created_at`
+lugar da hora, do modo e dos params, e do plano escolhido do dia quando há um,
+em forma canônica; sem escolha ele não entra e o hash é o de antes: o mesmo hash
+é o mesmo plano, que não se grava duas vezes; D-099, D-132). O plano não se altera: `generated_at` faz o papel de `created_at`
 e não há `updated_at` (D-063).
 
 `plan_items`: `id`, `plan_id` FK CASCADE, `block` (`CHECK BETWEEN 1 AND 4`),
@@ -422,13 +423,16 @@ Agenda são afinados no ticket do Planejar (A-007).
 ### `settings`
 
 Chave-valor (`key` PK, `value_json` com `CHECK json_valid`, `created_at`,
-`updated_at`). Um usuário, sem tabela `users`. As chaves são validadas pelo Zod
-na borda, não por `CHECK`, porque o Google Agenda vai somar outras. Chaves:
+`updated_at`). Um usuário, sem tabela `users`. As chaves são validadas pelo Zod,
+não por `CHECK`, porque o Google Agenda vai somar outras: `fuso_horario` e `tema`
+na borda (rota), `plano_do_dia` em `packages/db` (`queries/chosen-plan.ts`), na
+leitura e na escrita, porque o valor entra no hash do plano. Chaves:
 
 | chave | valor | padrão |
 |---|---|---|
 | `fuso_horario` | fuso do "dia" da ofensiva | `America/Sao_Paulo` |
 | `tema` | paleta ativa: `tokyo` (E), `borgonha` (G), `verde` (H) | `borgonha` |
+| `plano_do_dia` | o plano que o aluno escolheu: `{ "dia": "AAAA-MM-DD", "plano": CustomPlan }`, em forma canônica (chaves em ordem fixa, matérias na ordem recebida). Vale só no `dia` (fuso de `fuso_horario`); de outro dia ou ilegível = sem escolha, sem erro. Escolher de novo troca; só o modo, ou nada, apaga a chave (D-132) | sem escolha |
 
 Dado de conexão do Google (acesso e renovação) **nunca** vai para o Git; onde
 ele fica é decidido no ticket do Google Agenda (A-007).

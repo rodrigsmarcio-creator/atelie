@@ -1,26 +1,39 @@
 import { createHash } from 'node:crypto';
 import {
+  PLAN_MAX_MINUTES,
   planSession,
+  recommendPlan,
+  type CustomPlan,
   type DaySession,
   type SessionBlock,
   type SessionItem,
   type SessionMode,
   type StateSnapshot,
+  type StudyMethod,
+  type StudyPlan,
 } from '@atelie/core';
 import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { newId } from '../import/ids';
-import { plans } from '../schema';
+import { plans, subjects } from '../schema';
+import { dayOf, PLAN_METHODS, readChosenPlan, writeChosenPlan } from './chosen-plan';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
 /**
  * O plano vale para o dia (D-099): o hash leva o dia de calendário no lugar da hora. O
- * mesmo estado, no mesmo dia e com os mesmos parâmetros, é o mesmo plano.
+ * mesmo estado, no mesmo dia e com os mesmos parâmetros, é o mesmo plano. A escolha do aluno,
+ * em forma canônica, entra como `plan`; sem escolha a chave não entra, e os hashes já gravados
+ * não mudam (D-128, D-132).
  */
-function hashOf({ now, ...state }: StateSnapshot, { mode, params }: DaySession): string {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: state.timezone }).format(new Date(now));
-  return createHash('sha256').update(JSON.stringify({ day, mode, params, state })).digest('hex');
+function hashOf(
+  { now, ...state }: StateSnapshot,
+  { mode, params }: DaySession,
+  plan: CustomPlan | null,
+): string {
+  const day = dayOf(now, state.timezone);
+  const key = plan === null ? { day, mode, params, state } : { day, mode, params, state, plan };
+  return createHash('sha256').update(JSON.stringify(key)).digest('hex');
 }
 
 // Uma linha por item da sessão; o bloco pulado é uma linha sem Ofício (D-063).
@@ -60,19 +73,70 @@ function insertPlan(db: Db, planId: string, hash: string, session: DaySession) {
 
 export type PlannedSession = DaySession & { planId: string };
 
+// Uma matéria que a janela do plano mostra; a arquivada só vem se está na escolha (D-132).
+export interface PlanOptionSubject {
+  subjectId: string;
+  name: string;
+  archived: boolean;
+}
+
+// O que a janela do plano oferece (D-117, D-133).
+export interface PlanOptions {
+  subjects: PlanOptionSubject[]; // as ativas em ordem de nome, depois as arquivadas da escolha
+  minutes: { completa: number; curta: number; max: number }; // os totais recomendados e o teto
+  methods: StudyMethod[];
+}
+
+// A sessão do dia, com o recomendado do modo, a escolha de hoje e as opções da janela.
+export type DaySessionView = PlannedSession & {
+  recommended: StudyPlan;
+  chosen: CustomPlan | null;
+  options: PlanOptions;
+};
+
+// As matérias da janela, com o nome, que o Gregor não tem (D-123).
+async function subjectOptions(
+  db: Db,
+  state: StateSnapshot,
+  chosen: CustomPlan | null,
+): Promise<PlanOptionSubject[]> {
+  const names = new Map(
+    (await db.select({ id: subjects.id, name: subjects.name }).from(subjects)).map((row) => [
+      row.id,
+      row.name,
+    ]),
+  );
+  const cited = new Set(chosen?.subjects?.map((subject) => subject.subjectId));
+  const byName = (a: PlanOptionSubject, b: PlanOptionSubject) =>
+    a.name.localeCompare(b.name, 'pt-BR');
+  const listed = state.subjects.flatMap((subject) => {
+    const name = names.get(subject.id);
+    if (name === undefined || (subject.archived && !cited.has(subject.id))) return [];
+    return [{ subjectId: subject.id, name, archived: subject.archived }];
+  });
+  return [
+    ...listed.filter((subject) => !subject.archived).sort(byName),
+    ...listed.filter((subject) => subject.archived).sort(byName),
+  ];
+}
+
 /**
  * A sessão do dia, gravada em `plans` e `plan_items`. Se o plano deste estado já existe,
  * nada é gravado, e a sessão é refeita com a hora dele: sai igual à primeira, com
- * `learnMinutes` e os motivos dos blocos, que as tabelas não guardam.
+ * `learnMinutes` e os motivos dos blocos, que as tabelas não guardam. Com escolha de hoje,
+ * ela manda na sessão; `mode` só escolhe o `recommended` mostrado (D-132).
  */
-export async function getDaySession(
+async function daySession(
   db: Db,
   now: string,
+  timezone: string,
   mode: SessionMode,
-): Promise<PlannedSession> {
-  const state = await getStateSnapshot(db, now, await getTimezone(db));
-  const session = planSession(state, mode);
-  const hash = hashOf(state, session);
+): Promise<DaySessionView> {
+  // Fora do lote do snapshot: a escolha não é estado do Gregor.
+  const chosen = await readChosenPlan(db, now, timezone);
+  const state = await getStateSnapshot(db, now, timezone);
+  const session = planSession(state, chosen ?? mode);
+  const hash = hashOf(state, session, chosen);
   const saved = () =>
     db
       .select({ id: plans.id, generatedAt: plans.generatedAt })
@@ -87,5 +151,47 @@ export async function getDaySession(
     [plan] = await saved();
   }
   if (plan === undefined) throw new Error('o plano não foi gravado');
-  return { planId: plan.id, ...planSession({ ...state, now: plan.generatedAt }, mode) };
+  // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções.
+  const at = { ...state, now: plan.generatedAt };
+  const recommended = {
+    completa: recommendPlan(at, 'completa'),
+    curta: recommendPlan(at, 'curta'),
+  };
+  return {
+    planId: plan.id,
+    ...planSession(at, chosen ?? mode),
+    recommended: recommended[mode],
+    chosen,
+    options: {
+      subjects: await subjectOptions(db, state, chosen),
+      minutes: {
+        completa: recommended.completa.minutes,
+        curta: recommended.curta.minutes,
+        max: PLAN_MAX_MINUTES,
+      },
+      methods: PLAN_METHODS,
+    },
+  };
+}
+
+export async function getDaySession(
+  db: Db,
+  now: string,
+  mode: SessionMode,
+): Promise<DaySessionView> {
+  return daySession(db, now, await getTimezone(db), mode);
+}
+
+/**
+ * Guarda a escolha de hoje e devolve a sessão dela, com o `recommended` do modo da escolha
+ * (padrão `completa`). Só modo, ou nada, apaga a escolha: vale a sessão do modo (D-132).
+ */
+export async function saveChosenPlan(
+  db: Db,
+  now: string,
+  plan: CustomPlan,
+): Promise<DaySessionView> {
+  const timezone = await getTimezone(db);
+  await writeChosenPlan(db, now, timezone, plan);
+  return daySession(db, now, timezone, plan.mode ?? 'completa');
 }

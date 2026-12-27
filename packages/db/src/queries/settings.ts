@@ -4,6 +4,7 @@ import { settings } from '../schema';
 
 // Configurações em chave-valor (docs/04-dados.md). O banco guarda o JSON como veio;
 // quem valida a chave e o valor é a borda (Zod na rota), porque as chaves ficam abertas.
+// A exceção é `plano_do_dia`, validada em `chosen-plan.ts` (D-132).
 
 // Valor da chave, ou `undefined` se ela ainda não foi gravada (quem chama usa o padrão).
 export async function getSetting(db: Db, key: string): Promise<unknown> {
