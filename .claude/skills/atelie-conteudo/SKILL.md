@@ -131,6 +131,29 @@ o `.md` por nome.
 Nunca faça INSERT direto no banco. A importação existe para que todo conteúdo
 passe por validação de schema e pelo mesmo caminho auditável.
 
+### Pedido pelo Duet: completar Ofício e avaliar Explicações
+
+Quando o pedido vem pelo Duet ("gere problemas novos para o Ofício…", "avalie
+as Explicações…"; D-109), é completar o que já existe, não matéria nova.
+Detalhes em `docs/09`, seção "Pedido pelo Duet".
+
+1. Confira a pasta antes: a branch tem o comando (`jane:pending` no
+   `package.json`) e o `.env` tem o `DATABASE_URL` local. Faltando um dos dois,
+   pare e avise; não troque de branch nem crie `.env`.
+2. Rode `pnpm jane:pending`: ele mostra o que pedir e grava em `imports/` as
+   Explicações pendentes (avalie como abaixo, em "Escrever itens") e
+   `pendencias-jane-<dia>.json`, com o que falta em cada Ofício aguardando.
+   Esse arquivo é só leitura: não o importe.
+3. Gere **um arquivo por matéria**, com até 3 Ofícios **da mesma matéria**
+   (D-131): `subject` copiado do arquivo de pendências, `skills: []` e só os
+   itens novos, com o `skill_id` do Ofício e ULID novo em cada um.
+4. Problema sempre com `dimension: "problemas"` **e** `category`: sem os dois
+   ele não conta na rodada. Gere o que falta em cada categoria, como diz
+   `reason`. Fluência com `dimension: "fluencia"`, exercícios diferentes entre
+   si.
+5. Não repita os enunciados de `existing` e não passe de `max_items` contando
+   `items`. Valide e importe como no fluxo acima.
+
 ## Decompor em Ofícios
 
 Um Ofício é uma unidade de conhecimento testável em 10 a 40 minutos. Grande
@@ -220,7 +243,8 @@ Márcio escreve a resposta. Prefira alternativas quando a resposta é curta e
 verificável; dissertativo quando é uma frase de raciocínio.
 
 Depois da explicação, a avaliação das notas da rubrica é um segundo trabalho seu:
-`pnpm grades:export` lista as pendentes e você devolve o arquivo
+`pnpm grades:export` (ou o `pnpm jane:pending`, que grava o mesmo arquivo) lista
+as pendentes e você devolve o arquivo
 `notas-explicacao` (`docs/09`, seção "Notas da Jane para a Explicação"). Nunca
 repita o texto do Márcio no arquivo de notas.
 
