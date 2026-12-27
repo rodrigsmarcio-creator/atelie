@@ -45,6 +45,9 @@ export const customPlanSchema = z.strictObject({
   methods: z.strictObject(methodShape).optional(),
 });
 
+// O que chega da borda, já no formato; `CustomPlan` também serve.
+export type ChosenPlanInput = z.infer<typeof customPlanSchema>;
+
 const storedSchema = z.strictObject({ dia: z.string(), plano: customPlanSchema });
 
 /**
@@ -52,7 +55,7 @@ const storedSchema = z.strictObject({ dia: z.string(), plano: customPlanSchema }
  * matérias vazia e métodos sem nenhum valem o mesmo que ausentes para o Gregor). Duas escolhas
  * iguais com as chaves em outra ordem dão o mesmo JSON, e o mesmo hash.
  */
-export function canonicalPlan(plan: z.infer<typeof customPlanSchema>): CustomPlan {
+export function canonicalPlan(plan: ChosenPlanInput): CustomPlan {
   const methods = PLAN_METHODS.flatMap((method) => {
     const minutes = plan.methods?.[method];
     return minutes === undefined ? [] : [[method, minutes] as const];
@@ -99,7 +102,7 @@ export async function writeChosenPlan(
   db: Db,
   now: string,
   timezone: string,
-  plan: CustomPlan,
+  plan: ChosenPlanInput,
 ): Promise<void> {
   const canonical = canonicalPlan(customPlanSchema.parse(plan));
   if (!isChoice(canonical)) {

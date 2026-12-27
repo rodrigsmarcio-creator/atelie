@@ -35,6 +35,25 @@ test('4 blocos com motivo para o seed, e o plano gravado', async () => {
   expect(rows.map((linha) => ({ ...linha }))).toEqual([{ id: sessao.planId, mode: 'completa' }]);
 });
 
+test('sem plano escolhido: chosen nulo, a sessão do recomendado e as matérias com nome', async () => {
+  await db.$client.execute({
+    sql: "UPDATE subjects SET archived_at = ? WHERE name LIKE 'Redes%'",
+    args: [AGORA],
+  });
+  const sessao = (await (await pedir('?mode=completa')).json()) as {
+    plan: unknown;
+    recommended: unknown;
+    chosen: unknown;
+    options: { subjects: { name: string; archived: boolean }[]; methods: string[] };
+  };
+  expect(sessao.chosen).toBeNull();
+  expect(sessao.recommended).toEqual(sessao.plan);
+  expect(sessao.options.subjects).toEqual([
+    { subjectId: expect.any(String) as string, name: 'Cálculo I', archived: false },
+  ]);
+  expect(sessao.options.methods).toEqual(['leitura', 'exercicios', 'revisoes', 'cartoes']);
+});
+
 test('sem conteúdo: 4 blocos pulados, com motivo', async () => {
   db.$client.close();
   db = await openMigratedDrizzle();

@@ -16,7 +16,13 @@ import { asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { newId } from '../import/ids';
 import { plans, subjects } from '../schema';
-import { dayOf, PLAN_METHODS, readChosenPlan, writeChosenPlan } from './chosen-plan';
+import {
+  dayOf,
+  PLAN_METHODS,
+  readChosenPlan,
+  writeChosenPlan,
+  type ChosenPlanInput,
+} from './chosen-plan';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
@@ -189,7 +195,7 @@ export async function getDaySession(
 export async function saveChosenPlan(
   db: Db,
   now: string,
-  plan: CustomPlan,
+  plan: ChosenPlanInput,
 ): Promise<DaySessionView> {
   const timezone = await getTimezone(db);
   await writeChosenPlan(db, now, timezone, plan);
