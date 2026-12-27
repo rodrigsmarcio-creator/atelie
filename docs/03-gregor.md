@@ -251,6 +251,21 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// O que pedir à Jane para uma dimensão que falta (D-136). `sem_itens` não para o Ofício:
+// não é `WaitCause` (D-119). A nota da Jane fica no aviso das Explicações, fora daqui.
+export type ContentCause = 'sem_exercicios' | 'sem_problemas' | 'sem_itens';
+
+export interface ContentNeed {
+  skillId: ULID;
+  waiting: boolean; // o Ofício está aguardando (fora do bloco 2)
+  needs: {
+    dimension: ProofKind;
+    cause: ContentCause;
+    lacking: number | null; // quantos de Fluência faltam; null nas outras causas
+    reason: string; // o que falta, nas palavras do Gregor
+  }[]; // na ordem das dimensões; nunca vazia
+}
+
 // Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
 // blocos 1 e 3, cartões é o bloco 4.
 export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
@@ -732,7 +747,8 @@ enche até ele e termina antes se faltar o que estudar.
   tentativa de Explicação mais recente do Ofício sem solução vista tem `awaitingGrade`
   ("Explicação: esperando a nota da Jane"); todas as tentativas do snapshot valem, sem filtrar
   por `now`. A Compreensão conceitual e a Autonomia nunca param: dá para praticar repetindo
-  itens. `stalledDimensions(skill, state)` devolve as paradas, com a causa e o motivo.
+  itens. `stalledDimensions(skill, state)` devolve as paradas, com a causa, o motivo e, na
+  Fluência, quantos itens faltam (`lacking`; `null` nas outras).
 - O Ofício fica **aguardando** quando **todas** as dimensões que faltam estão paradas. Sai do
   bloco 2 e vai para `DaySession.waiting`, com as causas na ordem das dimensões
   (`sem_exercicios`, `sem_problemas`, `nota_da_jane`), a hora da Explicação pendente em
@@ -745,9 +761,24 @@ enche até ele e termina antes se faltar o que estudar.
   entram problemas inéditos ou exercícios de Fluência, o snapshot muda, o plano do dia é refeito (D-099) e o Ofício
   volta à ordem como antes.
 - O bloco 2 com Ofícios aguardando diz quantos ficaram de fora.
+- **O que pedir à Jane** (`planner/content-needs.ts`, D-136): `contentNeeds(state) ->
+  ContentNeed[]` dá um pedido por candidato ao bloco 2 com algo a pedir, **aguardando ou não**:
+  o aviso sai assim que uma dimensão que falta para por falta de conteúdo, sem esperar o Ofício
+  aguardar. Cada pedido lista as necessidades na ordem das dimensões: `sem_exercicios` (Fluência
+  com menos de 6 ativos, com `lacking` e "faltam 4 exercícios diferentes de Fluência
+  procedimental"), `sem_problemas` (o motivo da rodada, como "faltam problemas inéditos: 1 de
+  transferência") e `sem_itens`: dimensão que falta com 0 itens ativos dela ("sem exercícios de
+  Compreensão conceitual", "sem exercícios de Explicação"; na Autonomia, 0 exercícios fora da
+  Explicação, e cartão não conta: "sem exercícios para a Autonomia (fora da Explicação)"). A
+  causa específica vence `sem_itens`, sem repetir a dimensão; a Explicação que espera a nota da
+  Jane não entra (vai no aviso das Explicações, no `db`); dimensão marcada "não se aplica" não
+  falta. `waiting` marca o Ofício aguardando. Ordem: os aguardando na ordem de
+  `DaySession.waiting`, depois os outros na ordem do bloco 2 (seção 4); não olha o plano
+  escolhido. `sem_itens` **não para o Ofício**: não entra em `stalledDimensions`, em
+  `checkWaiting` nem em `WaitCause`, e a sessão não muda (D-119).
 - **Limite conhecido:** fora a Fluência, dimensão sem nenhum item cadastrado (a Compreensão
-  conceitual, a Autonomia ou a Explicação) não para o Ofício; a importação já avisa a falta.
-  A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
+  conceitual, a Autonomia ou a Explicação) não para o Ofício, que continua no bloco 2; o aviso
+  dela vem de `contentNeeds` (D-136). A Fluência para com 0 a 5 itens ativos (D-121). Item de Fluência arquivado ainda conta
   para a prova, que olha o histórico, mas não conta para o bloco 2, que olha só os ativos:
   com 6 ativos, um arquivado pode deixar o Ofício aguardando até a Jane mandar outro.
 - **Lista de exercícios do bloco 2** (`planner/study-list.ts`, D-115, D-122):

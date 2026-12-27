@@ -9,6 +9,7 @@ export { skillStatus } from './mastery/status';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
+export { contentNeeds } from './planner/content-needs';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';

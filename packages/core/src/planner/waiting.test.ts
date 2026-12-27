@@ -203,7 +203,7 @@ describe('as duas causas e as outras provas', () => {
     expect(session.blocks[1]?.items[0]?.skillId).toBe('W');
     expect(session.blocks[1]?.items[0]?.reason).toContain(JANE);
     expect(stalledDimensions(skill, state)).toEqual({
-      explicacao: { cause: 'nota_da_jane', reason: [JANE] },
+      explicacao: { cause: 'nota_da_jane', lacking: null, reason: [JANE] },
     });
   });
 
@@ -249,6 +249,7 @@ describe('Fluência sem exercícios diferentes para a prova (D-121)', () => {
       },
     ]);
     expect(studied(stateWith(count))).toEqual(['N']);
+    expect(stalledDimensions(onlyFluency, stateWith(count)).fluencia?.lacking).toBe(6 - count);
   });
 
   test('6 itens ativos: fica no bloco 2', () => {

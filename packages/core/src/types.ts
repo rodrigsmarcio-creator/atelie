@@ -225,6 +225,21 @@ export interface WaitingSkill {
   reason: string[];
 }
 
+// O que pedir à Jane para uma dimensão que falta (D-136). `sem_itens` não para o Ofício:
+// não é `WaitCause` (D-119). A nota da Jane fica no aviso das Explicações, fora daqui.
+export type ContentCause = 'sem_exercicios' | 'sem_problemas' | 'sem_itens';
+
+export interface ContentNeed {
+  skillId: ULID;
+  waiting: boolean; // o Ofício está aguardando (fora do bloco 2)
+  needs: {
+    dimension: ProofKind;
+    cause: ContentCause;
+    lacking: number | null; // quantos de Fluência faltam; null nas outras causas
+    reason: string; // o que falta, nas palavras do Gregor
+  }[]; // na ordem das dimensões; nunca vazia
+}
+
 // Os métodos do plano de estudo (D-117): leitura e exercícios são o bloco 2, revisões são os
 // blocos 1 e 3, cartões é o bloco 4.
 export type StudyMethod = 'leitura' | 'exercicios' | 'revisoes' | 'cartoes';
