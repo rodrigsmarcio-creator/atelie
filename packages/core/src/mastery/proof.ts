@@ -187,6 +187,14 @@ const CRITERIA: Record<ProofKind, Criterion> = {
   explicacao: explanation,
 };
 
+// Os exercícios até `now`, com o dia da tentativa no fuso.
+function exercisesOf(history: ReviewHistory, now: ISODate, timezone: string): Exercise[] {
+  const dayOf = attemptDays(timezone);
+  return history
+    .filter((entry) => entry.kind !== 'cartao' && Date.parse(entry.at) <= Date.parse(now))
+    .map((entry) => ({ ...entry, day: dayOf(entry) }));
+}
+
 /**
  * As provas que o histórico conquistou e o Ofício ainda não tem, cada uma com a
  * tentativa que completou o critério. Essa tentativa pode ser um erro, e um erro
@@ -202,15 +210,57 @@ export function evaluateProofs(
   now: ISODate,
   timezone: string,
 ): EarnedProof[] {
-  const dayOf = attemptDays(timezone);
-  const exercises: Exercise[] = history
-    .filter((entry) => entry.kind !== 'cartao' && Date.parse(entry.at) <= Date.parse(now))
-    .map((entry) => ({ ...entry, day: dayOf(entry) }));
-
+  const exercises = exercisesOf(history, now, timezone);
   return applicableDimensions(skill)
     .filter((kind) => !skill.proofs.some((proof) => proof.kind === kind))
     .flatMap((kind) => {
       const completing = exercises.find((_, i) => isMet(CRITERIA[kind](exercises.slice(0, i + 1))));
       return completing === undefined ? [] : [{ kind, reviewLogId: completing.reviewLogId }];
     });
+}
+
+/** O progresso de uma dimensão que se aplica ao Ofício (ATL-241). */
+export interface DimensionProgress {
+  dimension: ProofKind;
+  proven: boolean; // prova gravada; um erro depois não a desfaz (D-085)
+  parts: ProofPart[]; // vazio quando provada
+  awaitingGrade: number; // Explicações válidas ainda sem nota da Jane; 0 nas outras
+}
+
+// A barra da Resolução olha a rodada mais recente entre as tentativas de problema, como
+// `problemRound`: um exercício de outra dimensão no meio não a zera. Rodada fechada sem a
+// prova (os 5 respondidos, ou uma solução vista) já não completa: a próxima começa do zero.
+function currentRoundParts(exercises: readonly Exercise[]): ProofPart[] {
+  const latest = exercises.findLast((e) => e.dimension === 'problemas' && e.roundId !== null);
+  const parts = roundParts(exercises, latest?.roundId ?? null);
+  const full = parts.filter((p) => p.exact).every(({ done, needed }) => done === needed);
+  return full && !isMet(parts) ? roundParts(exercises, null) : parts;
+}
+
+/**
+ * Quanto já foi feito e quanto falta em cada dimensão que se aplica (as barras do Praticar,
+ * `docs/05-atelie.md`), com a mesma conta dos critérios de prova: a barra cheia na dimensão
+ * que falta é a prova que `evaluateProofs` conquista. A dimensão já provada volta como
+ * provada, sem conta. `history` e `now` como em `evaluateProofs`.
+ */
+export function proofProgress(
+  skill: Pick<SkillState, 'notApplicable'> & { proofs: readonly Pick<Proof, 'kind'>[] },
+  history: ReviewHistory,
+  now: ISODate,
+  timezone: string,
+): DimensionProgress[] {
+  const exercises = exercisesOf(history, now, timezone);
+  return applicableDimensions(skill).map((dimension) => {
+    if (skill.proofs.some((proof) => proof.kind === dimension)) {
+      return { dimension, proven: true, parts: [], awaitingGrade: 0 };
+    }
+    const parts =
+      dimension === 'problemas' ? currentRoundParts(exercises) : CRITERIA[dimension](exercises);
+    const awaitingGrade =
+      dimension === 'explicacao'
+        ? exercises.filter((e) => isValid(e) && e.dimension === 'explicacao' && e.rubric === null)
+            .length
+        : 0;
+    return { dimension, proven: false, parts, awaitingGrade };
+  });
 }
