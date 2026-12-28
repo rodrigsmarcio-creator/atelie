@@ -113,6 +113,44 @@ describe('/api/items', () => {
     expect(cartoes.items.every(({ kind }) => kind === 'cartao')).toBe(true);
   });
 
+  test('por IDs: na ordem pedida, sem o arquivado, com o que não veio', async () => {
+    const { items } = await ler<Pagina>(await pedir(getItems, '?limit=3'));
+    const [a, b, c] = items.map(({ id }) => id);
+    await db.$client.execute({
+      sql: 'UPDATE items SET archived_at = ? WHERE id = ?',
+      args: [AGORA, b ?? ''],
+    });
+    const inexistente = 'Z'.repeat(26);
+    type PorIds = { items: { id: string; prompt: string; answer: string }[]; missing: string[] };
+    const lidos = await ler<PorIds>(
+      await pedir(getItems, `?ids=${c ?? ''},${inexistente},${b ?? ''},${a ?? ''}`),
+    );
+    expect(lidos.items.map(({ id }) => id)).toEqual([c, a]);
+    expect(lidos.missing).toEqual([inexistente, b]);
+    expect(lidos.items[0]?.prompt.length).toBeGreaterThan(0);
+  });
+
+  test('por IDs: 100 é o teto', async () => {
+    const cem = Array.from({ length: 100 }, (_, i) => `ZZ${String(i).padStart(24, '0')}`);
+    expect(
+      (await ler<{ missing: string[] }>(await pedir(getItems, `?ids=${cem.join(',')}`))).missing,
+    ).toHaveLength(100);
+    const cento = [...cem, `ZY${'0'.repeat(24)}`].join(',');
+    expect(await codigo(await pedir(getItems, `?ids=${cento}`))).toBe('entrada_invalida');
+  });
+
+  test.each([
+    ['vazio', '?ids=', 'entrada_invalida'],
+    ['inválido', '?ids=abc', 'entrada_invalida'],
+    ['repetido', `?ids=${CAL1},${CAL1}`, 'entrada_invalida'],
+    ['vírgula sobrando', `?ids=${CAL1},`, 'entrada_invalida'],
+    ['com outro filtro', `?ids=${CAL1}&kind=cartao`, 'campo_desconhecido'],
+    ['com limite', `?ids=${CAL1}&limit=5`, 'campo_desconhecido'],
+    ['com vencidos', `?ids=${CAL1}&due=true`, 'campo_desconhecido'],
+  ])('por IDs recusa %s', async (_nome, busca, esperado) => {
+    expect(await codigo(await pedir(getItems, busca))).toBe(esperado);
+  });
+
   test.each(['?limit=0', '?limit=101', '?limit=x', '?kind=prova', `?due=true&cursor=${CAL1}`])(
     'recusa %s',
     async (busca) => {
