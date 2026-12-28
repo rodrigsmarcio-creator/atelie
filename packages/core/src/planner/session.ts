@@ -673,16 +673,16 @@ interface ReviewShift {
   ceilings: Ceilings;
   fromSpare: number; // minutos que sobravam nos blocos 3 e 4
   fromStudySpare: number; // minutos que o bloco 2 não usou
-  fromNew: number; // minutos tirados da matéria nova
+  fromNew: number; // minutos tirados da matéria nova, depois dos que o bloco 2 não usou
   left: number; // vencidos que não cabiam nos blocos 1 e 3
 }
 
 /**
  * A fila de revisões (D-150, ATL-239): quando sobram exercícios vencidos fora dos blocos 1 e 3,
  * o bloco 1 ganha primeiro o tempo que os blocos 3 e 4 não usaram e, se ainda faltar, até
- * `maxFromNew` minutos do bloco 2: os que ele não usou e, depois, os da matéria nova acima do
- * mínimo das matérias que entraram hoje, para nenhuma perder a vez no rodízio. Os blocos 3 e 4 ficam
- * com o que já usavam: a sessão não passa do total do modo. `null` quando não sobra vencido.
+ * `maxFromNew` minutos do bloco 2: os que ele não usou e, depois, os da matéria nova, sem descer
+ * o teto abaixo do mínimo das matérias que entraram hoje. Os blocos 3 e 4 ficam com o que já
+ * usavam: a sessão não passa do total do modo. `null` quando não sobra vencido.
  */
 function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewShift | null {
   const [review, study, reinforcement, cards] = probe.blocks;
@@ -698,15 +698,17 @@ function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewSh
   const idle = base.revisao_previa - review.minutes;
   const need = Math.max(0, probe.reviewLeft * params.MIN_PER_MINI - idle);
   if (need === 0) return null;
+  // Os blocos 3 e 4 nunca passam do teto: a sobra não é negativa.
   const spare = Math.floor(base.reforco - reinforcement.minutes + (base.cartoes - cards.minutes));
-  const fromSpare = Math.min(need, Math.max(0, spare));
-  // Do bloco 2, até `maxFromNew`: primeiro o que ele não usou, depois o que passa do mínimo das
-  // matérias que entraram hoje, para nenhuma perder a vez no rodízio.
-  const fromBlock2 = Math.min(need - fromSpare, maxFromNew);
-  const fromStudySpare = Math.min(fromBlock2, Math.max(0, base.materia_nova - study.minutes));
+  const fromSpare = Math.min(need, spare);
+  // Do bloco 2, até `maxFromNew` e sem descer o teto abaixo do mínimo das matérias que entraram
+  // hoje: primeiro o que ele não usou, depois a matéria nova. `recommendedSession` ainda confere
+  // que o bloco 2 ficou com as mesmas matérias.
   const entered = probe.slices.filter((slice) => slice.minutes > 0).length;
-  const above = study.minutes - entered * params.SUBJECT_MIN_MINUTES;
-  const fromNew = Math.max(0, Math.min(fromBlock2 - fromStudySpare, above));
+  const floor = base.materia_nova - entered * params.SUBJECT_MIN_MINUTES;
+  const fromBlock2 = Math.max(0, Math.min(need - fromSpare, maxFromNew, floor));
+  const fromStudySpare = Math.min(fromBlock2, base.materia_nova - study.minutes);
+  const fromNew = fromBlock2 - fromStudySpare;
   const gain = fromStudySpare + fromSpare + fromNew;
   if (gain === 0) return null;
   return {
@@ -738,7 +740,8 @@ function withReviewReasons(
   ) {
     return built;
   }
-  // O bloco que cedeu todo o tempo diz para onde ele foi, em vez de "bloco de 0 min".
+  // O bloco que ficou com 0 min e tinha o que fazer diz para onde foi o tempo, em vez de
+  // "bloco de 0 min"; o que não tinha nada mantém esse motivo.
   const ceded = (block: SessionBlock, kind: 'reforco' | 'cartoes'): SessionBlock =>
     block.skipped && ceilings[kind] === 0 && block.reason[0]?.startsWith('o bloco de 0 min')
       ? makeBlock(
@@ -761,14 +764,24 @@ function withReviewReasons(
     ...built,
     blocks: [
       withReason(review, lines),
-      fromNew > 0
-        ? withReason(study, [`${fromNew} min para a fila de revisões do bloco 1`])
+      fromStudySpare + fromNew > 0
+        ? withReason(study, [`${fromStudySpare + fromNew} min para a fila de revisões do bloco 1`])
         : study,
       ceded(reinforcement, 'reforco'),
       ceded(cards, 'cartoes'),
     ],
   };
 }
+
+// As mesmas matérias entram no bloco 2, na mesma ordem e pela mesma razão.
+const sameSlices = (a: readonly SubjectSlice[], b: readonly SubjectSlice[]): boolean => {
+  const entering = (slices: readonly SubjectSlice[]) =>
+    slices
+      .filter((slice) => slice.minutes > 0)
+      .map((slice) => `${slice.subjectId}:${slice.rotation}`)
+      .join(',');
+  return entering(a) === entering(b);
+};
 
 // A sessão do modo, com o plano recomendado lido dela (D-127).
 function recommendedSession(
@@ -779,11 +792,16 @@ function recommendedSession(
 ): DaySession {
   const base = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
   const probe = buildSession(state, base, null, rng, fixation);
+  const withShift = (shift: ReviewShift) =>
+    withReviewReasons(buildSession(state, shift.ceilings, null, rng, fixation), shift, base);
   const shift = reviewShift(base, probe, params.REVIEW_FROM_NEW_MAX[mode]);
-  const built =
-    shift === null
-      ? probe
-      : withReviewReasons(buildSession(state, shift.ceilings, null, rng, fixation), shift, base);
+  let built = shift === null ? probe : withShift(shift);
+  // Com o teto menor, o rodízio pode trocar quem entra no bloco 2: então a fila fica só com a
+  // sobra dos blocos 3 e 4, e o bloco 2 segue igual (D-150).
+  if (shift !== null && !sameSlices(probe.slices, built.slices)) {
+    const spareOnly = reviewShift(base, probe, 0);
+    built = spareOnly === null ? probe : withShift(spareOnly);
+  }
   return daySession(
     state,
     mode,

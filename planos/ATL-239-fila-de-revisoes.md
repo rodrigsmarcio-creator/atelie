@@ -49,8 +49,9 @@ na branch; serve para comparar as opções entre si, não como número final.
 
 **Recomendada e escolhida: B depois A.** O bloco 1 usa **primeiro** o tempo que os blocos
 3 e 4 não usaram e, **só se ainda faltar**, até **6 min** do bloco 2 (**3 na Curta**):
-antes os minutos que o bloco 2 não usou e, depois, os da matéria nova acima do mínimo de 10
-min de cada matéria que entrou hoje, para nenhuma perder a vez no rodízio. Conta só o que
+antes os minutos que o bloco 2 não usou e, depois, os da matéria nova, sem descer o teto do
+bloco 2 abaixo de 10 min por matéria que entrou hoje. Se, com o teto menor, o rodízio
+trocaria quem entra no bloco 2, a fila fica só com a sobra dos blocos 3 e 4. Conta só o que
 nem o bloco 1 nem o reforço trazem.
 
 Medida final: o código da branch, 56 dias, **5 sementes** (239, 1, 2, 3, 4). Faixa entre as
@@ -106,7 +107,9 @@ bloco 1"). Número novo: `REVIEW_FROM_NEW_MAX = { completa: 6, curta: 3 }`, hip�
   sobra das 3 últimas semanas fica em 17,6 e 8,1 por dia) e passa com ela (11,2 e 6,4); o
   bloco 2 nunca cede mais que o teto da regra, lido no motivo dele.
 - Testes novos: 5 matérias de peso igual na Completa continuam todas no bloco 2 com a fila
-  (a regra não tira a vaga de nenhuma); o reforço de 1 min com só um erro é pulado com
+  (a regra não tira a vaga de nenhuma); Ofícios curtos que deixam tempo sem uso no bloco 2 não
+  perdem vaga; no rodízio da Curta (40/30/30), as mesmas matérias entram com e sem a fila, em
+  3 dias seguidos; o reforço de 1 min com só um erro é pulado com
   "o bloco de 1 min não comporta nenhum exercício".
 - Testes que usavam o teto antigo do bloco 1 como cenário (`session.test.ts`,
   `fixation.test.ts`, `session-params.test.ts`): o cenário ganhou mais vencidos, para

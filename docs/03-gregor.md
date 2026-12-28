@@ -611,12 +611,13 @@ enche até ele e termina antes se faltar o que estudar.
   que nem o bloco 1 nem o reforço trazem, o bloco 1 ganha **primeiro** os minutos que os
   blocos 3 e 4 não usaram e, **se ainda faltar**, até `REVIEW_FROM_NEW_MAX` minutos do bloco 2
   (6 na Completa, 3 na Curta, hipótese): antes os que o bloco 2 não usou, depois os da matéria
-  nova acima de `SUBJECT_MIN_MINUTES` por matéria que entrou hoje, para nenhuma perder a vez
-  no rodízio. Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total do
+  nova, sem descer o teto do bloco 2 abaixo de `SUBJECT_MIN_MINUTES` por matéria que entrou
+  hoje. Se, com o teto menor, o bloco 2 ficaria com outras matérias (o rodízio troca quem é
+  fixa ou de quem é a vez), a fila fica só com a sobra dos blocos 3 e 4. Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total do
   modo. Com a fila, o bloco 1 passa da faixa da tabela (até 44 min na Completa e 26 na Curta,
   na simulação). O motivo do bloco 1 diz quantos vencidos não cabiam e de onde vieram os
-  minutos; o bloco 2 diz quantos minutos cedeu; o bloco que cedeu todo o tempo diz para onde
-  ele foi. Na simulação de 8 semanas com 85% de acerto fixo, em 5 sementes, a sobra de
+  minutos; o bloco 2 diz quantos minutos cedeu; o bloco 3 ou 4 que ficou com 0 min e tinha o
+  que fazer diz para onde foi o tempo (o que não tinha nada mantém esse motivo). Na simulação de 8 semanas com 85% de acerto fixo, em 5 sementes, a sobra de
   vencidos cresce bem mais devagar (12,4 por dia nas 3 últimas semanas, contra 20,8 sem a
   regra, na Completa) e as provas caem 8% na média (2% na Curta); o modelo não mede o ganho na
   memória (`planos/ATL-239-fila-de-revisoes.md`).

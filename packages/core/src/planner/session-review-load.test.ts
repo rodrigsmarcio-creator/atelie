@@ -291,13 +291,20 @@ describe.each(['completa', 'curta'] as const)('a fila de revisões na %s (D-150)
   test('a matéria nova segue: o bloco 2 nunca cede mais que o teto da regra', () => {
     const ceiling = mode === 'completa' ? 50 : 25;
     const taken = REVIEW_FROM_NEW_MAX[mode];
+    // O bloco 1 diz de onde veio cada minuto; o bloco 2, quanto cedeu ao todo.
+    const fromBlock2 = (line: string) =>
+      Number(/^\+(\d+) min (que o bloco 2 não usou|da matéria nova)$/.exec(line)?.[1] ?? 0);
+    const ceded = (line: string) =>
+      Number(/^(\d+) min para a fila de revisões/.exec(line)?.[1] ?? 0);
+    let cededDays = 0;
     for (const day of days) {
-      const ceded = day.studyReason
-        .map((line) => /^(\d+) min para a fila de revisões/.exec(line)?.[1])
-        .filter((n) => n !== undefined)
-        .map(Number);
-      expect(ceded.every((n) => n > 0 && n <= taken)).toBe(true);
+      const fromReview = day.reason.reduce((sum, line) => sum + fromBlock2(line), 0);
+      const fromStudy = day.studyReason.reduce((sum, line) => sum + ceded(line), 0);
+      expect(fromReview).toBeLessThanOrEqual(taken);
+      expect(fromStudy).toBe(fromReview);
+      if (fromStudy > 0) cededDays++;
     }
+    expect(cededDays).toBeGreaterThan(0);
     const studied = days.filter((d) => d.newMaterialMinutes > 0);
     const average = studied.reduce((sum, d) => sum + d.newMaterialMinutes, 0) / studied.length;
     expect(average).toBeGreaterThanOrEqual(ceiling - taken);

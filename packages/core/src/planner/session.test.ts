@@ -309,6 +309,64 @@ describe('revisão, reforço e cartões', () => {
     expect(review.reason.some((line) => line.includes('matéria nova'))).toBe(false);
   });
 
+  test('a fila não leva o tempo que o bloco 2 não usou quando isso corta uma vaga (D-150)', () => {
+    // Ofícios de 9 min: o bloco 2 usa 45 dos 50 min. Tirar os 5 que sobram deixaria 4 vagas.
+    const five = ['m1', 'm2', 'm3', 'm4', 'm5'];
+    const state = (withDue: boolean) =>
+      makeState({
+        subjects: five.map((id) => ({ id, weight: 1, archived: false })),
+        skills: [
+          makeSkill({ id: 'a0', subjectId: 'm1', estimatedMinutes: 9 }),
+          makeSkill({ id: 'a1', subjectId: 'm1', estimatedMinutes: 9 }),
+          ...five.slice(1).map((id) => makeSkill({ id, subjectId: id, estimatedMinutes: 9 })),
+          makeSkill({ id: 'V', subjectId: 'm1', proofs: ALL_PROOFS }),
+        ],
+        memory: withDue ? due(60, { skillId: 'V' }) : [],
+        attempts: tried,
+      });
+    const skillsOf = (withDue: boolean) =>
+      blockOf(planSession(state(withDue), 'completa'), 'materia_nova').items.map(
+        (item) => item.skillId,
+      );
+    expect(skillsOf(true)).toEqual(skillsOf(false));
+    expect(skillsOf(true)).toHaveLength(5);
+  });
+
+  test('no rodízio, a fila não troca quem entra no bloco 2 (D-150)', () => {
+    // Curta, 3 matérias 40/30/30 e 2 vagas: com 25 min a de peso 40 é fixa; com 22, não seria.
+    const three = [
+      ['a', 40],
+      ['b', 30],
+      ['c', 30],
+    ] as const;
+    const state = (withDue: boolean, studyDays: number) =>
+      makeState({
+        subjects: three.map(([id, weight]) => ({ id, weight, archived: false })),
+        skills: [
+          ...three.map(([id]) => makeSkill({ id, subjectId: id })),
+          makeSkill({ id: 'V', subjectId: 'a', proofs: ['autonomia'] }),
+        ],
+        memory: withDue ? due(40, { skillId: 'V', dueAt: '2026-11-25T15:00:00.000Z' }) : [],
+        attempts: [
+          ...tried,
+          ...Array.from({ length: studyDays }, (_, d) =>
+            makeAttempt('x', `2026-12-0${2 + d}T15:00:00.000Z`),
+          ),
+        ],
+      });
+    for (const days of [0, 1, 2]) {
+      const study = (withDue: boolean) =>
+        blockOf(planSession(state(withDue, days), 'curta'), 'materia_nova').items.map((item) => [
+          item.skillId,
+          item.minutes,
+        ]);
+      expect(study(true)).toEqual(study(false));
+    }
+    // A fila ainda ganha a sobra dos blocos 3 e 4.
+    const review = blockOf(planSession(state(true, 1), 'curta'), 'revisao_previa');
+    expect(review.reason.some((line) => line.startsWith('fila de revisões'))).toBe(true);
+  });
+
   test('com mais vencidos que o teto, o sorteio não muda quem entra', () => {
     const state = makeState({
       skills: [makeSkill()],
