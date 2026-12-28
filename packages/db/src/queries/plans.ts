@@ -4,6 +4,8 @@ import {
   PLAN_MAX_MINUTES,
   planSession,
   recommendPlan,
+  skillExercises,
+  skillStatus,
   type CustomPlan,
   type DaySession,
   type SessionBlock,
@@ -13,10 +15,10 @@ import {
   type StudyMethod,
   type StudyPlan,
 } from '@atelie/core';
-import { asc, eq, sql, type SQL } from 'drizzle-orm';
+import { asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../client';
 import { newId } from '../import/ids';
-import { plans, subjects } from '../schema';
+import { items, plans, subjects } from '../schema';
 import {
   clearChosenPlan,
   PLAN_METHODS,
@@ -24,6 +26,7 @@ import {
   writeChosenPlan,
   type ChosenPlanInput,
 } from './chosen-plan';
+import { itemFields } from './items';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
 
@@ -76,6 +79,17 @@ function insertPlan(db: Db, planId: string, hash: string, session: DaySession) {
     // Só entram se o plano desta chamada entrou.
     ...blocks.flatMap(rowsOf).map((row) => db.run(insertItem(row))),
   ] as const;
+}
+
+// O plano já gravado deste estado, se houver: o primeiro, se dois pedidos o gravaram juntos.
+async function savedPlan(db: Db, hash: string) {
+  const [plan] = await db
+    .select({ id: plans.id, generatedAt: plans.generatedAt })
+    .from(plans)
+    .where(eq(plans.stateHash, hash))
+    .orderBy(asc(plans.generatedAt), asc(plans.id))
+    .limit(1);
+  return plan;
 }
 
 export type PlannedSession = DaySession & { planId: string };
@@ -144,18 +158,11 @@ async function daySession(
   const state = await getStateSnapshot(db, now, timezone);
   const session = planSession(state, chosen ?? mode);
   const hash = hashOf(state, session, chosen);
-  const saved = () =>
-    db
-      .select({ id: plans.id, generatedAt: plans.generatedAt })
-      .from(plans)
-      .where(eq(plans.stateHash, hash))
-      .orderBy(asc(plans.generatedAt), asc(plans.id))
-      .limit(1);
 
-  let [plan] = await saved();
+  let plan = await savedPlan(db, hash);
   if (plan === undefined) {
     await db.batch([...insertPlan(db, newId(), hash, session)]);
-    [plan] = await saved();
+    plan = await savedPlan(db, hash);
   }
   if (plan === undefined) throw new Error('o plano não foi gravado');
   // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções.
@@ -216,3 +223,52 @@ export async function clearDayPlan(
   await clearChosenPlan(db);
   return daySession(db, now, await getTimezone(db), mode);
 }
+
+/**
+ * A lista de exercícios de um Ofício aberto pela Fila de hoje (ATL-242), sem gravar nada. A
+ * sessão é a mesma do `GET /api/session` (com a escolha de hoje, se houver): refeita na hora
+ * do plano já gravado deste estado, ou em `now` se ainda não há plano (D-099). Assim a lista do
+ * Ofício no bloco 2 é a do Painel.
+ */
+export async function getSkillExercises(db: Db, now: string, skillId: string, mode: SessionMode) {
+  const timezone = await getTimezone(db);
+  const chosen = await readChosenPlan(db, now, timezone);
+  const state = await getStateSnapshot(db, now, timezone);
+  const skill = state.skills.find(({ id }) => id === skillId);
+  if (skill === undefined) return { status: 'inexistente' } as const;
+  if (state.subjects.some(({ id, archived }) => archived && id === skill.subjectId)) {
+    return { status: 'materia_arquivada' } as const;
+  }
+  const status = skillStatus(skill, state.skills);
+  if (status.status === 'bloqueado') {
+    return { status: 'bloqueado', reason: status.reason } as const;
+  }
+
+  const draft = planSession(state, chosen ?? mode);
+  const plan = await savedPlan(db, hashOf(state, draft, chosen));
+  const at = plan === undefined ? state : { ...state, now: plan.generatedAt };
+  const session = plan === undefined ? draft : planSession(at, chosen ?? mode);
+  const list = skillExercises(at, skill, session);
+  // O que a tela precisa para mostrar a questão, na ordem da lista.
+  const rows = await db
+    .select(itemFields)
+    .from(items)
+    .where(
+      inArray(
+        items.id,
+        list.exercises.map(({ itemId }) => itemId),
+      ),
+    );
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return {
+    status: 'ok' as const,
+    skillName: skill.name,
+    ...list,
+    exercises: list.exercises.flatMap((exercise) => {
+      const item = byId.get(exercise.itemId);
+      return item === undefined ? [] : [{ ...exercise, item }];
+    }),
+  };
+}
+
+export type SkillExercisesResult = Awaited<ReturnType<typeof getSkillExercises>>;

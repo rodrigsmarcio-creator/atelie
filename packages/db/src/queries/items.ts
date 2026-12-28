@@ -9,7 +9,7 @@ export type ItemFilter = { skillId?: string | undefined; kind?: ItemKind | undef
 
 // A resposta e a explicação vão junto: no cartão e na aberta o Márcio compara com elas
 // antes de dar a nota.
-const fields = {
+export const itemFields = {
   id: items.id,
   skillId: items.skillId,
   kind: items.kind,
@@ -34,7 +34,7 @@ export async function listItems(
   { skillId, kind, cursor, limit }: ItemFilter & { cursor?: string | undefined; limit: number },
 ) {
   const rows = await db
-    .select(fields)
+    .select(itemFields)
     .from(items)
     .where(
       and(
@@ -72,7 +72,7 @@ export async function listDueItems(
   const due = dueItems(state).filter(({ itemId }) => wanted.has(itemId));
   const page = due.slice(0, limit);
   const rows = await db
-    .select(fields)
+    .select(itemFields)
     .from(items)
     .where(
       inArray(

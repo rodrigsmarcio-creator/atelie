@@ -80,7 +80,7 @@ describe('skillExercises montado à mão', () => {
   const withBlocks = (blocks: SessionBlock[]): DaySession => ({ ...base, blocks });
   const reviewBlock = (itemIds: string[]): SessionBlock => ({
     block: 1,
-    kind: 'revisao_pre',
+    kind: 'revisao_previa',
     minutes: 8,
     items: [
       {
