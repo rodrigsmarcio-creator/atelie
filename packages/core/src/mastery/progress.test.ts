@@ -171,6 +171,27 @@ describe('proofProgress', () => {
     const parts = progressOf(entries).find((p) => p.dimension === 'problemas')?.parts ?? [];
     expect(isMet(parts)).toBe(false);
     expect(evaluateProofs(makeSkill(), entries, NOW, TIMEZONE)).toEqual([]);
+    // 6 respondidos: a rodada fechou sem a prova, e a barra recomeça do zero.
+    expect(Object.values(partsOf(entries, 'problemas'))).toEqual([
+      '0/2',
+      '0/2',
+      '0/1',
+      '0/4',
+      '0/1',
+    ]);
+  });
+
+  test('Resolução: 5 respondidos fora da composição também fecham a rodada', () => {
+    const entries = history(
+      problem('rotineira'),
+      problem('rotineira'),
+      problem('rotineira'),
+      problem('nao_rotineira'),
+      problem('transferencia'),
+    );
+    expect(partsOf(entries, 'problemas').rotineira).toBe('0/2');
+    // Com 4, a rodada segue aberta: a barra mostra a sobra, que não cumpre.
+    expect(partsOf(history(...times(3, problem('rotineira'))), 'problemas').rotineira).toBe('3/2');
   });
 
   test('Explicação: a nota mais perto da prova e as que aguardam a Jane', () => {

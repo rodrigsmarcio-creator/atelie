@@ -6,7 +6,6 @@ export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';
 export {
   evaluateProofs,
-  isMet,
   proofProgress,
   type DimensionProgress,
   type ProofPart,

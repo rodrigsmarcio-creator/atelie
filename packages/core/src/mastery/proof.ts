@@ -229,12 +229,15 @@ export interface DimensionProgress {
 
 // A barra da Resolução olha a rodada mais recente entre as tentativas de problema, como
 // `problemRound`: um exercício de outra dimensão no meio não a zera. Rodada fechada sem a
-// prova (os 5 respondidos, ou uma solução vista) já não completa: a próxima começa do zero.
+// prova (5 respondidos em qualquer composição, ou uma solução vista) já não completa: a
+// próxima começa do zero.
 function currentRoundParts(exercises: readonly Exercise[]): ProofPart[] {
   const latest = exercises.findLast((e) => e.dimension === 'problemas' && e.roundId !== null);
   const parts = roundParts(exercises, latest?.roundId ?? null);
-  const full = parts.filter((p) => p.exact).every(({ done, needed }) => done === needed);
-  return full && !isMet(parts) ? roundParts(exercises, null) : parts;
+  // Fechada como em `problemRound`: os 5 respondidos, em qualquer composição.
+  const answered = parts.filter((p) => p.exact).reduce((sum, { done }) => sum + done, 0);
+  const size = CATEGORIES.reduce((sum, [, n]) => sum + n, 0);
+  return answered >= size && !isMet(parts) ? roundParts(exercises, null) : parts;
 }
 
 /**
