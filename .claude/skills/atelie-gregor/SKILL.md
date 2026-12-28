@@ -34,7 +34,9 @@ retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
-streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
+streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }   // quem chama soma a prática livre, que state.attempts não traz (D-151)
+freePractice(state: StateSnapshot, session: DaySession) -> { available: boolean; items: { itemId; skillId; dueAt }[]; reason: string[] }   // só com os 4 blocos pulados; já respondido, sem Explicação, matéria ativa, sem revisão hoje (D-151)
+isFreePracticeItem(state: StateSnapshot, itemId: ULID) -> boolean   // a conferência da gravação
 xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
 level(totalXp: number) -> { level: number; xpInLevel: number; xpToNext: number }   // xpToNext = o que falta

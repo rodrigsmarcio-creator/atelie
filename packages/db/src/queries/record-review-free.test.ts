@@ -58,10 +58,10 @@ async function openItem() {
 // Tudo o que o Gregor lê ou grava, menos a ofensiva.
 async function everything(now = NOW) {
   const state = await snapshot(now);
-  const { streak: _streak, ...progress } = await getProgress(db, now);
+  const { xp, level } = await getProgress(db, now);
   return {
     state,
-    progress,
+    progress: { xp, level },
     tomorrow: planSession(await snapshot(TOMORROW), 'completa'),
     memory: await db.select().from(memoryStates).orderBy(memoryStates.itemId),
     proofs: await db.select().from(proofs).orderBy(proofs.skillId, proofs.kind),

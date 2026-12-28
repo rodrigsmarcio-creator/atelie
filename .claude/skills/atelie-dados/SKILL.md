@@ -33,6 +33,10 @@ Motivo: é o registro bruto que permite recalibrar o FSRS e os parâmetros do
 Gregor com dados reais, e é de onde saem a ofensiva e o XP. Perdeu o log,
 perdeu a possibilidade de o sistema ficar bom.
 
+Leitura nova de `review_logs` que alimenta o Gregor (provas, FSRS, XP, sessão) usa o
+filtro `countedLog` de `queries/history.ts`: a prática livre (`free_practice = 1`) só conta
+para a ofensiva (D-151). Contagem de guarda de lote compara com `COUNTED_LOGS`.
+
 ## `memory_states` e `proofs` são cache
 
 São derivadas de `review_logs`. Mantenha o comando `pnpm run memory:rebuild`
