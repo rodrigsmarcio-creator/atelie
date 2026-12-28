@@ -27,6 +27,8 @@ const fields = {
   // Armadilha (D-124): o exercício de origem; null no item comum.
   trapOf: items.trapOf,
 };
+// O mesmo conteúdo na lista de exercícios do Ofício (ATL-242).
+export { fields as itemFields };
 
 /** Uma página de itens não arquivados, por ID. `cursor` é o último ID da página anterior. */
 export async function listItems(

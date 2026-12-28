@@ -897,6 +897,18 @@ Casos de borda obrigatórios:
   bloco pulado com motivo. O bloco 2 nunca é pulado por falta de tempo: vale o
   estudo parcial.
 
+### Exercícios de qualquer Ofício (`skillExercises`, D-142, D-147)
+
+`skillExercises(state, skill, session) -> SkillExercises` dá a lista de um Ofício que a Fila
+de hoje abre. No bloco 2 de `session`, a lista e os minutos dele, iguais aos da sessão
+(`inSession: true`). Fora do bloco 2, a mesma regra do `studyList` com os minutos do Ofício
+(`estimatedMinutes`, D-142) e a fase Aprender do bloco 2 (`planLearning`; a leitura escolhida
+do plano personalizado só existe no bloco 2), sem os itens que os outros blocos da sessão já
+trazem e com o teto de Fluência do dia contando esses itens (D-122): a lista não repete item
+nem empurra o 7º de Fluência, e o motivo diz o que ficou de fora. Quem chama confere se o
+Ofício existe, se a matéria não está arquivada e se ele não está bloqueado. A lista muda a cada
+resposta: a tela pede de novo.
+
 ### Plano recomendado (`planner/plan.ts`, D-117, D-127)
 
 ```

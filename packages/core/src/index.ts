@@ -20,7 +20,7 @@ export { contentNeeds } from './planner/content-needs';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
-export { planSession, recommendPlan } from './planner/session';
+export { planSession, recommendPlan, skillExercises, type SkillExercises } from './planner/session';
 export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';
 export type * from './types';

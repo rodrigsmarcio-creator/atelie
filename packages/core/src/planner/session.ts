@@ -743,3 +743,75 @@ export function planSession(
 export function recommendPlan(state: StateSnapshot, mode: SessionMode): StudyPlan {
   return recommendedSession(state, mode).plan;
 }
+
+/** A lista de exercícios de um Ofício aberto pela Fila de hoje (ATL-242, D-142, D-147). */
+export interface SkillExercises {
+  skillId: ULID;
+  inSession: boolean; // está no bloco 2 da sessão: a mesma lista dela
+  minutes: number; // do Ofício hoje: a fatia do bloco 2 ou, fora dele, `estimatedMinutes`
+  learnMinutes: number; // a fase Aprender, dentro de `minutes`
+  exercises: PlannedExercise[];
+  reason: string[];
+}
+
+/**
+ * Os exercícios de um Ofício, para a tela abrir qualquer um (ATL-232). No bloco 2 de `session`,
+ * a lista dele, igual à sessão. Fora dele, a mesma regra com os minutos do Ofício (D-142) e a
+ * fase Aprender do bloco 2, sem os itens que os outros blocos da sessão já trazem e com o teto
+ * de Fluência do dia contando esses itens (D-122): a lista não repete nem empurra o 7º de
+ * Fluência. `session` é a de hoje, do mesmo `state`; quem chama confere se o Ofício existe e
+ * está disponível. A lista muda a cada resposta: a tela pede de novo.
+ */
+export function skillExercises(
+  state: StateSnapshot,
+  skill: SkillState,
+  session: DaySession,
+): SkillExercises {
+  const planned = session.blocks
+    .find((block) => block.kind === 'materia_nova')
+    ?.items.find((item) => item.skillId === skill.id);
+  if (planned !== undefined) {
+    return {
+      skillId: skill.id,
+      inSession: true,
+      minutes: planned.minutes,
+      learnMinutes: planned.learnMinutes,
+      exercises: planned.exercises,
+      reason: ['no bloco 2 de hoje: a lista da sessão', ...planned.reason],
+    };
+  }
+
+  const minutes = skill.estimatedMinutes;
+  const tried = state.attempts.some((attempt) => attempt.skillId === skill.id);
+  const learning = planLearning(
+    skill.hasStudy,
+    triedBeforeToday(state).has(skill.id),
+    tried,
+    minutes,
+  );
+  const list = studyList(skill, state, minutes - learning.learnMinutes);
+  const used = new Set(session.blocks.flatMap((block) => block.items.flatMap((i) => i.itemIds)));
+  const free = list.exercises.filter((exercise) => !used.has(exercise.itemId));
+  const held = overFluencyCap(
+    state,
+    used,
+    free.map((exercise) => exercise.itemId),
+  );
+  const repeated = list.exercises.length - free.length;
+  return {
+    skillId: skill.id,
+    inSession: false,
+    minutes,
+    learnMinutes: learning.learnMinutes,
+    exercises: free.filter((exercise) => !held.has(exercise.itemId)),
+    reason: [
+      `fora do bloco 2 de hoje: ${minutes} min, o tempo estimado do Ofício`,
+      ...learning.reason,
+      ...list.reason,
+      ...(repeated > 0
+        ? [`${plural(repeated, 'exercício já está', 'exercícios já estão')} em outro bloco de hoje`]
+        : []),
+      ...heldReason(state, [...held]),
+    ],
+  };
+}
