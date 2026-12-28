@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { makeSkill } from '../testing/builders';
+import { makeHistory as history, makeSkill } from '../testing/builders';
 import { expectDeterministic } from '../testing/expect-deterministic';
 import type {
   ItemCategory,
@@ -18,28 +18,6 @@ const DAY_2 = '2026-12-11T15:00:00.000Z';
 const DAY_3 = '2026-12-12T15:00:00.000Z';
 
 type Attempt = Partial<ReviewHistoryEntry>;
-
-// O ID da tentativa é a posição dela (t1, t2...), e cada uma usa um item próprio.
-// O padrão é um acerto rápido e sem raciocínio, que não dá nenhuma prova.
-function history(...attempts: Attempt[]): ReviewHistory {
-  return attempts.map((attempt, i) => ({
-    reviewLogId: `t${i + 1}`,
-    itemId: `item${i + 1}`,
-    at: DAY_1,
-    correct: true,
-    viewedSolution: false,
-    answerMs: 1000,
-    reasoningChars: 0,
-    roundId: null,
-    kind: 'multipla_escolha',
-    dimension: null,
-    evidence: null,
-    category: null,
-    expectedSeconds: null,
-    rubric: null,
-    ...attempt,
-  }));
-}
 
 /** As provas no formato "autonomia:t1". */
 function earned(entries: ReviewHistory, skill: SkillState = makeSkill(), now = NOW): string[] {
