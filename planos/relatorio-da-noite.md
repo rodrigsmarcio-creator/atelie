@@ -37,21 +37,40 @@ Simulei um aluno que segue o app por 8 semanas, com 5 sorteios diferentes:
 **Ordem de merge:** independente dos PRs do ATL-232; só conflita na tabela de decisões
 (manter as duas linhas).
 
+### ATL-224 · Prática livre (pronto, 1 PR)
+
+[#68](https://github.com/rodrigsmarcio-creator/atelie/pull/68). Quando a sessão do dia termina,
+aparece uma prática com até 10 exercícios ou cartões que você já respondeu antes. Fazer pelo
+menos um conta como dia de estudo para a ofensiva, e nada mais muda: não dá XP nem prova, o
+erro não pesa e a próxima revisão fica igual (como você decidiu na D-140). Na simulação em que
+a Jane nunca corrige, a ofensiva zerava no dia 35; agora não zera nas 6 semanas.
+
+Foi feito antes das telas, como você liberou para esta noite. Ainda não tem botão na tela:
+existe só pela API, até o Praticar ganhar o botão.
+
+**Ordem de merge:** independente dos outros PRs. Um teste guarda um valor fixo que muda com
+números novos (o "hash do plano"): ele muda aqui e no #67. Quem entrar depois precisa só
+recalcular esse valor; peça isso numa sessão, que é rápido.
+
 ## 2. Decisões que tomei (todas PROVISÓRIAS, em `docs/06-decisoes.md`)
 
 Revise primeiro:
 
-1. **D-150 · Fila de revisões (ATL-239).** Você deixou a escolha da opção para esta noite.
+1. **D-151 · Prática livre (ATL-224).** Pontos a olhar: a gravação aceita a prática livre
+   mesmo se a sessão voltou a ter o que fazer (por exemplo, depois da meia-noite); dá para
+   exigir a sessão vazia também ali. E os dois números novos (10 itens; só itens cuja revisão
+   está a 7 dias ou mais, ou de dimensão já provada) são chute.
+2. **D-150 · Fila de revisões (ATL-239).** Você deixou a escolha da opção para esta noite.
    Pontos a olhar: no dia de fila grande o primeiro bloco chega a 44 min na Completa, e o
    aluno simulado ganha menos provas. Se achar demais, dá para pôr um teto no primeiro bloco
    ou baixar o número de 6 min. Para desfazer, é uma linha.
-2. **D-148 · Como calcular o domínio da matéria.** Somei as dimensões provadas de todos os
+3. **D-148 · Como calcular o domínio da matéria.** Somei as dimensões provadas de todos os
    Ofícios e dividi pela soma das que se aplicam. A outra opção era a média das porcentagens
    dos Ofícios (aí um Ofício com 2 dimensões pesaria igual a um com 5).
-3. **D-147 · Exercícios de um Ofício fora do bloco 2.** Usam o tempo do Ofício (como você
+4. **D-147 · Exercícios de um Ofício fora do bloco 2.** Usam o tempo do Ofício (como você
    decidiu na D-142), mas tiro os exercícios que já estão em outro bloco do dia e respeito o
    limite de 6 de Fluência por dia, para não repetir nem atrapalhar a prova.
-4. **D-146 · Barras de progresso.** Saem da mesma conta que dá a prova, então nunca mostram
+5. **D-146 · Barras de progresso.** Saem da mesma conta que dá a prova, então nunca mostram
    "cheio" sem a prova sair. Dimensão já provada aparece como provada.
 
 As outras: D-145 (o Ofício aberto tem rota própria) e D-149 (busca por lista de itens).
@@ -68,6 +87,8 @@ Nada até agora.
   - `http://localhost:3000/api/skills/<ID do Ofício>/exercises`: a lista de exercícios.
   - `http://localhost:3000/api/progress`: agora com o domínio por matéria.
   - `http://localhost:3000/api/items?ids=<ID1>,<ID2>`: os itens dessa lista.
+  - `http://localhost:3000/api/practice`: a prática livre; aparece quando a sessão do dia
+    termina (antes disso diz "a sessão de hoje ainda tem o que fazer").
   - `http://localhost:3000/api/session`: com muitas revisões atrasadas, o primeiro bloco
     fica maior e o motivo diz "fila de revisões" e de onde vieram os minutos.
 
@@ -77,5 +98,7 @@ Nada até agora.
   plano gravado e a hora do pedido: no seed, a sessão não muda de hora em hora.
 - ATL-239: a simulação usa um aluno artificial (acerto fixo, estuda todo dia). O efeito real
   na memória só dá para ver com uso de verdade.
+- ATL-224: a migration nova (0003) só acrescenta uma coluna e foi testada num banco
+  temporário; não rodei no seu `data/atelie.db`. Rode `pnpm db:migrate` depois do merge.
 - As rotas novas ainda não têm tela usando; o formato pode precisar de ajuste quando as
   telas forem feitas.
