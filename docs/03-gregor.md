@@ -604,8 +604,17 @@ enche até ele e termina antes se faltar o que estudar.
   calculados.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
-  blocos. A única exceção é o plano personalizado, em que as revisões são um método só: os
+  blocos, com duas exceções. No plano personalizado, as revisões são um método só: os
   minutos vão primeiro ao bloco 1 e o que ele não usa vai ao bloco 3 (D-128, D-129).
+- **Fila de revisões** (D-150, ATL-239), só no recomendado: quando sobram exercícios vencidos
+  fora do bloco 1, ele ganha **primeiro** os minutos que os blocos 3 e 4 não usaram e, **se
+  ainda faltar**, até `REVIEW_FROM_NEW_MAX` minutos da matéria nova (6 na Completa, 3 na
+  Curta, hipótese). Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total
+  do modo. O motivo do bloco 1 diz quantos vencidos não cabiam e de onde vieram os minutos; o
+  bloco 2 diz quantos minutos cedeu; o bloco que cedeu todo o tempo diz para onde ele foi. Na
+  simulação de 8 semanas com 85% de acerto, a sobra de vencidos parou de crescer (9,7 por dia
+  nas 3 últimas semanas, contra 17,3 sem a regra) e a matéria nova perdeu 3% das provas
+  (`planos/ATL-239-fila-de-revisoes.md`).
 - **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
   bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
   passa do teto.

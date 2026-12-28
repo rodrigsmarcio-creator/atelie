@@ -17,7 +17,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 ## Contrato
 
 ```ts
-planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices, { subjectId, text } sem o nome da matéria (D-128, D-138)
+planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices, { subjectId, text } sem o nome da matéria (D-128, D-138); no recomendado, o bloco 1 ganha a sobra dos blocos 3 e 4 e até REVIEW_FROM_NEW_MAX min da matéria nova quando sobram vencidos (D-150)
 recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 contentNeeds(state: StateSnapshot) -> ContentNeed[]   // o que pedir à Jane: candidatos com dimensão sem conteúdo, aguardando ou não; não muda a sessão (D-136)

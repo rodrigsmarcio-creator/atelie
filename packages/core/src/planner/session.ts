@@ -453,6 +453,7 @@ interface Built {
   blocks: SessionBlock[];
   waiting: WaitingSkill[];
   slices: SubjectSlice[];
+  reviewLeft: number; // exercícios vencidos que ficaram fora do bloco 1, pelo teto dele
 }
 
 /**
@@ -498,12 +499,13 @@ function buildSession(
       .flatMap((queue) => queue.dueExercises.map(({ itemId }) => itemId))
       .filter((id) => !planned.has(id)),
   );
+  const reviewOrder = orderReview(
+    withoutDue(reviewQueues, new Set([...planned, ...dueHeld])),
+    newMaterial.map((entry) => entry.skill),
+  );
   const review = withReason(
     planPractice(
-      orderReview(
-        withoutDue(reviewQueues, new Set([...planned, ...dueHeld])),
-        newMaterial.map((entry) => entry.skill),
-      ),
+      reviewOrder,
       {
         kind: 'revisao_previa',
         ceiling: ceilings.revisao_previa,
@@ -516,6 +518,9 @@ function buildSession(
     heldReason(state, [...dueHeld]),
   );
   const used = new Set([...planned, ...review.items.flatMap((item) => item.itemIds)]);
+  const reviewLeft =
+    reviewOrder.reduce((sum, { itemIds }) => sum + itemIds.length, 0) -
+    review.items.reduce((sum, { itemIds }) => sum + itemIds.length, 0);
   // Na ordem do reforço: só Ofício com erro recente ou "precisa revisar", errados antes.
   const weak = new Set(
     queues
@@ -619,7 +624,9 @@ function buildSession(
     studyReason(newMaterial.length, waiting.length, resting),
   );
 
-  if (custom === null) return { blocks: [review, study, reinforcement, cards], waiting, slices };
+  if (custom === null) {
+    return { blocks: [review, study, reinforcement, cards], waiting, slices, reviewLeft };
+  }
   // Método com 0 min no plano escolhido: o bloco é pulado com o motivo.
   const outside = (block: SessionBlock, chosen: number, method: string): SessionBlock =>
     chosen > 0 ? block : makeBlock(block.kind, [], [`fora do plano escolhido: 0 min de ${method}`]);
@@ -632,6 +639,7 @@ function buildSession(
     ],
     waiting,
     slices,
+    reviewLeft,
   };
 }
 
@@ -659,6 +667,88 @@ function daySession(
   };
 }
 
+interface ReviewShift {
+  ceilings: Ceilings;
+  fromSpare: number; // minutos que sobravam nos blocos 3 e 4
+  fromNew: number; // minutos tirados da matéria nova
+  left: number; // vencidos que não cabiam no bloco 1
+}
+
+/**
+ * A fila de revisões (D-150, ATL-239): quando sobram exercícios vencidos fora do bloco 1, ele
+ * ganha primeiro o tempo que os blocos 3 e 4 não usaram e, se ainda faltar, até `maxFromNew`
+ * minutos da matéria nova. Os blocos 3 e 4 ficam com o que já usavam: a sessão não passa do
+ * total do modo. `null` quando não sobra vencido.
+ */
+function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewShift | null {
+  const need = probe.reviewLeft * params.MIN_PER_MINI;
+  const [, study, reinforcement, cards] = probe.blocks;
+  if (need === 0 || study === undefined || reinforcement === undefined || cards === undefined) {
+    return null;
+  }
+  const spare = base.reforco - reinforcement.minutes + (base.cartoes - cards.minutes);
+  const fromSpare = Math.min(need, spare);
+  const fromNew = Math.min(need - fromSpare, maxFromNew, study.minutes);
+  if (fromSpare + fromNew === 0) return null;
+  return {
+    ceilings: {
+      revisao_previa: base.revisao_previa + fromSpare + fromNew,
+      materia_nova: base.materia_nova - fromNew,
+      reforco: reinforcement.minutes,
+      cartoes: cards.minutes,
+    },
+    fromSpare,
+    fromNew,
+    left: probe.reviewLeft,
+  };
+}
+
+// O motivo diz quando a regra da fila de revisões agiu, e de onde vieram os minutos.
+function withReviewReasons(
+  built: Built,
+  { ceilings, fromSpare, fromNew, left }: ReviewShift,
+  base: Ceilings,
+): Built {
+  const [review, study, reinforcement, cards] = built.blocks;
+  if (
+    review === undefined ||
+    study === undefined ||
+    reinforcement === undefined ||
+    cards === undefined
+  ) {
+    return built;
+  }
+  // O bloco que cedeu todo o tempo diz para onde ele foi, em vez de "bloco de 0 min".
+  const ceded = (block: SessionBlock, kind: 'reforco' | 'cartoes'): SessionBlock =>
+    block.skipped && ceilings[kind] === 0 && block.reason[0]?.startsWith('o bloco de 0 min')
+      ? makeBlock(
+          kind,
+          [],
+          [
+            base[kind] === 1
+              ? 'o 1 min do bloco foi para a fila de revisões do bloco 1'
+              : `os ${base[kind]} min do bloco foram para a fila de revisões do bloco 1`,
+          ],
+        )
+      : block;
+  const lines = [
+    `fila de revisões: ${plural(left, 'exercício vencido não cabia', 'exercícios vencidos não cabiam')} no bloco`,
+    ...(fromSpare > 0 ? [`+${fromSpare} min que sobravam nos blocos 3 e 4`] : []),
+    ...(fromNew > 0 ? [`+${fromNew} min da matéria nova`] : []),
+  ];
+  return {
+    ...built,
+    blocks: [
+      withReason(review, lines),
+      fromNew > 0
+        ? withReason(study, [`${fromNew} min para a fila de revisões do bloco 1`])
+        : study,
+      ceded(reinforcement, 'reforco'),
+      ceded(cards, 'cartoes'),
+    ],
+  };
+}
+
 // A sessão do modo, com o plano recomendado lido dela (D-127).
 function recommendedSession(
   state: StateSnapshot,
@@ -666,8 +756,13 @@ function recommendedSession(
   rng?: Rng,
   fixation: Fixation = fixationOf(state),
 ): DaySession {
-  const ceilings = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
-  const built = buildSession(state, ceilings, null, rng, fixation);
+  const base = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
+  const probe = buildSession(state, base, null, rng, fixation);
+  const shift = reviewShift(base, probe, params.REVIEW_FROM_NEW_MAX[mode]);
+  const built =
+    shift === null
+      ? probe
+      : withReviewReasons(buildSession(state, shift.ceilings, null, rng, fixation), shift, base);
   return daySession(
     state,
     mode,
