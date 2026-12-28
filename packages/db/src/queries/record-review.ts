@@ -1,5 +1,6 @@
 import {
   CARD_MAX_TRIES,
+  isFreePracticeItem,
   isRepeatedHit,
   isUnlocked,
   skillStatus,
@@ -15,7 +16,7 @@ import type { Db } from '../client';
 import { correctOf, deriveMemory } from '../derive-memory';
 import { abortIf } from '../guard';
 import { itemOpenings, items, memoryStates, proofs, reviewLogs, skills } from '../schema';
-import { selectGrades, selectLogs } from './history';
+import { selectFreePractice, selectGrades, selectLogs } from './history';
 import { fitsRound } from './round';
 import { getTimezone } from './settings';
 import { getStateSnapshot } from './snapshot';
@@ -42,6 +43,8 @@ export type ReviewInput = {
   roundId?: string | undefined; // só em item de problemas
   sessionId?: string | undefined;
   openingId?: string | undefined; // abertura registrada em `POST /api/openings` (D-125)
+  // Prática livre (D-140, D-151): conta só para a ofensiva; sem prova, XP nem revisão nova.
+  freePractice?: boolean | undefined;
 };
 
 export type ReviewOutcome = {
@@ -63,6 +66,7 @@ export type ReviewRefusal =
   | 'rodada_invalida'
   | 'tentativa_diferente' // mesmo ID, outros dados
   | 'abertura_invalida' // abertura que não existe, de outro item, já usada ou futura
+  | 'fora_da_pratica_livre' // item inédito, Explicação, que vence hoje ou de matéria arquivada
   | 'conflito'; // o banco não parou de mudar
 
 export type ReviewResult =
@@ -103,6 +107,7 @@ function isSameInput(
     log.roundId === (input.roundId ?? null) &&
     log.sessionId === (input.sessionId ?? null) &&
     log.openingId === (input.openingId ?? null) &&
+    log.freePractice === (input.freePractice ?? false) &&
     input.correct === sentCorrect
   );
 }
@@ -191,14 +196,34 @@ async function outcomeOf(
   const at = log.reviewedAt;
   const timezone = await getTimezone(db);
   const state = await getStateSnapshot(db, at, timezone);
-  const [logs, earned] = await db.batch([
+  const [logs, earned, free] = await db.batch([
     selectLogs(db, log.skillId),
     db
       .select({ kind: proofs.kind, earnedAt: proofs.earnedAt })
       .from(proofs)
       .where(eq(proofs.reviewLogId, log.id))
       .orderBy(proofs.kind),
+    selectFreePractice(db),
   ]);
+  // A ofensiva soma a prática livre até esta tentativa; o resto não a conta (D-151).
+  const dayStreak = streak(
+    [...state.attempts, ...free].filter((attempt) => attempt.at <= at),
+    at,
+    timezone,
+  );
+  if (log.freePractice) {
+    return {
+      id: log.id,
+      correct: log.viewedSolution ? false : correctOf(item.dimension, log.correct),
+      awaitingGrade: false, // a prática livre não aceita Explicação
+      proofsEarned: [],
+      unlocked: [],
+      dominated: false,
+      xpGained: 0,
+      nextDueAt: state.memory.find(({ itemId }) => itemId === log.itemId)?.card?.dueAt ?? null,
+      streak: dayStreak,
+    } satisfies ReviewOutcome;
+  }
   // A prova da Explicação chega depois, com a nota da Jane.
   const proofsEarned = earned.filter(({ earnedAt }) => earnedAt <= at).map(({ kind }) => kind);
   const until = logs.filter(
@@ -245,11 +270,7 @@ async function outcomeOf(
       isRepeatedHit({ itemId: log.itemId, at, openedAt: log.openedAt }, state.attempts, timezone),
     ),
     nextDueAt: card?.dueAt ?? null,
-    streak: streak(
-      state.attempts.filter((attempt) => attempt.at <= at),
-      at,
-      timezone,
-    ),
+    streak: dayStreak,
   };
   return outcome;
 }
@@ -323,6 +344,18 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
     }
 
     const timezone = await getTimezone(db);
+    if (input.freePractice === true) {
+      if (input.roundId !== undefined) {
+        return refuse('campos_do_item', 'a prática livre não tem rodada ("round_id")');
+      }
+      const state = await getStateSnapshot(db, now, timezone);
+      if (!isFreePracticeItem(state, item.id)) {
+        return refuse(
+          'fora_da_pratica_livre',
+          'a prática livre só aceita item já respondido, que não vence hoje, sem Explicação e de matéria ativa',
+        );
+      }
+    }
     if (input.roundId !== undefined) {
       const state = await getStateSnapshot(db, now, timezone);
       const skill = state.skills.find(({ id }) => id === item.skillId);
@@ -377,12 +410,14 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
       openingId: input.openingId ?? null,
       // Cópia da abertura: o gatilho `review_logs_opening_match` confere que é a mesma hora.
       openedAt: opening?.openedAt ?? null,
+      freePractice: input.freePractice ?? false,
       createdAt: reviewedAt,
     } satisfies LogRow;
 
-    // A mesma conta do `memory:rebuild`: rodá-lo depois não muda nada.
+    // A mesma conta do `memory:rebuild`: rodá-lo depois não muda nada. A prática livre fica
+    // de fora, como lá (D-140, D-151): não muda a revisão nem dá prova.
     const derived = deriveMemory({
-      logs: [...logs, { ...log, item }],
+      logs: log.freePractice ? logs : [...logs, { ...log, item }],
       grades,
       skills: [
         {
@@ -406,7 +441,7 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
       await db.batch([
         abortIf(db, changed),
         db.insert(reviewLogs).values(log),
-        ...(memory === undefined || input.viewedSolution
+        ...(memory === undefined || input.viewedSolution || log.freePractice
           ? []
           : [
               db

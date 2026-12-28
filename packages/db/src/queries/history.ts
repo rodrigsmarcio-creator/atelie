@@ -1,9 +1,27 @@
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
 import { explanationGrades, imports, items, reviewLogs } from '../schema';
 
 // O histórico no formato do `derive-memory.ts`: as tentativas com os campos de prova do item
 // e as notas da Jane. Sem `skillId`, o de todos os Ofícios.
+
+/**
+ * As tentativas que o Gregor lê: todas, menos a prática livre (D-151). É o filtro único das
+ * leituras de `review_logs` que alimentam provas, FSRS, XP e sessão; só a ofensiva soma a
+ * prática livre de volta, por `selectFreePractice`.
+ */
+export const countedLog = eq(reviewLogs.freePractice, false);
+
+/** O mesmo filtro em SQL puro, para as contagens das guardas de lote. */
+export const COUNTED_LOGS = sql`(SELECT count(*) FROM review_logs WHERE free_practice = 0)`;
+
+/** A hora das tentativas de prática livre: só a ofensiva as conta (D-151). */
+export const selectFreePractice = (db: Db) =>
+  db
+    .select({ at: reviewLogs.reviewedAt, openedAt: reviewLogs.openedAt })
+    .from(reviewLogs)
+    .where(eq(reviewLogs.freePractice, true))
+    .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id));
 
 export const selectLogs = (db: Db, skillId?: string) =>
   db
@@ -30,7 +48,7 @@ export const selectLogs = (db: Db, skillId?: string) =>
     })
     .from(reviewLogs)
     .innerJoin(items, eq(items.id, reviewLogs.itemId))
-    .where(skillId === undefined ? undefined : eq(reviewLogs.skillId, skillId));
+    .where(skillId === undefined ? countedLog : and(countedLog, eq(reviewLogs.skillId, skillId)));
 
 export const selectGrades = (db: Db, skillId?: string) =>
   db

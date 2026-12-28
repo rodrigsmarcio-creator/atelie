@@ -5,6 +5,7 @@ export * from './schema';
 export * from './import';
 export { ULID_PATTERN } from './import/schema';
 export { isStorableText } from './guard';
+export { getFreePractice } from './queries/free-practice';
 export * from './queries/items';
 export {
   getJaneRequests,

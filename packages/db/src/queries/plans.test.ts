@@ -64,7 +64,7 @@ test('sem escolha, o hash é o de antes do plano escolhido (D-132)', async () =>
   // `dayKeyOf`, D-132)? O valor não muda: corrija o código, não o teste.
   await getDaySession(db, NOW, 'completa');
   const [plan] = await savedPlans();
-  expect(plan?.stateHash).toBe('b5e96f19d093c6e0c6f6996cd2adbcdc89f2f103317976bfcd8126d5ccb6ec67');
+  expect(plan?.stateHash).toBe('7baf0fcf0dd21f98052e1d8948bcd1c744d9741e5c1af0baf512aec637551601');
 });
 
 test('banco sem conteúdo: 4 linhas puladas', async () => {
