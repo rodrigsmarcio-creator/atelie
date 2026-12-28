@@ -270,5 +270,3 @@ export async function getSkillExercises(db: Db, now: string, skillId: string, mo
     }),
   };
 }
-
-export type SkillExercisesResult = Awaited<ReturnType<typeof getSkillExercises>>;

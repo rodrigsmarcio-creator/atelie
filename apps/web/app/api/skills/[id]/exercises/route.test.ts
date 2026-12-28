@@ -1,10 +1,11 @@
 import type { Db } from '@atelie/db';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { AGORA, bancoComSeed, codigo } from '../../../../../lib/banco-de-teste';
+import { AGORA, bancoComSeed, codigo, pedidoJson } from '../../../../../lib/banco-de-teste';
 
 let db: Db;
 vi.mock('../../../../../lib/banco', () => ({ abrirBanco: () => Promise.resolve(db) }));
 
+import { PUT as putPlan } from '../../../session/plan/route';
 import { GET as getSession } from '../../../session/route';
 import { GET as getSkills } from '../../route';
 import { GET } from './route';
@@ -69,6 +70,8 @@ describe('GET /api/skills/[id]/exercises', () => {
   });
 
   test('horas depois, sem resposta nova, ainda é a sessão do plano gravado (D-099)', async () => {
+    // No seed, o vencido conta por dia e a sessão não muda dentro do dia: este teste guarda que
+    // a lista continua a do Painel, mas não distingue a hora do plano da hora do pedido.
     const painel = await sessao();
     const bloco2 = painel.blocks.find(({ kind }) => kind === 'materia_nova')?.items ?? [];
     vi.setSystemTime(new Date(Date.parse(AGORA) + 3 * 3_600_000));
@@ -125,6 +128,26 @@ describe('GET /api/skills/[id]/exercises', () => {
     expect(await codigo(await pedir(oficio?.id ?? '', '?mode=longa'))).toBe('entrada_invalida');
     expect(await codigo(await pedir('abc'))).toBe('entrada_invalida');
     expect(await codigo(await pedir(oficio?.id ?? '', '?x=1'))).toBe('campo_desconhecido');
+  });
+
+  test('com o plano escolhido de hoje: a lista é a da sessão escolhida', async () => {
+    const completa = await sessao();
+    await putPlan(pedidoJson('/api/session/plan', 'PUT', { mode: 'completa', minutes: 30 }));
+    const escolhida = await sessao();
+    const bloco2 = escolhida.blocks.find(({ kind }) => kind === 'materia_nova')?.items ?? [];
+    expect(bloco2.length).toBeGreaterThan(0);
+    for (const item of bloco2) {
+      const lista = await ler<Lista>(await pedir(item.skillId));
+      expect([lista.inSession, lista.minutes]).toEqual([true, item.minutes]);
+      expect(lista.exercises.map(({ itemId }) => itemId)).toEqual(item.itemIds);
+    }
+    // O que estava no bloco 2 da Completa e saiu da escolhida agora vem fora da sessão.
+    const saiu = (completa.blocks.find(({ kind }) => kind === 'materia_nova')?.items ?? []).filter(
+      ({ skillId }) => !bloco2.some((item) => item.skillId === skillId),
+    );
+    for (const { skillId } of saiu) {
+      expect((await ler<Lista>(await pedir(skillId))).inSession).toBe(false);
+    }
   });
 
   test('modo curto: a lista acompanha a sessão curta', async () => {

@@ -9,7 +9,7 @@ export type ItemFilter = { skillId?: string | undefined; kind?: ItemKind | undef
 
 // A resposta e a explicação vão junto: no cartão e na aberta o Márcio compara com elas
 // antes de dar a nota.
-export const itemFields = {
+const fields = {
   id: items.id,
   skillId: items.skillId,
   kind: items.kind,
@@ -27,6 +27,8 @@ export const itemFields = {
   // Armadilha (D-124): o exercício de origem; null no item comum.
   trapOf: items.trapOf,
 };
+// O mesmo conteúdo na lista de exercícios do Ofício (ATL-242).
+export { fields as itemFields };
 
 /** Uma página de itens não arquivados, por ID. `cursor` é o último ID da página anterior. */
 export async function listItems(
@@ -34,7 +36,7 @@ export async function listItems(
   { skillId, kind, cursor, limit }: ItemFilter & { cursor?: string | undefined; limit: number },
 ) {
   const rows = await db
-    .select(itemFields)
+    .select(fields)
     .from(items)
     .where(
       and(
@@ -72,7 +74,7 @@ export async function listDueItems(
   const due = dueItems(state).filter(({ itemId }) => wanted.has(itemId));
   const page = due.slice(0, limit);
   const rows = await db
-    .select(itemFields)
+    .select(fields)
     .from(items)
     .where(
       inArray(
