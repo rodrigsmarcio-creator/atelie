@@ -24,6 +24,7 @@ import type {
   ULID,
 } from '../types';
 import { fixationStates } from './fixation';
+import { freePractice } from './free-practice';
 import { problemRound } from './round';
 import { planSession } from './session';
 
@@ -347,13 +348,19 @@ interface FollowedDay {
 
 const dayOf = calendarDays(TZ);
 
-function followTheApp() {
+/**
+ * O aluno segue a sessão inteira. Com `practice`, no dia em que a sessão não tem nada ele faz
+ * um item da prática livre (D-151): a tentativa fica fora do estado do Gregor, como o banco a
+ * deixa, e só entra na ofensiva.
+ */
+function followTheApp(practice = false) {
   const base = startState();
   let state: StateSnapshot = {
     ...base,
     memory: [...base.memory, ...base.skills.flatMap((skill) => cardsOf(skill.id))],
   };
   const days: FollowedDay[] = [];
+  const free: Attempt[] = [];
   for (let day = 0; day < 42; day++) {
     const at = dayAt(day);
     state = { ...state, now: at };
@@ -381,9 +388,16 @@ function followTheApp() {
         state = remember(state, makeAttempt(itemId, at, { skillId, kind: 'cartao', grade: 3 }));
       }
     }
-    days.push({ day, session, cardPossible, streak: streak(state.attempts, at, TZ).current });
+    const [first] = practice ? freePractice(state, session).items : [];
+    if (first !== undefined) free.push(makeAttempt(first.itemId, at, { skillId: first.skillId }));
+    days.push({
+      day,
+      session,
+      cardPossible,
+      streak: streak([...state.attempts, ...free], at, TZ).current,
+    });
   }
-  return { state, days };
+  return { state, days, free };
 }
 
 const followed = followTheApp();
@@ -442,6 +456,24 @@ describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
     ]);
     expect(days[firstNothing]?.streak).toBe(35); // a de ontem: o dia ainda não acabou
     expect(days[firstNothing + 1]?.streak).toBe(0);
+  });
+});
+
+describe('a mesma sessão, com a prática livre no dia sem nada (D-151)', () => {
+  const practiced = followTheApp(true);
+
+  test('a ofensiva não zera nas 6 semanas', () => {
+    for (const { day, streak: current } of practiced.days) {
+      expect(current, `dia ${day}`).toBe(day + 1);
+    }
+    expect(practiced.free.length).toBeGreaterThan(0);
+  });
+
+  test('a prática livre não muda as sessões nem o estado do Gregor', () => {
+    expect(practiced.state).toEqual(followed.state);
+    expect(practiced.days.map(({ session }) => session)).toEqual(
+      followed.days.map(({ session }) => session),
+    );
   });
 });
 

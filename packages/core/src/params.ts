@@ -142,6 +142,12 @@ export const ITEM_MINUTES = {
 /** HIPÓTESE (D-122): Explicações por Ofício por dia de calendário na lista do bloco 2. Sem C-xx. */
 export const EXPLANATIONS_PER_DAY = 1;
 
+/**
+ * HIPÓTESE (D-151): itens na lista da prática livre. Sem C-xx: o bastante para alguns minutos
+ * de prática, que só valem para a ofensiva.
+ */
+export const FREE_PRACTICE_ITEMS = 10;
+
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 
 /** HIPÓTESE (D-038): acerto válido em exercício. */
