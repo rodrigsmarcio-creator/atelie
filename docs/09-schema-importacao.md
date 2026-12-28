@@ -74,7 +74,7 @@ mantida.
 | label | string ≤ 24 | opcional; rótulo curto para a Árvore |
 | description | string ≤ 300 | uma ou duas frases: o que é, por que importa |
 | icon | string | |
-| depth | int ≥ 1 | profundidade no leque; raiz = 1 |
+| depth | int ≥ 1 | profundidade na Árvore (o anel da roda); raiz = 1 |
 | lane | number −1..1 | posição lateral no setor; 0 = centro |
 | estimated_minutes | int 10–40 | tempo de uma sessão de prática |
 | prereqs | ULID[] | IDs de Ofícios deste arquivo ou já existentes, inclusive de outra matéria. Grafo acíclico |
@@ -89,7 +89,7 @@ dependência real, não ordem de apostila, e é criado **por padrão**, inclusiv
 entre matérias (D-044): omite-se a aresta só em caso isolado, e a Jane lista no
 chat as de que tem menos certeza; `depth` de um Ofício ≥ max(depth dos
 pré-requisitos **da mesma matéria**) + 1. Aresta para Ofício de outra matéria
-não mexe no `depth`, porque o `depth` serve ao leque de cada matéria (D-053).
+não mexe no `depth`, porque o `depth` serve à fatia de cada matéria na Árvore (D-053).
 
 ### Texto de estudo (`study`)
 
@@ -356,7 +356,7 @@ idênticos.
       "prompt": "Calcule a derivada de f(x) = (3x² + 1)⁵.",
       "options": ["5(3x² + 1)⁴", "30x(3x² + 1)⁴", "15x(3x² + 1)⁴", "6x(3x² + 1)⁵"],
       "answer": 1,
-      "explanation": "Fora: 5(3x²+1)⁴. Dentro: a derivada de 3x²+1 é 6x. O produto dá 30x(3x²+1)⁴. A alternativa A esquece de multiplicar pela derivada de dentro, que é o erro mais comum.",
+      "explanation": "Fora: 5(3x²+1)⁴. Dentro: a derivada de 3x²+1 é 6x. O produto dá 30x(3x²+1)⁴. Parar em 5(3x²+1)⁴ é esquecer de multiplicar pela derivada de dentro, o erro mais comum.",
       "difficulty": 2,
       "origin": "ia",
       "reviewed_by_user": false,
@@ -371,7 +371,7 @@ idênticos.
       "prompt": "Por que a regra da cadeia multiplica pela derivada da função de dentro?",
       "options": ["Porque a derivada de um produto é o produto das derivadas", "Porque taxas de variação encadeadas se multiplicam: dy/dx = dy/du · du/dx", "Porque a função de dentro é sempre linear", "Por convenção, para simplificar a conta"],
       "answer": 1,
-      "explanation": "Se y muda dy/du vezes mais rápido que u, e u muda du/dx vezes mais rápido que x, então y muda o produto das duas taxas em relação a x. A alternativa A confunde com a regra do produto, que não é o produto das derivadas.",
+      "explanation": "Se y muda dy/du vezes mais rápido que u, e u muda du/dx vezes mais rápido que x, então y muda o produto das duas taxas em relação a x. Dizer que a derivada de um produto é o produto das derivadas confunde com a regra do produto, e nem ela diz isso.",
       "difficulty": 2,
       "origin": "ia",
       "reviewed_by_user": false

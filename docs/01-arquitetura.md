@@ -78,10 +78,10 @@ atelie/
 │   │   │   └── index.ts      # testes ao lado do código (*.test.ts)
 │   │   └── test/fixtures/     # só o seed.json
 │   └── db/
+│       ├── drizzle/           # migrations: geradas pelo drizzle-kit, revisadas à mão, com a volta (.down.sql)
 │       ├── seed/              # conteúdo fictício do seed, um JSON por matéria (no Git, D-079)
 │       ├── src/
 │       │   ├── schema/        # um arquivo por tabela
-│       │   ├── migrations/    # gerado pelo drizzle-kit, revisado à mão
 │       │   ├── queries/       # consultas nomeadas, parametrizadas
 │       │   ├── import/        # validação Zod + importação idempotente
 │       │   ├── seed.ts        # cenário de desenvolvimento (seed-history.ts, seed-cli.ts)
@@ -259,7 +259,7 @@ Depois do MVP, nenhuma fase nova sem o MVP em uso real por duas semanas.
 | Risco | Mitigação |
 |---|---|
 | `core` vaza I/O "só para pegar a data" | ESLint do `packages/core` barra imports de I/O, relógio, sorteio e fuso da máquina (D-082) + regra em CLAUDE.md + `expectDeterministic` nos testes |
-| Schema muda toda semana e migrations viram bagunça | Schema v1 fecha cedo; depois só migration aditiva; `review_logs` nunca muda de forma |
+| Schema muda toda semana e migrations viram bagunça | Schema v1 fecha cedo; depois só migration aditiva; `review_logs` só ganha coluna: não é recriada e nenhuma linha dela muda (D-125) |
 | FSRS calibrado com dados ruins | `memory_states` é cache; `memory:rebuild` reconstrói dos logs quando a versão do algoritmo mudar |
 | Next.js pesado para o PC de casa | Medir no primeiro ciclo (A-005); se pesar, trocar por Vite + Hono sem tocar em `core`/`db` |
 | Google "modo teste" derruba o acesso | Ticket de teste antes do épico do Planejar (A-007) |

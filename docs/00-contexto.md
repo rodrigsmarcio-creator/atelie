@@ -52,7 +52,7 @@ Tudo o que for construído deve servir a um destes dois cenários. Se não serve
 **A. Começar uma matéria do zero.** O usuário diz "quero estudar Redes de
 Computadores". A Jane decompõe em Ofícios com pré-requisitos e gera itens de
 prática (JSON). O arquivo é importado (pelo comando ou pela tela Importar da
-Biblioteca, D-051), a Ficha ganha um leque novo na Árvore e o Gregor passa a
+Biblioteca, D-051), a Ficha ganha uma fatia nova na Árvore e o Gregor passa a
 sugerir pelo primeiro Ofício disponível. Matéria ampla é quebrada em disciplinas
 de uma grade de curso superior (D-045).
 
@@ -154,6 +154,7 @@ benefícios por nível.
 
 ## Quem usa e onde roda
 
-Um usuário. Uso diário no PC (`pnpm dev`) e acesso pelo navegador do celular na
-mesma rede. Deploy gratuito no MVP (D-035), com login obrigatório; hospedagem e banco em A-011. O
+Um usuário, no navegador do PC e do celular. No MVP o app roda na Vercel, de graça, com o
+banco no Turso e login obrigatório (D-035, D-036). Até o login existir, ele só abre no próprio
+PC (`pnpm dev`, em `127.0.0.1`): o celular na rede de casa não acessa (D-097). O
 repositório é público (D-034); banco, PDFs, segredos e conteúdo real ficam fora do Git.

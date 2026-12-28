@@ -27,13 +27,14 @@ parte do fluxo.
 | `docs/09-schema-importacao.md` | Formato do JSON que a Jane gera |
 | `docs/10-projeto-claude.md` | Configuração do Projeto no claude.ai |
 | `docs/11-esteira.md` | Jira, Git, PR, CI, SonarCloud e Docker |
+| `docs/12-boas-praticas.md` | Como escrever código, testes e telas |
 | `docs/historico/` | Visão original e protótipo antigo (só leitura, não editar) |
 
 ## Começar
 
-Ainda não há código. A primeira entrega é o épico de fundação, que monta a
-esteira (repositório, CI, SonarCloud, testes em Docker). Ver
-`docs/08-roadmap.md` e `docs/11-esteira.md`. Depois dele:
+O Gregor, o banco, a importação e as rotas da API estão prontos; as telas, o
+login e o deploy ainda não (ver `docs/08-roadmap.md`). Crie na raiz a
+pasta `data/` e um `.env` com `DATABASE_URL=file:./data/atelie.db`, e rode:
 
 ```
 pnpm install
@@ -43,8 +44,9 @@ pnpm dev
 
 ## Skills do Claude Code
 
-`atelie-gregor`, `atelie-dados`, `atelie-conteudo`, `atelie-web`, em
-`.claude/skills/`. Elas apontam para os docs acima. A skill `atelie-conteudo`
+Em `.claude/skills/`, apontando para os docs acima. Por área: `atelie-gregor`,
+`atelie-dados`, `atelie-conteudo` e `atelie-web`. Do método (`docs/11-esteira.md`):
+`atelie-demo`, `atelie-plano`, `atelie-revisao` e `atelie-prompts`. A skill `atelie-conteudo`
 espera uma cópia de `docs/09-schema-importacao.md` em
 `references/schema-importacao.md` dentro da pasta da skill; mantenha as duas
 iguais.
