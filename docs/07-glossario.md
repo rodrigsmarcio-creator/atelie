@@ -23,8 +23,8 @@ cada um ligado a um ou mais Ofícios. Ler não sobe domínio. A aba da UI se cha
 **Bancada** — a prática: fila de provas e cartões. A aba da UI se chama
 **Praticar**. Onde o domínio é conquistado.
 
-**Árvore** — mapa visual dos Ofícios com pré-requisitos, em leque radial por
-matéria. Mostra estado, dimensões provadas e "precisa revisar". Fica dentro da
+**Árvore** — mapa visual dos Ofícios com pré-requisitos, em roda de 360°
+dividida por matéria (D-055). Mostra estado, dimensões provadas e "precisa revisar". Fica dentro da
 aba Ficha. Não é linha do tempo.
 
 ## As abas

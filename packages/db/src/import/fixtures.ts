@@ -55,7 +55,7 @@ export const exampleMinimo = {
       options: ['5(3x² + 1)⁴', '30x(3x² + 1)⁴', '15x(3x² + 1)⁴', '6x(3x² + 1)⁵'],
       answer: 1,
       explanation:
-        'Fora: 5(3x²+1)⁴. Dentro: a derivada de 3x²+1 é 6x. O produto dá 30x(3x²+1)⁴. A alternativa A esquece de multiplicar pela derivada de dentro, que é o erro mais comum.',
+        'Fora: 5(3x²+1)⁴. Dentro: a derivada de 3x²+1 é 6x. O produto dá 30x(3x²+1)⁴. Parar em 5(3x²+1)⁴ é esquecer de multiplicar pela derivada de dentro, o erro mais comum.',
       difficulty: 2,
       origin: 'ia',
       reviewed_by_user: false,
@@ -76,7 +76,7 @@ export const exampleMinimo = {
       ],
       answer: 1,
       explanation:
-        'Se y muda dy/du vezes mais rápido que u, e u muda du/dx vezes mais rápido que x, então y muda o produto das duas taxas em relação a x. A alternativa A confunde com a regra do produto, que não é o produto das derivadas.',
+        'Se y muda dy/du vezes mais rápido que u, e u muda du/dx vezes mais rápido que x, então y muda o produto das duas taxas em relação a x. Dizer que a derivada de um produto é o produto das derivadas confunde com a regra do produto, e nem ela diz isso.',
       difficulty: 2,
       origin: 'ia',
       reviewed_by_user: false,

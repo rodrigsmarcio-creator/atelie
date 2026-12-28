@@ -87,7 +87,7 @@ na página de comparação (D-039).
 Regras:
 
 - Cada matéria tem uma cor própria usada só para identificar a matéria: ponto,
-  tag, leque da Árvore. Nunca para estado.
+  tag, fatia da Árvore. Nunca para estado.
 - **Contraste mínimo 4,5:1 para texto, em cada paleta**, com teste automático
   no CI (`text` e `muted` sobre `bg`, `surface` e `surface-2`; `on-accent` sobre
   `accent`). Tokens decorativos (`hot`, `halo`, `glow`) **nunca** são texto: na
@@ -170,8 +170,9 @@ Funcionamento mínimo: sem agenda do dia, sem missões, sem captura rápida.
 ### Planejar
 
 Grade da semana com os eventos do Google Agenda e a ação **"Planejar sessão"**:
-o Márcio escolhe o dia e a hora de início e o app cria **um** evento com os 4
-blocos na descrição. O Gregor não escolhe horário.
+o Márcio escolhe o dia e a hora de início e o app cria **um** evento. Para hoje,
+com os 4 blocos na descrição; para dia futuro, só com o modo e a duração, porque a
+sessão depende do que for estudado até lá (D-141). O Gregor não escolhe horário.
 
 ### Biblioteca
 

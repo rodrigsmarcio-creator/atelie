@@ -51,7 +51,7 @@ aprovado no épico de identidade visual. Arquitetura e contratos:
 - Fonte e ornamento são **atrelados à paleta** (token/variável, nunca fixo no
   componente).
 - Tokens decorativos (`hot`, `halo`, `glow`) **nunca** são cor de texto.
-- Cor de matéria (`subject.color`) só identifica a matéria: ponto, tag, leque.
+- Cor de matéria (`subject.color`) só identifica a matéria: ponto, tag, fatia da Árvore.
   Estado (risco, sucesso, bloqueado) usa `bad`, `ok`, `muted`, nunca a cor da
   matéria.
 - Componentes base com um arquivo cada em `apps/web/components/ui`: `Card`,
@@ -107,8 +107,8 @@ marcador "Precisa revisar". Pan, zoom, teclado, painel de detalhe. Dados vêm de
 no servidor; o componente não calcula domínio.
 
 **Planejar.** Grade da semana com os eventos do Google Agenda e a ação
-"Planejar sessão": o usuário escolhe dia e hora, o app cria **um** evento com os
-4 blocos. O acesso ao Google fica só no servidor.
+"Planejar sessão": o usuário escolhe dia e hora, o app cria **um** evento: para
+hoje, com os 4 blocos; para dia futuro, só com o modo e a duração (D-141). O acesso ao Google fica só no servidor.
 
 **Jane (chat).** Fora do MVP. Não simule respostas.
 

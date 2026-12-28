@@ -8,7 +8,8 @@ Convenções:
 
 - IDs são ULID (`text`, 26 chars). Gerados na aplicação.
 - Datas em ISO 8601 UTC (`text`). Conversão para o fuso do usuário na borda.
-- Minutos e segundos são inteiros. Percentuais são `real` entre 0 e 1.
+- Minutos e segundos são inteiros. Percentuais são `real` entre 0 e 1,
+  menos `subjects.weight`, inteiro de 0 a 100.
 - Toda tabela tem `created_at`. As mutáveis têm `updated_at`. A aplicação
   preenche as duas quando o código não passa valor, e `updated_at` se renova a
   cada alteração (D-061).
@@ -74,7 +75,7 @@ mini curso (ATL-120) precisar.
 | label | text | nome curto para a Árvore |
 | description | text | |
 | icon | text NOT NULL | |
-| depth | integer NOT NULL | profundidade no leque, `CHECK (depth >= 1)` |
+| depth | integer NOT NULL | profundidade na Árvore (o anel da roda), `CHECK (depth >= 1)` |
 | lane | real NOT NULL DEFAULT 0 | posição lateral, `CHECK (lane BETWEEN -1 AND 1)` |
 | estimated_minutes | integer NOT NULL | `CHECK (estimated_minutes BETWEEN 10 AND 40)` |
 | origin | text NOT NULL | `CHECK (origin IN ('manual','ia','import'))` |
@@ -213,7 +214,7 @@ teste de constraints falha.
 | attempt | integer | cartão de alternativas: tentativas usadas, `CHECK (attempt IS NULL OR attempt BETWEEN 1 AND 3)`. Com `correct = 1`, acertou nessa tentativa; com `correct = 0`, esgotou. O XP vem daqui (D-043). Sai da lista de escolhas, e não do pedido (D-101); nulo com a solução vista |
 | round_id | text | ULID da **rodada** da Resolução de problemas: o app o calcula do Ofício e do histórico quando o Gregor monta o conjunto de 5 itens, e grava nas 5 tentativas; pedir a rodada duas vezes dá o mesmo (D-101). Nulo fora da rodada |
 | timed | integer NOT NULL DEFAULT 0 | modo cronometrado, `CHECK (timed IN (0,1))` |
-| session_id | text | agrupa tentativas de uma sessão do dia |
+| session_id | text | o `planId` devolvido por `/api/session` (D-099). O plano é refeito quando o estado muda, e cada resposta o muda: tentativas do mesmo dia podem ter `session_id` diferentes. Para juntar as de um dia, use o dia da tentativa |
 | opening_id | text FK → item_openings ON DELETE RESTRICT | abertura da questão registrada pelo servidor (D-116, D-125); nula quando o app não mandou abertura. `UNIQUE` (`review_logs_opening_id_unique`): uma abertura serve a uma tentativa só |
 | opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at`. Preenchida, o Gregor decide se o dia é o da abertura (D-126) |
 | created_at | text NOT NULL | |
@@ -564,7 +565,9 @@ dele, que contam para a ofensiva e o XP.
 ## O que não está no banco
 
 - Recuperabilidade (calculada pelo FSRS a partir do tempo decorrido).
-- Domínio em si (calculado de `proofs`; `proofs` é cache reconstruível).
+- Domínio em si (calculado de `proofs`). `proofs` não é só cache: o `memory:rebuild` acrescenta
+  as provas que faltam, mas nem toda prova gravada volta do histórico, como a de dimensão marcada
+  depois como "não se aplica" (D-083, D-091). Não apague a tabela.
 - Dia de calendário de cada tentativa (para os 2 dias das provas) e se a
   rubrica aprova: calculados pelo Gregor.
 - **Ofensiva, XP e nível:** derivados de `review_logs` e `proofs` pelo Gregor,

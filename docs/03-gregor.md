@@ -584,7 +584,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 | 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
 | 2 | Estudo da matéria nova | 40 a 50 min | Um Ofício de cada matéria do dia, na fatia dela pelo peso, sem os aguardando; no que sobra, Ofícios inteiros pela ordem da seção 4 |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Exercícios no reforço (erro ainda não acertado ou teste de fixação errado) e, depois, os vencidos dos "Precisa revisar" que não couberam no bloco 1 |
-| 4 | Revisão com flashcards | 15 a 20 min | Testes de fixação que vencem hoje, cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
+| 4 | Revisão com cartões | 15 a 20 min | Testes de fixação que vencem hoje, cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
 
 Total de 85 a 115 minutos.
 
@@ -993,8 +993,9 @@ motivo em `plan.reason` ou na escolha; o que ficou de fora vira aviso em `notice
 - **O plano vale o dia (D-099):** mesma entrada, mesma sessão. O Gregor não guarda o plano: quem
   grava é o banco, com o `CustomPlan` recebido no hash (D-128).
 
-O Planejar (Google Agenda) transforma a sessão em **um** evento com os blocos
-descritos no texto. O Gregor não escolhe horário no MVP.
+O Planejar (Google Agenda) transforma a sessão em **um** evento: para hoje, com os blocos
+descritos no texto; para dia futuro, só com o modo e a duração (D-141). O Gregor não escolhe
+horário no MVP.
 
 ## 6. Ofensiva (`streak/`)
 
