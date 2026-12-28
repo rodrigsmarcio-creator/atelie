@@ -46,6 +46,10 @@ export const reviewLogs = sqliteTable(
     // do mesmo item e com a mesma hora.
     openingId: text('opening_id').references(() => itemOpenings.id, { onDelete: 'restrict' }),
     openedAt: text('opened_at'),
+    // Prática livre (D-140, D-151): conta só para a ofensiva; o resto do Gregor não a lê.
+    freePractice: integer('free_practice', { mode: 'boolean' })
+      .notNull()
+      .default(sql`0`),
     createdAt: createdAt(),
   },
   (t) => [
@@ -62,5 +66,6 @@ export const reviewLogs = sqliteTable(
     check('review_logs_timed_bool', sql`timed IN (0,1)`),
     check('review_logs_opened_before_review', sql`opened_at IS NULL OR opened_at <= reviewed_at`),
     check('review_logs_opening_pair', sql`(opening_id IS NULL) = (opened_at IS NULL)`),
+    check('review_logs_free_practice_bool', sql`free_practice IN (0,1)`),
   ],
 );
