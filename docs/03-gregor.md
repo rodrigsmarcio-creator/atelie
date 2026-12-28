@@ -151,7 +151,7 @@ export interface StateSnapshot {
   memory: MemoryItem[]; // itens ativos, sem as armadilhas
   traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
-  attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
+  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta XP e, com a livre, a ofensiva
 }
 
 // Notas da Jane para a Explicação, de 0 a 2 por critério.
@@ -1029,6 +1029,32 @@ O Planejar (Google Agenda) transforma a sessão em **um** evento: para hoje, com
 descritos no texto; para dia futuro, só com o modo e a duração (D-141). O Gregor não escolhe
 horário no MVP.
 
+### Prática livre (`planner/free-practice.ts`, D-140, D-151)
+
+Quando a sessão do dia não tem mais nada (os 4 blocos pulados), o aluno ainda pode praticar, e
+a prática conta como estudo do dia para a ofensiva. Nada mais muda.
+
+```
+freePractice(state, session) -> { available, items: { itemId, skillId, dueAt }[], reason }
+isFreePracticeItem(state, itemId) -> boolean
+```
+
+- **Quando:** só com os 4 blocos de `session` pulados (D-118: nunca é barreira nem atalho).
+  Senão, `available: false` e "a sessão de hoje ainda tem o que fazer".
+- **Itens:** já respondidos antes (nada inédito, nenhum problema novo), sem Explicação, de
+  matéria não arquivada e que não vencem hoje (o que vence é da sessão). E "já provado ou de
+  intervalo longo": a dimensão do item já tem prova no Ofício, ou a revisão está a
+  `FREE_PRACTICE_MIN_DAYS` dias ou mais (7, hipótese), para a prática não deixar a revisão
+  mais fácil do que o FSRS espera. Cartões entram. O que vence mais cedo primeiro, até
+  `FREE_PRACTICE_ITEMS` (10, hipótese).
+- **O que a resposta muda:** só a ofensiva. O erro não baixa a confiança nem manda ao reforço, a
+  resposta não muda a próxima revisão e o acerto não dá XP (D-140). Também não dá prova, não
+  conta no acerto de hoje (D-092), na fixação (D-130), na cota de cartões novos (D-120), no
+  teto de Fluência, na vez do rodízio (D-123) nem na fase Aprender.
+- **Como:** o banco marca a tentativa (`review_logs.free_practice`) e as duas leituras que
+  alimentam o Gregor a deixam de fora (`getStateSnapshot` e `selectLogs`, D-151). Nenhuma
+  regra do Gregor precisa saber da prática livre; quem calcula a ofensiva a soma de volta.
+
 ## 6. Ofensiva (`streak/`)
 
 Base: C-16.
@@ -1045,6 +1071,8 @@ streak(attempts, now, timezone) -> { current, best, activeToday }
   enviada às 00h05, conta ontem, e a ofensiva não perde o dia. Às 00h05 ela mostra o dia
   anterior mantido, com `activeToday: false`.
 - Tentativa enviada depois de `now` não conta, como nas provas e nos erros (D-095).
+- **Prática livre** (D-140, D-151): quem chama soma as tentativas de prática livre à lista;
+  só a ofensiva as vê. O `StateSnapshot.attempts` vem sem elas (ver seção 5).
 - `current` = dias consecutivos terminando hoje; se hoje ainda não tem
   tentativa, conta a sequência que terminou ontem (o dia de hoje ainda não
   acabou). `best` = maior sequência da história. Sem proteção de dia perdido no

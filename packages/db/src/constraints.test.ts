@@ -330,6 +330,20 @@ describe('items: armadilhas (D-113, D-124)', () => {
   });
 });
 
+describe('review_logs: prática livre (D-151)', () => {
+  test('free_practice só aceita 0 ou 1, e vale 0 quando não vem', async () => {
+    await insertRow(db, 'items', baseRows.items);
+    await expectCheckRefused(
+      'review_logs',
+      { ...baseRows.review_logs, free_practice: 2 },
+      'review_logs_free_practice_bool',
+    );
+    await insertRow(db, 'review_logs', baseRows.review_logs);
+    const { rows } = await db.execute('SELECT free_practice FROM review_logs');
+    expect(rows.map((row) => row['free_practice'])).toEqual([0]);
+  });
+});
+
 describe('review_logs: hora de abertura (D-116, D-125)', () => {
   // Aberta às 23h50 de 05/01 em São Paulo e enviada às 00h05.
   const OPENED = '2026-01-06T02:50:00.000Z';

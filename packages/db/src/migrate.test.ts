@@ -18,6 +18,7 @@ const readDown = (tag: string) =>
 const DOWN_0000 = readDown('0000_schema_v1');
 const DOWN_0001 = readDown('0001_armadilhas');
 const DOWN_0002 = readDown('0002_hora_abertura');
+const DOWN_0003 = readDown('0003_pratica_livre');
 
 async function tableNames(db: Client = client) {
   const result = await db.execute(
@@ -52,6 +53,7 @@ async function seededThenDown() {
     const { rows } = await db.execute(`SELECT count(*) AS n FROM "${table}"`);
     expect(rows[0], `linha em ${table}`).toMatchObject({ n: table === 'skills' ? 2 : 1 });
   }
+  await db.executeMultiple(DOWN_0003);
   await db.executeMultiple(DOWN_0002);
   await db.executeMultiple(DOWN_0001);
   await db.executeMultiple(DOWN_0000);
@@ -150,6 +152,7 @@ describe('0001_armadilhas', () => {
     };
     await insertRow(db, 'items', { ...trap, id: 'trap-1' });
     await insertRow(db, 'items', { ...trap, id: 'trap-2', archived_at: ARCHIVED_BEFORE });
+    await db.executeMultiple(DOWN_0003);
     await db.executeMultiple(DOWN_0002);
     await db.executeMultiple(DOWN_0001);
     return db;
@@ -190,7 +193,7 @@ describe('0001_armadilhas', () => {
       await runMigrations(db);
       expect(await itemColumns(db)).toEqual(expect.arrayContaining(['trap_of', 'trap_lure']));
       expect(await triggerNames(db)).toEqual([...TRIGGERS, 'review_logs_opening_match'].sort());
-      expect(await migrationCount(db)).toBe(3);
+      expect(await migrationCount(db)).toBe(4);
       const { rows } = await db.execute(
         "SELECT count(*) AS n FROM items WHERE id LIKE 'trap-%' AND trap_of IS NULL AND archived_at IS NOT NULL",
       );
@@ -218,7 +221,7 @@ describe('0002_hora_abertura', () => {
   }
 
   // Banco com tudo da base, uma tentativa com abertura (a das 23h50 de 05/01 em São Paulo,
-  // enviada às 00h05) e o down da 0002 rodado.
+  // enviada às 00h05) e os downs da 0003 e da 0002 rodados.
   async function withOpeningThenDown() {
     const db = await openMigratedDb();
     await seedEveryTable(db);
@@ -234,6 +237,7 @@ describe('0002_hora_abertura', () => {
       opening_id: 'opening-2',
       opened_at: '2026-01-06T02:50:00.000Z',
     });
+    await db.executeMultiple(DOWN_0003);
     await db.executeMultiple(DOWN_0002);
     return db;
   }
@@ -245,7 +249,7 @@ describe('0002_hora_abertura', () => {
       expect(await logColumns(db)).toEqual(expect.arrayContaining(OPENING_COLUMNS));
       expect(await indexNames(db)).toContain('review_logs_opening_id_unique');
       expect(await triggerNames(db)).toContain('review_logs_opening_match');
-      expect(await migrationCount(db)).toBe(3);
+      expect(await migrationCount(db)).toBe(4);
     } finally {
       db.close();
     }
@@ -274,13 +278,62 @@ describe('0002_hora_abertura', () => {
     const db = await withOpeningThenDown();
     try {
       await runMigrations(db);
-      expect(await migrationCount(db)).toBe(3);
+      expect(await migrationCount(db)).toBe(4);
       expect(await count(db, 'item_openings')).toBe(0);
       const { rows } = await db.execute(
         'SELECT count(*) AS n FROM review_logs WHERE opening_id IS NULL AND opened_at IS NULL',
       );
       expect(rows[0]).toMatchObject({ n: 2 });
       expect(await triggerNames(db)).toContain('review_logs_opening_match');
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('0003_pratica_livre', () => {
+  // Banco com tudo da base, uma tentativa de prática livre e o down da 0003 rodado.
+  async function withFreePracticeThenDown() {
+    const db = await openMigratedDb();
+    await seedEveryTable(db);
+    await insertRow(db, 'review_logs', { ...baseRows.review_logs, id: 'log-2', free_practice: 1 });
+    await db.executeMultiple(DOWN_0003);
+    return db;
+  }
+
+  test('o up cria a coluna com 0 nas tentativas que já existiam', async () => {
+    const db = await openMigratedDb();
+    try {
+      await seedEveryTable(db);
+      expect(await columnsOf(db, 'review_logs')).toContain('free_practice');
+      const { rows } = await db.execute('SELECT free_practice FROM review_logs');
+      expect(rows.map((row) => row['free_practice'])).toEqual([0]);
+      expect(await migrationCount(db)).toBe(4);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('o down tira a coluna e o registro, e guarda as tentativas', async () => {
+    const db = await withFreePracticeThenDown();
+    try {
+      expect(await columnsOf(db, 'review_logs')).not.toContain('free_practice');
+      expect(await migrationCount(db)).toBe(3);
+      const { rows } = await db.execute('SELECT id FROM review_logs ORDER BY id');
+      expect(rows.map((row) => row['id'])).toEqual(['log-1', 'log-2']);
+      expect(await triggerNames(db)).toContain('review_logs_opening_match');
+    } finally {
+      db.close();
+    }
+  });
+
+  test('depois do down, a 0003 se aplica de novo, com 0 em todas', async () => {
+    const db = await withFreePracticeThenDown();
+    try {
+      await runMigrations(db);
+      expect(await migrationCount(db)).toBe(4);
+      const { rows } = await db.execute('SELECT DISTINCT free_practice AS f FROM review_logs');
+      expect(rows.map((row) => row['f'])).toEqual([0]);
     } finally {
       db.close();
     }

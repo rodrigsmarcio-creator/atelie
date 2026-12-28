@@ -34,6 +34,8 @@ const entrada = z
     session_id: idSchema.optional(),
     // Abertura devolvida por `POST /api/openings` (D-125); sem ela, vale a hora do envio.
     opening_id: idSchema.optional(),
+    // Prática livre (D-151): conta só para a ofensiva; o item vem de `GET /api/practice`.
+    free_practice: z.boolean().default(false),
   })
   .transform((lido) => ({
     id: lido.id,
@@ -51,6 +53,7 @@ const entrada = z
     roundId: lido.round_id,
     sessionId: lido.session_id,
     openingId: lido.opening_id,
+    freePractice: lido.free_practice,
   }));
 
 const STATUS: Record<ReviewRefusal, number> = {
@@ -60,6 +63,7 @@ const STATUS: Record<ReviewRefusal, number> = {
   rodada_invalida: 409,
   tentativa_diferente: 409,
   abertura_invalida: 409,
+  fora_da_pratica_livre: 409,
   conflito: 409,
 };
 

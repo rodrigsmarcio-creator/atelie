@@ -217,6 +217,7 @@ teste de constraints falha.
 | session_id | text | o `planId` devolvido por `/api/session` (D-099). O plano é refeito quando o estado muda, e cada resposta o muda: tentativas do mesmo dia podem ter `session_id` diferentes. Para juntar as de um dia, use o dia da tentativa |
 | opening_id | text FK → item_openings ON DELETE RESTRICT | abertura da questão registrada pelo servidor (D-116, D-125); nula quando o app não mandou abertura. `UNIQUE` (`review_logs_opening_id_unique`): uma abertura serve a uma tentativa só |
 | opened_at | text | cópia de `item_openings.opened_at`, para o histórico não precisar de join. `CHECK review_logs_opened_before_review (opened_at IS NULL OR opened_at <= reviewed_at)` e `CHECK review_logs_opening_pair ((opening_id IS NULL) = (opened_at IS NULL))`. Nula: o dia da tentativa é o de `reviewed_at`. Preenchida, o Gregor decide se o dia é o da abertura (D-126) |
+| free_practice | integer NOT NULL DEFAULT 0 | prática livre (D-140, D-151), `CHECK review_logs_free_practice_bool (free_practice IN (0,1))`. Com 1, a tentativa conta só para a ofensiva: `getStateSnapshot` e `selectLogs` (`queries/history.ts`, filtro `countedLog`) a deixam fora de provas, FSRS, XP, sessão e `memory:rebuild`. Conta como "já respondido" para a importação não mudar a questão |
 | created_at | text NOT NULL | |
 
 **Sem `updated_at`. Sem UPDATE. Sem DELETE.** Índice: `review_logs(item_id, reviewed_at)` e `review_logs(skill_id, reviewed_at)`.
@@ -487,6 +488,10 @@ itens que já existiam, atualizados ou idênticos (D-066).
   `opened_at` (os CHECKs dela leem `opening_id`), o índice, `opening_id`, a tabela e a linha
   da 0002 em `__drizzle_migrations`. Perde as horas de abertura: as tentativas ficam e o dia
   delas volta a ser o do envio.
+- `0003_pratica_livre` (D-151) acrescenta `review_logs.free_practice` com `ADD COLUMN`, escrita
+  à mão pelo mesmo motivo da 0002 (e recriar a tabela apagaria o gatilho dela). O down tira a
+  coluna e a linha da 0003 em `__drizzle_migrations`; as tentativas ficam e passam a contar
+  como comuns, então rode o `memory:rebuild` depois.
 - Os downs rodam do último para o primeiro. O migrator só aplica migration mais nova que a
   última registrada: desfazer a 0001 com a 0002 ainda registrada faz o migrate seguinte pular
   a 0001.

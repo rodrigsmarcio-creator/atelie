@@ -17,6 +17,12 @@ export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-ada
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
 export { contentNeeds } from './planner/content-needs';
+export {
+  freePractice,
+  isFreePracticeItem,
+  type FreePractice,
+  type FreePracticeItem,
+} from './planner/free-practice';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';

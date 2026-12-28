@@ -171,6 +171,7 @@ function toLog(entry: Entry, index: number, item: SeedItem, reviewedAt: string, 
     sessionId: null,
     openingId: null,
     openedAt: null,
+    freePractice: false,
     createdAt: reviewedAt,
   } satisfies ReviewLogRow;
 }
