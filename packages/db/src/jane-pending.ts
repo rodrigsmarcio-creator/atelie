@@ -1,16 +1,22 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { plural } from '@atelie/core';
 import { and, asc, inArray, isNull } from 'drizzle-orm';
 import type { Db } from './client';
+import { ITEMS_PER_SKILL } from './import/check';
 import {
   exportPendingExplanations,
   IMPORTS_DIR,
   reportNothing,
   userDay,
-  type ExportCliIo,
-} from './export-grades';
-import { ITEMS_PER_SKILL } from './import/check';
-import { getJaneRequests, groupBySubject, type ContentRequest } from './queries/jane-requests';
+  type ImportsCliIo,
+} from './imports-cli';
+import {
+  getJaneRequests,
+  groupBySubject,
+  type ContentRequest,
+  type JaneRequests,
+} from './queries/jane-requests';
 import { messageOf, openFromEnv } from './rebuild-memory';
 import { items, subjects } from './schema';
 
@@ -120,10 +126,21 @@ export async function exportPendingContent(
   );
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Os avisos e o texto para colar no Duet, como o Painel os mostra. */
+function printRequests({ requests, prompt }: JaneRequests, out: (line: string) => void): void {
+  if (prompt === null) {
+    out('Nada a pedir à Jane agora.');
+    return;
+  }
+  out(['O que pedir à Jane:', ...requests.map(({ text }) => `- ${text}`)].join('\n'));
+  out(`Para colar no Duet:\n${prompt}`);
+}
 
 // Devolve o código de saída: 0 deu certo (ou não havia pendências), 1 falhou, 2 uso errado.
-export async function runJanePendingCli(args: readonly string[], io: ExportCliIo): Promise<number> {
+export async function runJanePendingCli(
+  args: readonly string[],
+  io: ImportsCliIo,
+): Promise<number> {
   if (args.length > 0) {
     io.err('Uso: pnpm jane:pending   (sem opções; grava em imports/)');
     return 2;
@@ -133,14 +150,10 @@ export async function runJanePendingCli(args: readonly string[], io: ExportCliIo
     try {
       const now = io.now();
       const dir = io.dir ?? IMPORTS_DIR;
-      const { requests, prompt } = await getJaneRequests(db, now);
-      if (prompt === null) io.out('Nada a pedir à Jane agora.');
-      else {
-        io.out(['O que pedir à Jane:', ...requests.map(({ text }) => `- ${text}`)].join('\n'));
-        io.out(`Para colar no Duet:\n${prompt}`);
-      }
+      const janeRequests = await getJaneRequests(db, now);
+      printRequests(janeRequests, io.out);
       await exportPendingExplanations(db, now, dir, io.out);
-      const content = requests.filter((request) => request.kind === 'conteudo');
+      const content = janeRequests.requests.filter((request) => request.kind === 'conteudo');
       await exportPendingContent(db, now, dir, content, io.out);
       return 0;
     } finally {

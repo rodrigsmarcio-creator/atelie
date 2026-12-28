@@ -36,7 +36,7 @@ export type NotApplicableDimension = (typeof NOT_APPLICABLE_DIMENSIONS)[number];
 
 const page = z.int().min(1);
 
-const subjectSchema = z.strictObject({
+export const subjectSchema = z.strictObject({
   id: ulidSchema,
   name: z.string().min(1).max(80),
   short_name: z.string().max(20).optional(),

@@ -3,7 +3,7 @@
 export { countedAt, dayKeyOf } from './calendar';
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
-export { mastery } from './mastery/mastery';
+export { DIMENSION_NAMES, mastery } from './mastery/mastery';
 export {
   evaluateProofs,
   proofProgress,
@@ -24,6 +24,7 @@ export {
   type FreePracticeItem,
 } from './planner/free-practice';
 export { newCardsTriedToday } from './planner/new-cards';
+export { plural } from './planner/order';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
 export { planSession, recommendPlan, skillExercises, type SkillExercises } from './planner/session';

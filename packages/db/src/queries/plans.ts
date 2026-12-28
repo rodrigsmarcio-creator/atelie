@@ -165,15 +165,29 @@ async function daySession(
     plan = await savedPlan(db, hash);
   }
   if (plan === undefined) throw new Error('o plano não foi gravado');
-  // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções.
+  // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções. Com a hora do
+  // plano igual à de agora, a sessão já está pronta.
   const at = { ...state, now: plan.generatedAt };
-  const recommended = {
-    completa: recommendPlan(at, 'completa'),
-    curta: recommendPlan(at, 'curta'),
-  };
+  const shown = plan.generatedAt === state.now ? session : planSession(at, chosen ?? mode);
   return {
     planId: plan.id,
-    ...planSession(at, chosen ?? mode),
+    ...shown,
+    ...(await planChoices(db, at, chosen, mode)),
+  };
+}
+
+/** O recomendado do `mode` e as opções da janela do plano (D-127, D-132, D-133). */
+async function planChoices(
+  db: Db,
+  state: StateSnapshot,
+  chosen: CustomPlan | null,
+  mode: SessionMode,
+): Promise<Pick<DaySessionView, 'recommended' | 'chosen' | 'options'>> {
+  const recommended = {
+    completa: recommendPlan(state, 'completa'),
+    curta: recommendPlan(state, 'curta'),
+  };
+  return {
     recommended: recommended[mode],
     chosen,
     options: {
