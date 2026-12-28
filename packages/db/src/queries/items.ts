@@ -27,6 +27,8 @@ const fields = {
   // Armadilha (D-124): o exercício de origem; null no item comum.
   trapOf: items.trapOf,
 };
+// O mesmo conteúdo na lista de exercícios do Ofício (ATL-242).
+export { fields as itemFields };
 
 /** Uma página de itens não arquivados, por ID. `cursor` é o último ID da página anterior. */
 export async function listItems(
@@ -87,5 +89,21 @@ export async function listDueItems(
       return item === undefined ? [] : [{ ...item, daysLate }];
     }),
     total: due.length,
+  };
+}
+
+/**
+ * Os itens de uma lista de IDs, na ordem pedida, para a tela de Cartões (ATL-244). Arquivado e
+ * inexistente ficam fora e voltam em `missing`, para a tela saber o que não veio.
+ */
+export async function listItemsByIds(db: Db, ids: readonly string[]) {
+  const rows = await db
+    .select(fields)
+    .from(items)
+    .where(and(isNull(items.archivedAt), inArray(items.id, [...ids])));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return {
+    items: ids.flatMap((id) => byId.get(id) ?? []),
+    missing: ids.filter((id) => !byId.has(id)),
   };
 }

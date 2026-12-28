@@ -12,6 +12,7 @@ export {
   type ProofPartKey,
 } from './mastery/proof';
 export { skillStatus } from './mastery/status';
+export { masterySummary, type MasteryGroup, type MasterySummary } from './mastery/summary';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
@@ -19,7 +20,7 @@ export { contentNeeds } from './planner/content-needs';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
-export { planSession, recommendPlan } from './planner/session';
+export { planSession, recommendPlan, skillExercises, type SkillExercises } from './planner/session';
 export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';
 export type * from './types';
