@@ -1,7 +1,8 @@
 # Relatório da rodada da noite (28/12/2026)
 
 Atualizado a cada ticket. Escrito em português simples. Nada foi juntado na `main`: o merge
-é seu. Nenhum ticket foi marcado como Concluído no Jira (as subtarefas estão "Em análise").
+é seu. Nenhum ticket foi marcado como Concluído no Jira: os 4 tickets e as 5 subtarefas do
+ATL-232 estão "Em análise" (o ATL-232 em si, "Em andamento").
 
 ## 1. O que ficou pronto
 
@@ -128,7 +129,6 @@ de quando a Jane corrige, então essa medida ficou sem sentido; expliquei isso n
 
 - Não rodei nada no seu PC nem no `data/atelie.db`, e nenhuma tela foi tocada.
 - As simulações usam um aluno artificial; elas mostram tendência, não o uso real.
-
 - No ATL-242, não consegui montar um teste que mostre a diferença entre usar a hora do
   plano gravado e a hora do pedido: no seed, a sessão não muda de hora em hora.
 - ATL-239: a simulação usa um aluno artificial (acerto fixo, estuda todo dia). O efeito real
