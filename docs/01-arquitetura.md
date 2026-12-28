@@ -195,6 +195,7 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 |---|---|
 | `GET /api/skills?subject=` | matérias e Ofícios com domínio, estado e motivos; sem paginação, porque a Árvore desenha todos |
 | `GET /api/items?skill=&kind=&limit=&cursor=` | itens por ID, 50 por página, até 100 |
+| `GET /api/items?ids=a,b,c` | os itens dessa lista (até 100, sem repetir), na ordem pedida, para a tela de Cartões; arquivado e inexistente ficam fora e voltam em `missing`. Não se junta com os outros filtros: 400 (D-149) |
 | `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
 | `GET /api/progress` | XP, nível e ofensiva |
 | `GET /api/jane-requests` | o que pedir à Jane pelo Duet: `{ requests, prompt }`. `requests` tem um aviso para as Explicações sem nota (`kind: "explicacoes"`, `count`) e um por Ofício com dimensão sem conteúdo, aguardando ou não (`kind: "conteudo"`, com `skillId`, `skillName`, `subjectId`, `subjectName`, `waiting` e `needs`: `dimension`, `cause` `sem_exercicios`/`sem_problemas`/`sem_itens`, `lacking`, `reason`), os aguardando primeiro; cada um com `text` para a tela e `prompt` para colar no Duet. `prompt` junta todos num texto só para o "copiar tudo", com os Ofícios em grupos de até 3 da mesma matéria e os passos do PC uma vez (`null` sem pedido). Só lê, não grava plano; sem paginação, porque cabe em candidatos + 1 (D-134, D-136, D-137) |
