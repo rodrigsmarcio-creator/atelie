@@ -4,7 +4,13 @@ export { countedAt, dayKeyOf } from './calendar';
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
 export { DIMENSION_NAMES, mastery } from './mastery/mastery';
-export { evaluateProofs } from './mastery/proof';
+export {
+  evaluateProofs,
+  proofProgress,
+  type DimensionProgress,
+  type ProofPart,
+  type ProofPartKey,
+} from './mastery/proof';
 export { skillStatus } from './mastery/status';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
