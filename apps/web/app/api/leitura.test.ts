@@ -174,5 +174,47 @@ test('/api/progress: XP, nível e ofensiva do seed', async () => {
     xpInLevel: 265,
     xpToNext: 235,
     streak: { current: 7, best: 14, activeToday: true },
+    mastery: expect.any(Object) as unknown,
   });
+});
+
+test('/api/progress: domínio geral e por matéria, igual ao que /api/skills mostra', async () => {
+  type Grupo = {
+    skills: number;
+    byStatus: Record<string, number>;
+    proven: number;
+    applicable: number;
+    percent: number | null;
+  };
+  type Progresso = {
+    mastery: { overall: Grupo; subjects: (Grupo & { subjectId: string; name: string })[] };
+  };
+  type Lista = {
+    subjects: { id: string; name: string }[];
+    skills: {
+      subjectId: string;
+      status: string;
+      mastery: { dimensions: number; applicable: number };
+    }[];
+  };
+  const { mastery } = await ler<Progresso>(await pedir(getProgress));
+  const lista = await ler<Lista>(await pedir(getSkills));
+  expect(mastery.subjects.map(({ subjectId, name }) => ({ id: subjectId, name }))).toEqual(
+    lista.subjects.map(({ id, name }) => ({ id, name })),
+  );
+  for (const materia of mastery.subjects) {
+    const oficios = lista.skills.filter(({ subjectId }) => subjectId === materia.subjectId);
+    const provadas = oficios.reduce((soma, { mastery: m }) => soma + m.dimensions, 0);
+    const aplicaveis = oficios.reduce((soma, { mastery: m }) => soma + m.applicable, 0);
+    expect(materia).toMatchObject({
+      skills: oficios.length,
+      proven: provadas,
+      applicable: aplicaveis,
+      percent: Math.floor((100 * provadas) / aplicaveis),
+    });
+    for (const [estado, quantos] of Object.entries(materia.byStatus)) {
+      expect(oficios.filter(({ status }) => status === estado)).toHaveLength(quantos);
+    }
+  }
+  expect(mastery.overall.skills).toBe(lista.skills.length);
 });
