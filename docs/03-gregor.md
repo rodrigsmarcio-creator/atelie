@@ -897,6 +897,18 @@ Casos de borda obrigatórios:
   bloco pulado com motivo. O bloco 2 nunca é pulado por falta de tempo: vale o
   estudo parcial.
 
+### Exercícios de qualquer Ofício (`skillExercises`, D-142, D-147)
+
+`skillExercises(state, skill, session) -> SkillExercises` dá a lista de um Ofício que a Fila
+de hoje abre. No bloco 2 de `session`, a lista e os minutos dele, iguais aos da sessão
+(`inSession: true`). Fora do bloco 2, a mesma regra do `studyList` com os minutos do Ofício
+(`estimatedMinutes`, D-142) e a fase Aprender do bloco 2 (`planLearning`; a leitura escolhida
+do plano personalizado só existe no bloco 2), sem os itens que os outros blocos da sessão já
+trazem e com o teto de Fluência do dia contando esses itens (D-122): a lista não repete item
+nem empurra o 7º de Fluência, e o motivo diz o que ficou de fora. Quem chama confere se o
+Ofício existe, se a matéria não está arquivada e se ele não está bloqueado. A lista muda a cada
+resposta: a tela pede de novo.
+
 ### Plano recomendado (`planner/plan.ts`, D-117, D-127)
 
 ```
@@ -1243,6 +1255,19 @@ Pontos de desenho:
   mínimo do banco por Ofício fica no `docs/09-schema-importacao.md` (ATL-165).
   O validador avisa quando um Ofício não tem itens para fechar alguma dimensão,
   sem recusar.
+
+**Progresso por dimensão** (D-146, ATL-241): `proofProgress(skill, history, now, timezone)
+-> DimensionProgress[]` dá as barras do Praticar. Cada critério devolve as **partes**
+(`key`, `done`, `needed`, `exact`), e a prova vale quando todas estão cumpridas (`isMet`):
+a barra e a prova são a mesma conta. Partes: Autonomia `acerto_autonomo`; Compreensão
+conceitual `evidencias`, `discriminacao`, `dias`; Fluência `acertos` (na janela de 10),
+`dias` (com 4 ou mais), `itens_diferentes`; Resolução `rotineira`, `nao_rotineira`,
+`transferencia` (exatas: sobrar também não cumpre), `acertos`, `transferencia_certa`;
+Explicação `nota` (a soma) e `minimos` (critérios no mínimo), da avaliação que mais chega
+perto, e `awaitingGrade` com as que aguardam a Jane. Dimensão já provada volta como provada,
+sem partes (um erro depois não desfaz a prova). Na Resolução a barra olha a rodada mais
+recente de problemas, como `problemRound`; rodada reprovada ou com solução vista volta a
+zero. Dimensão que não se aplica não aparece.
 
 Só exercício (`multipla_escolha` ou `aberta`) conquista prova. Cartão nunca
 conquista, porque a nota do cartão é autoavaliação (D-037). Cartão continua

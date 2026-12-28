@@ -4,7 +4,13 @@ export { countedAt, dayKeyOf } from './calendar';
 export { isUnlocked, unlocksCount } from './graph/unlock';
 export { findCycles } from './graph/validate';
 export { mastery } from './mastery/mastery';
-export { evaluateProofs } from './mastery/proof';
+export {
+  evaluateProofs,
+  proofProgress,
+  type DimensionProgress,
+  type ProofPart,
+  type ProofPartKey,
+} from './mastery/proof';
 export { skillStatus } from './mastery/status';
 export { masterySummary, type MasteryGroup, type MasterySummary } from './mastery/summary';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
@@ -14,7 +20,7 @@ export { contentNeeds } from './planner/content-needs';
 export { newCardsTriedToday } from './planner/new-cards';
 export { dueItems, type DueItem } from './planner/queue';
 export { problemRound, type ProblemRound } from './planner/round';
-export { planSession, recommendPlan } from './planner/session';
+export { planSession, recommendPlan, skillExercises, type SkillExercises } from './planner/session';
 export { studyList, type StudyList } from './planner/study-list';
 export { streak } from './streak/streak';
 export type * from './types';

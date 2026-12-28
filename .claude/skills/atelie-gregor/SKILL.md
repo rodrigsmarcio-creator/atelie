@@ -21,7 +21,8 @@ planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?:
 recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 contentNeeds(state: StateSnapshot) -> ContentNeed[]   // o que pedir à Jane: candidatos com dimensão sem conteúdo, aguardando ou não; não muda a sessão (D-136)
-studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
+studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng, fixation?: FixationState[]) -> { exercises: PlannedExercise[]; reason: string[] }   // lista do bloco 2; minutes já sem a leitura
+skillExercises(state: StateSnapshot, skill: SkillState, session: DaySession) -> SkillExercises   // a lista de qualquer Ofício: a do bloco 2, ou fora dele com estimatedMinutes, sem repetir os outros blocos (D-147)
 splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation?, chosen? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo
 fillSlices(slices: SubjectSlice[], ordered: RankedSkill[]) -> PlacedSkill[]   // o primeiro Ofício de cada matéria na fatia, a sobra em Ofícios inteiros
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
@@ -35,6 +36,7 @@ retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
+proofProgress(skill, history: ReviewHistory, now: ISODate, timezone: string) -> DimensionProgress[]   // barras do Praticar: as partes (done, needed) de cada critério que falta, a mesma conta da prova (D-146)
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
 xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
