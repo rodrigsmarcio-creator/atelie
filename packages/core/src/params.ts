@@ -147,6 +147,12 @@ export const EXPLANATIONS_PER_DAY = 1;
  * de prática, que só valem para a ofensiva.
  */
 export const FREE_PRACTICE_ITEMS = 10;
+/**
+ * HIPÓTESE (D-151): dias até a próxima revisão para o item de dimensão ainda sem prova entrar
+ * na prática livre (o "intervalo longo" do ATL-224). Sem C-xx: praticar perto da revisão
+ * deixaria a revisão mais fácil do que o FSRS espera.
+ */
+export const FREE_PRACTICE_MIN_DAYS = 7;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 

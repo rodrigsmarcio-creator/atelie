@@ -211,27 +211,29 @@ async function outcomeOf(
     at,
     timezone,
   );
-  if (log.freePractice) {
-    return {
-      id: log.id,
-      correct: log.viewedSolution ? false : correctOf(item.dimension, log.correct),
-      awaitingGrade: false, // a prática livre não aceita Explicação
-      proofsEarned: [],
-      unlocked: [],
-      dominated: false,
-      xpGained: 0,
-      nextDueAt: state.memory.find(({ itemId }) => itemId === log.itemId)?.card?.dueAt ?? null,
-      streak: dayStreak,
-    } satisfies ReviewOutcome;
-  }
-  // A prova da Explicação chega depois, com a nota da Jane.
-  const proofsEarned = earned.filter(({ earnedAt }) => earnedAt <= at).map(({ kind }) => kind);
+  // A revisão pelo histórico até a tentativa; a prática livre não está em `logs` e não a muda.
   const until = logs.filter(
     (other) => other.reviewedAt < at || (other.reviewedAt === at && other.id <= log.id),
   );
   const card = deriveMemory({ logs: until, grades: [], skills: [], timezone }).memoryStates.find(
     ({ itemId }) => itemId === log.itemId,
   );
+  const correct = correctOf(item.dimension, log.correct);
+  if (log.freePractice) {
+    return {
+      id: log.id,
+      correct: log.viewedSolution ? false : correct,
+      awaitingGrade: false, // a prática livre não aceita Explicação
+      proofsEarned: [],
+      unlocked: [],
+      dominated: false,
+      xpGained: 0,
+      nextDueAt: card?.dueAt ?? null,
+      streak: dayStreak,
+    } satisfies ReviewOutcome;
+  }
+  // A prova da Explicação chega depois, com a nota da Jane.
+  const proofsEarned = earned.filter(({ earnedAt }) => earnedAt <= at).map(({ kind }) => kind);
 
   const after: SkillState[] = state.skills.map((skill) => ({
     ...skill,
@@ -245,7 +247,6 @@ async function outcomeOf(
   const isDominated = (all: SkillState[]) =>
     all.some((skill) => skill.id === log.skillId && skillStatus(skill, all).status === 'dominado');
 
-  const correct = correctOf(item.dimension, log.correct);
   const outcome: ReviewOutcome = {
     id: log.id,
     correct: log.viewedSolution ? false : correct,
@@ -379,6 +380,8 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
     ]);
     if (skill === undefined) throw new Error(`item ${item.id} sem Ofício`);
 
+    // `logs` vem sem a prática livre (D-151): uma tentativa pode cair no mesmo milissegundo de
+    // uma livre, que nenhuma regra ordena junto com ela.
     // Entra depois das que já estão gravadas: quem perdeu a corrida e refez chega com a
     // hora velha, e a prova cairia na tentativa alheia, que não a grava mais. Também evita
     // duas no mesmo milissegundo, que se ordenariam pelo ID.
@@ -433,6 +436,7 @@ export async function recordReview(db: Db, input: ReviewInput, now: string): Pro
     // `memory:rebuild` antes de gravar (D-091).
     const newProofs = derived.proofs.filter(({ reviewLogId }) => reviewLogId === log.id);
 
+    // Conta todas, prática livre inclusive, como a leitura do começo: só serve para ver mudança.
     const changed = sql`(SELECT count(*) FROM review_logs) <> ${counts?.logs ?? 0}
       OR (SELECT count(*) FROM explanation_grades) <> ${counts?.grades ?? 0}
       OR NOT EXISTS (SELECT 1 FROM items WHERE id = ${item.id}

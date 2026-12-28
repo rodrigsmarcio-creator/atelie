@@ -125,7 +125,7 @@ export interface StateSnapshot {
   memory: MemoryItem[]; // itens ativos, sem as armadilhas
   traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
-  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta ofensiva e XP
+  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta XP e, com a livre, a ofensiva
 }
 
 // Notas da Jane para a Explicação, de 0 a 2 por critério.

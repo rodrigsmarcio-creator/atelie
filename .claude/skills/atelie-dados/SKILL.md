@@ -35,7 +35,8 @@ perdeu a possibilidade de o sistema ficar bom.
 
 Leitura nova de `review_logs` que alimenta o Gregor (provas, FSRS, XP, sessão) usa o
 filtro `countedLog` de `queries/history.ts`: a prática livre (`free_practice = 1`) só conta
-para a ofensiva (D-151). Contagem de guarda de lote compara com `COUNTED_LOGS`.
+para a ofensiva (D-151). Guarda de lote que compara a contagem com linhas lidas por
+`selectLogs` usa `COUNTED_LOGS`; a que compara duas contagens, conta todas dos dois lados.
 
 ## `memory_states` e `proofs` são cache
 

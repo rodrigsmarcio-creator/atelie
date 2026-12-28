@@ -2,7 +2,7 @@ import { dueItems, isFreePracticeItem, planSession } from '@atelie/core';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { rebuildMemory } from '../rebuild-memory';
-import { memoryStates, proofs, reviewLogs } from '../schema';
+import { memoryStates, proofs, reviewLogs, skills, subjects } from '../schema';
 import { seedDatabase } from '../seed';
 import { openMigratedDrizzle } from '../test-db';
 import { getFreePractice } from './free-practice';
@@ -41,12 +41,13 @@ const input = (itemId: string, overrides: Partial<ReviewInput> = {}): ReviewInpu
 };
 const refusal = async (data: ReviewInput) => {
   const result = await recordReview(db, data, NOW);
-  return result.status === 'recusada' ? result.code : 'ok';
+  return result.status === 'recusada' ? `${result.code}: ${result.message}` : 'ok';
 };
+const FORA = expect.stringMatching(/^fora_da_pratica_livre: /);
 
 // Um item aberto (o app não corrige: o aluno diz se acertou), elegível no seed.
-async function openItem() {
-  const state = await snapshot();
+async function openItem(now = NOW) {
+  const state = await snapshot(now);
   const item = state.memory.find(
     (m) =>
       m.kind === 'aberta' && m.dimension !== 'explicacao' && isFreePracticeItem(state, m.itemId),
@@ -112,7 +113,31 @@ describe('a prática livre só conta para a ofensiva', () => {
       ...first,
       replayed: true,
     });
-    expect(await refusal({ ...data, freePractice: false })).toBe('tentativa_diferente');
+    expect(await refusal({ ...data, freePractice: false })).toMatch(/^tentativa_diferente: /);
+  });
+
+  test('o reenvio depois de uma tentativa comum do mesmo item devolve a revisão de antes', async () => {
+    const item = await openItem();
+    const data = input(item.itemId, { correct: true });
+    const first = await recordReview(db, data, NOW);
+    const later = '2026-12-15T16:00:00.000Z';
+    await recordReview(db, input(item.itemId, { correct: false, freePractice: false }), later);
+    expect(await recordReview(db, data, later)).toEqual({ ...first, replayed: true });
+  });
+
+  test('num dia sem nenhuma tentativa, a prática livre mantém a ofensiva', async () => {
+    const before = (await getProgress(db, TOMORROW)).streak;
+    expect(before.activeToday).toBe(false);
+    const item = await openItem(TOMORROW);
+    const result = await recordReview(db, input(item.itemId, { correct: true }), TOMORROW);
+    const after = (await getProgress(db, TOMORROW)).streak;
+    expect(after).toEqual({
+      ...before,
+      current: before.current + 1,
+      activeToday: true,
+      best: Math.max(before.best, before.current + 1),
+    });
+    expect(result).toMatchObject({ status: 'ok', outcome: { streak: after, xpGained: 0 } });
   });
 });
 
@@ -136,21 +161,26 @@ describe('o que a prática livre recusa', () => {
 
     expect(
       await refusal(input(explanation?.itemId ?? '', { response: 'texto', followupAnswer: 'r' })),
-    ).toBe('fora_da_pratica_livre');
-    expect(await refusal(input(fresh?.itemId ?? '', { correct: true }))).toBe(
-      'fora_da_pratica_livre',
-    );
-    expect(await refusal(input(due?.itemId ?? '', { correct: true }))).toBe(
-      'fora_da_pratica_livre',
-    );
-    expect(problem).toBeDefined();
-    if (problem !== undefined) {
-      expect(await refusal(input(problem.itemId, { roundId: '01KRODADA00000000000000000' }))).toBe(
-        'campos_do_item',
-      );
-    }
+    ).toEqual(FORA);
+    expect(await refusal(input(fresh?.itemId ?? '', { correct: true }))).toEqual(FORA);
+    expect(await refusal(input(due?.itemId ?? '', { correct: true }))).toEqual(FORA);
+    expect(
+      await refusal(
+        input(problem?.itemId ?? '', { correct: true, roundId: '01KRODADA00000000000000000' }),
+      ),
+    ).toBe('campos_do_item: a prática livre não tem rodada ("round_id")');
     expect(await db.select().from(reviewLogs).where(eq(reviewLogs.freePractice, true))).toEqual([]);
   });
+});
+
+test('matéria arquivada: o item sai da prática livre', async () => {
+  const item = await openItem();
+  const [{ subjectId } = { subjectId: '' }] = await db
+    .select({ subjectId: skills.subjectId })
+    .from(skills)
+    .where(eq(skills.id, item.skillId));
+  await db.update(subjects).set({ archivedAt: NOW }).where(eq(subjects.id, subjectId));
+  expect(await refusal(input(item.itemId, { correct: true }))).toEqual(FORA);
 });
 
 describe('a lista da prática livre', () => {

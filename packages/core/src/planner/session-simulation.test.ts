@@ -462,18 +462,13 @@ describe('seguindo a sessão inteira, com cartões, por 6 semanas', () => {
 describe('a mesma sessão, com a prática livre no dia sem nada (D-151)', () => {
   const practiced = followTheApp(true);
 
+  // O estado não muda por construção (a simulação não põe a prática livre nele, como o banco);
+  // a garantia de que o banco a deixa de fora está em `record-review-free.test.ts`.
   test('a ofensiva não zera nas 6 semanas', () => {
     for (const { day, streak: current } of practiced.days) {
       expect(current, `dia ${day}`).toBe(day + 1);
     }
     expect(practiced.free.length).toBeGreaterThan(0);
-  });
-
-  test('a prática livre não muda as sessões nem o estado do Gregor', () => {
-    expect(practiced.state).toEqual(followed.state);
-    expect(practiced.days.map(({ session }) => session)).toEqual(
-      followed.days.map(({ session }) => session),
-    );
   });
 });
 

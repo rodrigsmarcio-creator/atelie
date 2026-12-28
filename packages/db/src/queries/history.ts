@@ -12,8 +12,8 @@ import { explanationGrades, imports, items, reviewLogs } from '../schema';
  */
 export const countedLog = eq(reviewLogs.freePractice, false);
 
-/** O mesmo filtro em SQL puro, para as contagens das guardas de lote. */
-export const COUNTED_LOGS = sql`(SELECT count(*) FROM review_logs WHERE free_practice = 0)`;
+/** A contagem com o mesmo filtro, para a guarda do `memory:rebuild`, que lê por `selectLogs`. */
+export const COUNTED_LOGS = sql`(SELECT count(*) FROM ${reviewLogs} WHERE ${countedLog})`;
 
 /** A hora das tentativas de prática livre: só a ofensiva as conta (D-151). */
 export const selectFreePractice = (db: Db) =>

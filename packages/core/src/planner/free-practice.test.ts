@@ -5,9 +5,10 @@ import type { StateSnapshot } from '../types';
 import { freePractice, isFreePracticeItem } from './free-practice';
 import { planSession } from './session';
 
-// NOW é 15/12 às 12h em São Paulo. Os itens vencem depois de hoje, e o Ofício está provado:
+// NOW é 15/12 às 12h em São Paulo. Os itens vencem daqui a 10 dias, e o Ofício está provado:
 // a sessão do dia não tem nada (D-151).
-const LATER = '2026-12-20T15:00:00.000Z';
+const LATER = '2026-12-25T15:00:00.000Z'; // 10 dias: intervalo longo
+const SOON = '2026-12-18T15:00:00.000Z'; // 3 dias
 const BEFORE = '2026-12-10T15:00:00.000Z';
 
 function doneState(overrides: Partial<StateSnapshot> = {}): StateSnapshot {
@@ -66,6 +67,22 @@ describe('prática livre (D-151)', () => {
     expect(
       ['a', 'inedito', 'x', 'hoje', 'semcartao', 'z'].filter((id) => isFreePracticeItem(state, id)),
     ).toEqual(['a']);
+  });
+
+  test('perto da revisão, só a dimensão já provada no Ofício', () => {
+    const state = doneState({
+      skills: [makeSkill({ proofs: ['conceitual'] })],
+      memory: [
+        makeItem('provada', { dueAt: SOON, dimension: 'conceitual' }),
+        makeItem('sem-prova', { dueAt: SOON, dimension: 'fluencia' }),
+        makeItem('geral', { dueAt: SOON }),
+        makeItem('longe', { dueAt: LATER, dimension: 'fluencia' }),
+      ],
+      attempts: ['provada', 'sem-prova', 'geral', 'longe'].map((id) => makeAttempt(id, BEFORE)),
+    });
+    expect(
+      ['provada', 'sem-prova', 'geral', 'longe'].filter((id) => isFreePracticeItem(state, id)),
+    ).toEqual(['provada', 'longe']);
   });
 
   test('o que vence mais cedo primeiro, até o limite, com cartões', () => {

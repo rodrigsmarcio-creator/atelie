@@ -151,7 +151,7 @@ export interface StateSnapshot {
   memory: MemoryItem[]; // itens ativos, sem as armadilhas
   traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
-  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta ofensiva e XP
+  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta XP e, com a livre, a ofensiva
 }
 
 // Notas da Jane para a Explicação, de 0 a 2 por critério.
@@ -1010,8 +1010,11 @@ isFreePracticeItem(state, itemId) -> boolean
 - **Quando:** só com os 4 blocos de `session` pulados (D-118: nunca é barreira nem atalho).
   Senão, `available: false` e "a sessão de hoje ainda tem o que fazer".
 - **Itens:** já respondidos antes (nada inédito, nenhum problema novo), sem Explicação, de
-  matéria não arquivada e que não vencem hoje (o que vence é da sessão). Cartões entram. O que
-  vence mais cedo primeiro, até `FREE_PRACTICE_ITEMS` (10, hipótese).
+  matéria não arquivada e que não vencem hoje (o que vence é da sessão). E "já provado ou de
+  intervalo longo": a dimensão do item já tem prova no Ofício, ou a revisão está a
+  `FREE_PRACTICE_MIN_DAYS` dias ou mais (7, hipótese), para a prática não deixar a revisão
+  mais fácil do que o FSRS espera. Cartões entram. O que vence mais cedo primeiro, até
+  `FREE_PRACTICE_ITEMS` (10, hipótese).
 - **O que a resposta muda:** só a ofensiva. O erro não baixa a confiança nem manda ao reforço, a
   resposta não muda a próxima revisão e o acerto não dá XP (D-140). Também não dá prova, não
   conta no acerto de hoje (D-092), na fixação (D-130), na cota de cartões novos (D-120), no

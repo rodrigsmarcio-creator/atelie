@@ -20,21 +20,23 @@ export interface FreePractice {
 
 type Eligible = MemoryItem & { card: NonNullable<MemoryItem['card']> };
 
-// Já respondido (nada inédito), sem Explicação, de matéria não arquivada e sem revisão hoje:
-// o que vence hoje é da sessão.
+// Já respondido (nada inédito), sem Explicação, de matéria não arquivada e sem revisão hoje (o
+// que vence hoje é da sessão). E "já provado ou de intervalo longo" (ATL-224): a dimensão do
+// item já tem prova no Ofício, ou a revisão está a `FREE_PRACTICE_MIN_DAYS` dias ou mais.
 function eligible(state: StateSnapshot): Eligible[] {
-  const skills = new Set(activeSkills(state).map((skill) => skill.id));
+  const skills = new Map(activeSkills(state).map((skill) => [skill.id, skill]));
   const answered = new Set(state.attempts.map((attempt) => attempt.itemId));
   const dayOf = calendarDays(state.timezone);
   const today = dayOf(state.now);
-  return state.memory.filter(
-    (item): item is Eligible =>
-      item.card !== null &&
-      item.dimension !== 'explicacao' &&
-      skills.has(item.skillId) &&
-      answered.has(item.itemId) &&
-      dayOf(item.card.dueAt) > today,
-  );
+  const proven = (item: MemoryItem) =>
+    item.dimension !== null &&
+    (skills.get(item.skillId)?.proofs.some(({ kind }) => kind === item.dimension) ?? false);
+  return state.memory.filter((item): item is Eligible => {
+    if (item.card === null || item.dimension === 'explicacao') return false;
+    if (!skills.has(item.skillId) || !answered.has(item.itemId)) return false;
+    const daysAhead = dayOf(item.card.dueAt) - today;
+    return daysAhead > 0 && (proven(item) || daysAhead >= params.FREE_PRACTICE_MIN_DAYS);
+  });
 }
 
 /** O item pode ser respondido como prática livre (a conferência da gravação). */

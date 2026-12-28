@@ -38,7 +38,9 @@ mais nada, conta para a ofensiva e não muda mais nada (D-140).
    rodízio e fase Aprender ignoram a tentativa sem mudar nenhuma dessas funções. Só a ofensiva
    soma a prática livre de volta (`/api/progress` e a resposta de `POST /api/review`).
 3. **Itens:** já respondidos antes (nada inédito), sem Explicação, de matéria não arquivada,
-   que não vencem hoje (o que vence é da sessão). Ordem: o que vence mais cedo primeiro; até
+   que não vencem hoje (o que vence é da sessão), e "já provados ou de intervalo longo": a
+   dimensão do item já tem prova no Ofício, ou a revisão está a `FREE_PRACTICE_MIN_DAYS` dias
+   ou mais (7, hipótese), para a prática não facilitar a revisão que vem. Ordem: o que vence mais cedo primeiro; até
    `FREE_PRACTICE_ITEMS` (10, hipótese). Cartões entram: a nota não muda o FSRS.
 4. **Quando aparece:** só quando a sessão do dia (a escolhida, ou a do modo pedido) tem os 4
    blocos pulados (D-118: nunca é barreira nem atalho).
