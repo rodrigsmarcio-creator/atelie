@@ -25,6 +25,7 @@ studyList(skill: SkillState, state: StateSnapshot, minutes: number, rng?: Rng) -
 splitByWeight(subjects: SplitSubject[], minutes: number, studyDays: number, { rotation?, chosen? }) -> SubjectSlice[]   // fatia de cada matéria no bloco 2; 0 min = fora hoje, com motivo
 fillSlices(slices: SubjectSlice[], ordered: RankedSkill[]) -> PlacedSkill[]   // o primeiro Ofício de cada matéria na fatia, a sobra em Ofícios inteiros
 mastery(skill: SkillState, now: ISODate) -> { dimensions: 0..5; applicable: 2..5; confidence: 0..1; missing: ProofKind[]; reason: string[] }
+masterySummary(state) -> { overall: MasteryGroup; subjects: (MasteryGroup & { subjectId; archived })[] }   // Ofícios por estado e ⌊100 × provadas ÷ aplicáveis⌋, null sem Ofício (D-148)
 isUnlocked(skill: SkillState, all: SkillState[]) -> boolean
 unlocksCount(skill: SkillState, all: SkillState[]) -> number
 skillStatus(skill: SkillState, all: SkillState[]) -> { status: SkillStatus; reason: string[] }   // all = todas as matérias

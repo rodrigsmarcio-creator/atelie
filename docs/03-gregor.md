@@ -421,6 +421,11 @@ direto, sem passar por Liberado.
 E um marcador à parte, que vale para qualquer estado com prova: **Precisa
 revisar** (seção 3). Ele não muda o estado nem apaga dimensões.
 
+**Domínio geral e por matéria** (D-148): `masterySummary(state) -> { overall, subjects }`
+conta os Ofícios em cada estado e soma as dimensões provadas e as que se aplicam; o domínio é
+⌊100 × provadas ÷ que se aplicam⌋ das somas (o do Ofício, D-041, com os Ofícios juntos),
+`null` sem Ofício. A matéria arquivada aparece marcada e fica fora do geral.
+
 Por que não usar FSRS para o domínio: FSRS mede memória de **itens**; domínio é
 sobre o **Ofício**. Os dois se cruzam na revisão (seção 3), não na cobertura.
 
