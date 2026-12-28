@@ -155,6 +155,6 @@ describe('GET /api/skills/[id]/exercises', () => {
     const [item] = painel.blocks.find(({ kind }) => kind === 'materia_nova')?.items ?? [];
     expect(item).toBeDefined();
     const lista = await ler<Lista>(await pedir(item?.skillId ?? '', '?mode=curta'));
-    expect(lista.minutes).toBe(item.minutes);
+    expect(lista.minutes).toBe(item?.minutes);
   });
 });
