@@ -12,6 +12,7 @@ export {
   type ProofPartKey,
 } from './mastery/proof';
 export { skillStatus } from './mastery/status';
+export { masterySummary, type MasteryGroup, type MasterySummary } from './mastery/summary';
 export { MEMORY_ALGO_VERSION, retrievability, schedule } from './memory/fsrs-adapter';
 export { gradeOf, needsReview } from './memory/review';
 export * from './params';
