@@ -486,8 +486,10 @@ describe('na sessão', () => {
       ...enter,
       trapAnswer('T', day(12), 1, 3),
     ]);
-    // X não vence; B tem 10 vencidos há 9 dias ("Precisa revisar"): 7 cabem no bloco 1.
-    const overdue = Array.from({ length: 10 }, (_, n) =>
+    // X não vence; B tem 40 vencidos há 9 dias ("Precisa revisar"): o bloco 1 fica com 20
+    // (7 do teto, 10 pelos 20 min que o bloco 4 não usa e 3 pelos 6 min que o bloco 2 não usa,
+    // D-150) e o reforço com o resto.
+    const overdue = Array.from({ length: 40 }, (_, n) =>
       makeItem(`b${n}`, { skillId: 'B', dueAt: day(4) }),
     );
     const state = {
@@ -497,10 +499,10 @@ describe('na sessão', () => {
     };
     expect(state.skills[0]?.errors).toEqual([]);
     const [review, , reinforcement] = blocksOf(state);
-    expect(review?.items.map((item) => [item.skillId, item.itemIds.length])).toEqual([['B', 7]]);
+    expect(review?.items.map((item) => [item.skillId, item.itemIds.length])).toEqual([['B', 20]]);
     expect(reinforcement?.items.map((item) => [item.skillId, item.itemIds.length])).toEqual([
       ['A', 1],
-      ['B', 3],
+      ['B', 14],
     ]);
     expect(reinforcement?.items[0]).toMatchObject({
       itemIds: ['X'],

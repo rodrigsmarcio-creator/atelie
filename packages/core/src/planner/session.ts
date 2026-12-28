@@ -453,6 +453,7 @@ interface Built {
   blocks: SessionBlock[];
   waiting: WaitingSkill[];
   slices: SubjectSlice[];
+  reviewLeft: number; // exercícios vencidos que ficaram fora dos blocos 1 e 3, pelos tetos deles
 }
 
 /**
@@ -498,12 +499,13 @@ function buildSession(
       .flatMap((queue) => queue.dueExercises.map(({ itemId }) => itemId))
       .filter((id) => !planned.has(id)),
   );
+  const reviewOrder = orderReview(
+    withoutDue(reviewQueues, new Set([...planned, ...dueHeld])),
+    newMaterial.map((entry) => entry.skill),
+  );
   const review = withReason(
     planPractice(
-      orderReview(
-        withoutDue(reviewQueues, new Set([...planned, ...dueHeld])),
-        newMaterial.map((entry) => entry.skill),
-      ),
+      reviewOrder,
       {
         kind: 'revisao_previa',
         ceiling: ceilings.revisao_previa,
@@ -551,6 +553,11 @@ function buildSession(
           `${reinforcementCeiling} dos ${reviews} min de revisões, os que as vencidas do bloco 1 não usaram`,
         ]);
   };
+  // Vencidos que nem o bloco 1 nem o reforço trazem hoje (D-150).
+  const inReinforcement = new Set(reinforcementBlock.items.flatMap((item) => item.itemIds));
+  const reviewLeft = reviewOrder
+    .flatMap(({ itemIds }) => itemIds)
+    .filter((id) => !used.has(id) && !inReinforcement.has(id)).length;
   const reinforcement = withReason(
     afterReview(reinforcementBlock),
     // O vencido que o teto já tirou do bloco 1 tem o motivo lá.
@@ -619,7 +626,9 @@ function buildSession(
     studyReason(newMaterial.length, waiting.length, resting),
   );
 
-  if (custom === null) return { blocks: [review, study, reinforcement, cards], waiting, slices };
+  if (custom === null) {
+    return { blocks: [review, study, reinforcement, cards], waiting, slices, reviewLeft };
+  }
   // Método com 0 min no plano escolhido: o bloco é pulado com o motivo.
   const outside = (block: SessionBlock, chosen: number, method: string): SessionBlock =>
     chosen > 0 ? block : makeBlock(block.kind, [], [`fora do plano escolhido: 0 min de ${method}`]);
@@ -632,6 +641,7 @@ function buildSession(
     ],
     waiting,
     slices,
+    reviewLeft,
   };
 }
 
@@ -659,6 +669,120 @@ function daySession(
   };
 }
 
+interface ReviewShift {
+  ceilings: Ceilings;
+  fromSpare: number; // minutos que sobravam nos blocos 3 e 4
+  fromStudySpare: number; // minutos que o bloco 2 não usou
+  fromNew: number; // minutos tirados da matéria nova, depois dos que o bloco 2 não usou
+  left: number; // vencidos que não cabiam nos blocos 1 e 3
+}
+
+/**
+ * A fila de revisões (D-150, ATL-239): quando sobram exercícios vencidos fora dos blocos 1 e 3,
+ * o bloco 1 ganha primeiro o tempo que os blocos 3 e 4 não usaram e, se ainda faltar, até
+ * `maxFromNew` minutos do bloco 2: os que ele não usou e, depois, os da matéria nova, sem descer
+ * o teto abaixo do mínimo das matérias que entraram hoje. Os blocos 3 e 4 ficam com o que já
+ * usavam: a sessão não passa do total do modo. `null` quando não sobra vencido.
+ */
+function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewShift | null {
+  const [review, study, reinforcement, cards] = probe.blocks;
+  if (
+    review === undefined ||
+    study === undefined ||
+    reinforcement === undefined ||
+    cards === undefined
+  ) {
+    return null;
+  }
+  // O minuto que o bloco 1 não usou (o teto ímpar não fecha em exercícios de 2 min) já conta.
+  const idle = base.revisao_previa - review.minutes;
+  const need = Math.max(0, probe.reviewLeft * params.MIN_PER_MINI - idle);
+  if (need === 0) return null;
+  // Os blocos 3 e 4 nunca passam do teto: a sobra não é negativa.
+  const spare = Math.floor(base.reforco - reinforcement.minutes + (base.cartoes - cards.minutes));
+  const fromSpare = Math.min(need, spare);
+  // Do bloco 2, até `maxFromNew` e sem descer o teto abaixo do mínimo das matérias que entraram
+  // hoje: primeiro o que ele não usou, depois a matéria nova. `recommendedSession` ainda confere
+  // que o bloco 2 ficou com as mesmas matérias.
+  const entered = probe.slices.filter((slice) => slice.minutes > 0).length;
+  const floor = base.materia_nova - entered * params.SUBJECT_MIN_MINUTES;
+  const fromBlock2 = Math.max(0, Math.min(need - fromSpare, maxFromNew, floor));
+  const fromStudySpare = Math.min(fromBlock2, base.materia_nova - study.minutes);
+  const fromNew = fromBlock2 - fromStudySpare;
+  const gain = fromStudySpare + fromSpare + fromNew;
+  if (gain === 0) return null;
+  return {
+    ceilings: {
+      revisao_previa: base.revisao_previa + gain,
+      materia_nova: base.materia_nova - fromStudySpare - fromNew,
+      reforco: reinforcement.minutes,
+      cartoes: cards.minutes,
+    },
+    fromStudySpare,
+    fromSpare,
+    fromNew,
+    left: probe.reviewLeft,
+  };
+}
+
+// O motivo diz quando a regra da fila de revisões agiu, e de onde vieram os minutos.
+function withReviewReasons(
+  built: Built,
+  { ceilings, fromStudySpare, fromSpare, fromNew, left }: ReviewShift,
+  base: Ceilings,
+): Built {
+  const [review, study, reinforcement, cards] = built.blocks;
+  if (
+    review === undefined ||
+    study === undefined ||
+    reinforcement === undefined ||
+    cards === undefined
+  ) {
+    return built;
+  }
+  // O bloco que ficou com 0 min e tinha o que fazer diz para onde foi o tempo, em vez de
+  // "bloco de 0 min"; o que não tinha nada mantém esse motivo.
+  const ceded = (block: SessionBlock, kind: 'reforco' | 'cartoes'): SessionBlock =>
+    block.skipped && ceilings[kind] === 0 && block.reason[0]?.startsWith('o bloco de 0 min')
+      ? makeBlock(
+          kind,
+          [],
+          [
+            base[kind] === 1
+              ? 'o 1 min do bloco foi para a fila de revisões do bloco 1'
+              : `os ${base[kind]} min do bloco foram para a fila de revisões do bloco 1`,
+          ],
+        )
+      : block;
+  const lines = [
+    `fila de revisões: ${plural(left, 'exercício vencido não cabia', 'exercícios vencidos não cabiam')} nos blocos 1 e 3`,
+    ...(fromSpare > 0 ? [`+${fromSpare} min que sobravam nos blocos 3 e 4`] : []),
+    ...(fromStudySpare > 0 ? [`+${fromStudySpare} min que o bloco 2 não usou`] : []),
+    ...(fromNew > 0 ? [`+${fromNew} min da matéria nova`] : []),
+  ];
+  return {
+    ...built,
+    blocks: [
+      withReason(review, lines),
+      fromStudySpare + fromNew > 0
+        ? withReason(study, [`${fromStudySpare + fromNew} min para a fila de revisões do bloco 1`])
+        : study,
+      ceded(reinforcement, 'reforco'),
+      ceded(cards, 'cartoes'),
+    ],
+  };
+}
+
+// As mesmas matérias entram no bloco 2, na mesma ordem e pela mesma razão.
+const sameSlices = (a: readonly SubjectSlice[], b: readonly SubjectSlice[]): boolean => {
+  const entering = (slices: readonly SubjectSlice[]) =>
+    slices
+      .filter((slice) => slice.minutes > 0)
+      .map((slice) => `${slice.subjectId}:${slice.rotation}`)
+      .join(',');
+  return entering(a) === entering(b);
+};
+
 // A sessão do modo, com o plano recomendado lido dela (D-127).
 function recommendedSession(
   state: StateSnapshot,
@@ -666,8 +790,18 @@ function recommendedSession(
   rng?: Rng,
   fixation: Fixation = fixationOf(state),
 ): DaySession {
-  const ceilings = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
-  const built = buildSession(state, ceilings, null, rng, fixation);
+  const base = mode === 'completa' ? params.BLOCK_MINUTES_FULL : params.BLOCK_MINUTES_SHORT;
+  const probe = buildSession(state, base, null, rng, fixation);
+  const withShift = (shift: ReviewShift) =>
+    withReviewReasons(buildSession(state, shift.ceilings, null, rng, fixation), shift, base);
+  const shift = reviewShift(base, probe, params.REVIEW_FROM_NEW_MAX[mode]);
+  let built = shift === null ? probe : withShift(shift);
+  // Com o teto menor, o rodízio pode trocar quem entra no bloco 2: então a fila fica só com a
+  // sobra dos blocos 3 e 4, e o bloco 2 segue igual (D-150).
+  if (shift !== null && !sameSlices(probe.slices, built.slices)) {
+    const spareOnly = reviewShift(base, probe, 0);
+    built = spareOnly === null ? probe : withShift(spareOnly);
+  }
   return daySession(
     state,
     mode,
@@ -742,4 +876,76 @@ export function planSession(
  */
 export function recommendPlan(state: StateSnapshot, mode: SessionMode): StudyPlan {
   return recommendedSession(state, mode).plan;
+}
+
+/** A lista de exercícios de um Ofício aberto pela Fila de hoje (ATL-242, D-142, D-147). */
+export interface SkillExercises {
+  skillId: ULID;
+  inSession: boolean; // está no bloco 2 da sessão: a mesma lista dela
+  minutes: number; // do Ofício hoje: a fatia do bloco 2 ou, fora dele, `estimatedMinutes`
+  learnMinutes: number; // a fase Aprender, dentro de `minutes`
+  exercises: PlannedExercise[];
+  reason: string[];
+}
+
+/**
+ * Os exercícios de um Ofício, para a tela abrir qualquer um (ATL-232). No bloco 2 de `session`,
+ * a lista dele, igual à sessão. Fora dele, a mesma regra com os minutos do Ofício (D-142) e a
+ * fase Aprender do bloco 2, sem os itens que os outros blocos da sessão já trazem e com o teto
+ * de Fluência do dia contando esses itens (D-122): a lista não repete nem empurra o 7º de
+ * Fluência. `session` é a de hoje, do mesmo `state`; quem chama confere se o Ofício existe e
+ * está disponível. A lista muda a cada resposta: a tela pede de novo.
+ */
+export function skillExercises(
+  state: StateSnapshot,
+  skill: SkillState,
+  session: DaySession,
+): SkillExercises {
+  const planned = session.blocks
+    .find((block) => block.kind === 'materia_nova')
+    ?.items.find((item) => item.skillId === skill.id);
+  if (planned !== undefined) {
+    return {
+      skillId: skill.id,
+      inSession: true,
+      minutes: planned.minutes,
+      learnMinutes: planned.learnMinutes,
+      exercises: planned.exercises,
+      reason: ['no bloco 2 de hoje: a lista da sessão', ...planned.reason],
+    };
+  }
+
+  const minutes = skill.estimatedMinutes;
+  const tried = state.attempts.some((attempt) => attempt.skillId === skill.id);
+  const learning = planLearning(
+    skill.hasStudy,
+    triedBeforeToday(state).has(skill.id),
+    tried,
+    minutes,
+  );
+  const list = studyList(skill, state, minutes - learning.learnMinutes);
+  const used = new Set(session.blocks.flatMap((block) => block.items.flatMap((i) => i.itemIds)));
+  const free = list.exercises.filter((exercise) => !used.has(exercise.itemId));
+  const held = overFluencyCap(
+    state,
+    used,
+    free.map((exercise) => exercise.itemId),
+  );
+  const repeated = list.exercises.length - free.length;
+  return {
+    skillId: skill.id,
+    inSession: false,
+    minutes,
+    learnMinutes: learning.learnMinutes,
+    exercises: free.filter((exercise) => !held.has(exercise.itemId)),
+    reason: [
+      `fora do bloco 2 de hoje: ${minutes} min, o tempo estimado do Ofício`,
+      ...learning.reason,
+      ...list.reason,
+      ...(repeated > 0
+        ? [`${plural(repeated, 'exercício já está', 'exercícios já estão')} em outro bloco de hoje`]
+        : []),
+      ...heldReason(state, [...held]),
+    ],
+  };
 }
