@@ -23,8 +23,8 @@ com login faz parte do MVP (D-035).
 | 2 | Regras de Negócio | ATL-4 | Docs e decisão do deploy (ATL-13), regras do Gregor fechadas (ATL-14), kit visual das 3 paletas (ATL-15), protótipo aprovado (ATL-16) e revisão final (ATL-17) | Opus nas regras, Sonnet no visual, Haiku na revisão | O repositório existir (ATL-18) |
 | 3 | Infra e Deploy | ATL-6 | Hospedagem gratuita e login, banco, importação de JSON, seed, base do app web, rotas da API, deploy automático e backup | Opus no banco, no login e na hospedagem; Sonnet no resto | ATL-13 (decisão do deploy); base do app depois do kit visual (ATL-15) |
 | 4 | Gregor | ATL-7 | O motor em `packages/core`: domínio por 5 dimensões, desbloqueio, FSRS, sessão do dia em 4 blocos, ofensiva e XP | Opus | ATL-14 (A-006 e A-008) |
-| 5 | Painel | ATL-8 | Sessão do dia com botão Começar, ofensiva, nível e XP, revisões vencidas, mini evolução | Sonnet | Protótipo (ATL-16), base do app (ATL-26) e rotas (ATL-27) |
-| 6 | Praticar | ATL-9 | Fila de hoje, modal de prova e cartões; fecha o primeiro ciclo completo com o Painel | Sonnet (Opus em `/api/review`) | ATL-16, ATL-26 e ATL-27 |
+| 5 | Praticar | ATL-9 | Fila de hoje, modal de prova e cartões; fecha o primeiro ciclo completo com o Painel | Sonnet (Opus em `/api/review`) | ATL-16, ATL-26 e ATL-27 |
+| 6 | Painel | ATL-8 | Sessão do dia com botão Começar, ofensiva, nível e XP, revisões vencidas, mini evolução | Sonnet | Protótipo (ATL-16), base do app (ATL-26), rotas (ATL-27 e ATL-232) e o Praticar, porque o Começar abre o modal de prova |
 | 7 | Biblioteca | ATL-10 | Tela Importar (`.json` pelo validador, `.md` guardado) e Materiais | Sonnet | Rota `/api/import` (ATL-27) |
 | 8 | Ficha | ATL-11 | Resumo (nível, XP, ofensiva, domínio por matéria) e Árvore de Ofícios simples | Sonnet (Opus nos estados) | Primeiro ciclo (Painel + Praticar) |
 | 9 | Planejar | ATL-12 | Google Agenda: conectar, ver a semana e criar um evento por sessão do dia | Sonnet (Opus se o OAuth travar) | Deploy automático (ATL-29) |
@@ -33,7 +33,7 @@ Riscos que seguem valendo:
 
 - Ficar "ajustando o schema" por semanas. Fecha o schema v1 e depois é
   migration.
-- Dois épicos (Painel e Praticar) formam o primeiro ciclo completo: abrir o
+- Dois épicos (Praticar e Painel) formam o primeiro ciclo completo: abrir o
   app, clicar Começar, fazer uma prova, ver a prova acender, o XP subir, a
   ofensiva contar e a próxima revisão agendada. Usar por duas semanas.
 
