@@ -52,6 +52,36 @@ existe só pela API, até o Praticar ganhar o botão.
 números novos (o "hash do plano"): ele muda aqui e no #67. Quem entrar depois precisa só
 recalcular esse valor; peça isso numa sessão, que é rápido.
 
+### ATL-231 · Limpeza do código da rodada 5 (pronto, 1 PR)
+
+[#69](https://github.com/rodrigsmarcio-creator/atelie/pull/69). Só arrumação: tirei código
+repetido, separei partes que faziam duas coisas e acrescentei os testes que faltavam. Nada
+muda para você na tela nem nos comandos.
+
+### Conferência final: tudo junto
+
+Juntei os 8 PRs numa branch de teste (apagada depois, sem push): 1851 testes passam, lint e
+tipos ok. Os conflitos que aparecem ao juntar são estes, todos pequenos:
+
+- `docs/06-decisoes.md`, `docs/01-arquitetura.md` e a skill do Gregor: linhas novas no mesmo
+  lugar. Manter todas.
+- `packages/core/src/index.ts` (#69 com #63): manter as duas mudanças.
+- `packages/db/src/queries/progress.ts` (#68 com #65): juntar o domínio por matéria do #65 com
+  a prática livre do #68 na ofensiva.
+- `plans.test.ts`: o valor fixo do "hash do plano" muda com cada número novo. Com tudo junto,
+  ele é `c879a818b157bae3c2d48a5dd31f07d4f8acab44a7fffa88d9cc53cb2948de6c`.
+
+### Ordem de merge sugerida
+
+1. #62 (ATL-240), depois #63 (ATL-241) e #64 (ATL-242), que saem dele.
+2. #65 (ATL-243) e #66 (ATL-244).
+3. #67 (ATL-239).
+4. #68 (ATL-224).
+5. #69 (ATL-231).
+
+Depois de cada merge, peça numa sessão o rebase do próximo: os conflitos acima são de
+encaixe, não de regra.
+
 ## 2. Decisões que tomei (todas PROVISÓRIAS, em `docs/06-decisoes.md`)
 
 Revise primeiro:
@@ -77,7 +107,9 @@ As outras: D-145 (o Ofício aberto tem rota própria) e D-149 (busca por lista d
 
 ## 3. O que travou
 
-Nada até agora.
+Nada travou. Uma observação: o ticket do ATL-224 pedia medir "quantos dias até a ofensiva
+zerar se você pedir à Jane a cada N dias". Com a prática livre, a ofensiva deixou de depender
+de quando a Jane corrige, então essa medida ficou sem sentido; expliquei isso na D-151.
 
 ## 4. Como testar
 
@@ -93,6 +125,9 @@ Nada até agora.
     fica maior e o motivo diz "fila de revisões" e de onde vieram os minutos.
 
 ## 5. Riscos e o que não consegui verificar
+
+- Não rodei nada no seu PC nem no `data/atelie.db`, e nenhuma tela foi tocada.
+- As simulações usam um aluno artificial; elas mostram tendência, não o uso real.
 
 - No ATL-242, não consegui montar um teste que mostre a diferença entre usar a hora do
   plano gravado e a hora do pedido: no seed, a sessão não muda de hora em hora.
