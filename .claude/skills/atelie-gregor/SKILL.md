@@ -17,7 +17,7 @@ Jira (chave `ATL`) diz qual regra mudar; siga `docs/11-esteira.md`.
 ## Contrato
 
 ```ts
-planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices, { subjectId, text } sem o nome da matéria (D-128, D-138)
+planSession(state: StateSnapshot, plan: 'completa' | 'curta' | CustomPlan, rng?: Rng) -> DaySession   // CustomPlan: o plano do aluno, ajustado com motivo, nunca recusado; avisos em notices, { subjectId, text } sem o nome da matéria (D-128, D-138); no recomendado, o bloco 1 ganha a sobra dos blocos 3 e 4 e até REVIEW_FROM_NEW_MAX min do bloco 2 (nunca abaixo do mínimo das matérias que entraram; se o rodízio mudaria, só a sobra), quando sobram vencidos fora dos blocos 1 e 3 (D-150)
 recommendPlan(state: StateSnapshot, mode: 'completa' | 'curta') -> StudyPlan   // a sessão do modo como escolhas: minutos reais por matéria e método (D-127)
 problemRound(skill: SkillState, state: StateSnapshot, rng?: Rng) -> { roundId: ULID | null; itemIds: ULID[]; answered: number; reason: string[] }   // retoma a rodada começada; null = nova
 contentNeeds(state: StateSnapshot) -> ContentNeed[]   // o que pedir à Jane: candidatos com dimensão sem conteúdo, aguardando ou não; não muda a sessão (D-136)
@@ -141,7 +141,8 @@ erro recente.
 4 blocos fixos, nesta ordem: revisão pré-matéria com mini exercícios (10–15
 min), matéria nova (40–50), reforço em pontos fracos (20–30), cartões (15–20).
 Modos Completa (15/50/30/20, teto) e Curta (8/25/15/10). Bloco vazio é pulado,
-com motivo; o tempo não é redistribuído. O bloco 2 é dividido pelo peso das matérias com Ofício
+com motivo; o tempo não é redistribuído, salvo no plano personalizado (D-129) e na fila de
+revisões do recomendado (D-150, na linha de planSession), que pode levar o bloco 1 além da faixa. O bloco 2 é dividido pelo peso das matérias com Ofício
 para hoje (`planner/split.ts`, D-123): fatia mínima `SUBJECT_MIN_MINUTES` (10), presa e redividida
 até ninguém ficar abaixo; com mais matérias que vagas (5 na Completa, 2 na Curta), rodízio por dia
 de estudo, que passa adiante quem não tem Ofício hoje e mantém quem já começou hoje; peso 0 só
