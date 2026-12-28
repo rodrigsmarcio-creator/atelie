@@ -6,6 +6,8 @@ import type {
   ISODate,
   MemoryItem,
   ProofKind,
+  ReviewHistory,
+  ReviewHistoryEntry,
   Rng,
   SkillState,
   StateSnapshot,
@@ -157,4 +159,28 @@ export function withAnswer(state: StateSnapshot, attempt: Attempt): StateSnapsho
     traps: state.traps.map(next),
     attempts: [...state.attempts, attempt],
   };
+}
+
+/**
+ * Histórico de um Ofício para os testes de prova: o ID da tentativa é a posição dela (t1, t2...),
+ * e cada uma usa um item próprio. O padrão é um acerto rápido e sem raciocínio, sem prova nenhuma.
+ */
+export function makeHistory(...attempts: Partial<ReviewHistoryEntry>[]): ReviewHistory {
+  return attempts.map((attempt, i) => ({
+    reviewLogId: `t${i + 1}`,
+    itemId: `item${i + 1}`,
+    at: '2026-12-10T15:00:00.000Z',
+    correct: true,
+    viewedSolution: false,
+    answerMs: 1000,
+    reasoningChars: 0,
+    roundId: null,
+    kind: 'multipla_escolha',
+    dimension: null,
+    evidence: null,
+    category: null,
+    expectedSeconds: null,
+    rubric: null,
+    ...attempt,
+  }));
 }

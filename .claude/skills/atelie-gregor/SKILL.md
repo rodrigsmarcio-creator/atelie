@@ -35,6 +35,7 @@ retrievability(card: MemoryCard, now: ISODate, timezone: string) -> 0..1
 gradeOf(attempt) -> Grade | null   // aplica o teto do cartão; null = não agenda revisão
 needsReview(skill: SkillState, memory: MemoryItem[], now: ISODate, timezone: string) -> boolean
 evaluateProofs(skill: SkillState, history: ReviewHistory, now: ISODate, timezone: string) -> EarnedProof[]   // { kind, reviewLogId }
+proofProgress(skill, history: ReviewHistory, now: ISODate, timezone: string) -> DimensionProgress[]   // barras do Praticar: as partes (done, needed) de cada critério que falta, a mesma conta da prova (D-146)
 streak(attempts: Attempt[], now: ISODate, timezone: string) -> { current: number; best: number; activeToday: boolean }
 xpOf(attempt: Attempt, repeated?: boolean) -> number   // repeated: o item já foi acertado no dia
 totalXp(attempts: Attempt[], now: ISODate, timezone: string) -> number   // posterior a now não conta
