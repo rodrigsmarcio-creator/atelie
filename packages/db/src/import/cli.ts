@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { plural } from '@atelie/core';
 import { createDb, type Db } from '../client';
 import { readDatabaseEnv } from '../migrate';
 import { messageOf } from '../rebuild-memory';
@@ -34,8 +35,6 @@ async function openFromEnv(env: CliIo['env']): Promise<CliDatabase> {
 
 const formatIssue = (label: string, issue: CheckIssue) =>
   `${label}  ${issue.path === '' ? '(arquivo)' : issue.path}: ${issue.message}`;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // Devolve o código de saída: 0 deu certo, 1 o arquivo ou o ambiente falhou, 2 uso errado.
 export async function runCli(args: readonly string[], io: CliIo): Promise<number> {

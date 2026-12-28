@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createDb } from './client';
-import { runExportCli, type ExportCliIo } from './export-grades';
+import { runExportCli } from './export-grades';
+import type { ImportsCliIo } from './imports-cli';
 import { parseImportFile } from './import';
 import { setSetting } from './queries/settings';
 import { baseRows, insertRow, openMigratedDrizzle, type Row } from './test-db';
@@ -55,7 +56,7 @@ const addLog = (id: string, at: string, row: Row = {}) =>
     ...row,
   });
 
-async function run(args: string[] = [], overrides: Partial<ExportCliIo> = {}) {
+async function run(args: string[] = [], overrides: Partial<ImportsCliIo> = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runExportCli(args, {

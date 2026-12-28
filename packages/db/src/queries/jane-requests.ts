@@ -1,4 +1,12 @@
-import { contentNeeds, type ContentNeed, type ISODate, type ProofKind } from '@atelie/core';
+import {
+  contentNeeds,
+  DIMENSION_NAMES,
+  plural,
+  type ContentNeed,
+  type ISODate,
+  type ProofKind,
+  type StateSnapshot,
+} from '@atelie/core';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../client';
 import { explanationGrades, items, reviewLogs, skills, subjects } from '../schema';
@@ -71,7 +79,6 @@ export interface JaneRequests {
   prompt: string | null;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const listed = (parts: readonly string[]) =>
   parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
 
@@ -80,13 +87,13 @@ const RUN_PENDING = 'Rode `pnpm jane:pending` na pasta do Ateliê no PC';
 const GRADE_STEP = 'dê as notas pelo arquivo de Explicações pendentes';
 const CONTENT_STEP = 'gere o arquivo pela skill atelie-conteudo';
 
-// O que gerar para cada dimensão, nas palavras do pedido.
+// O que gerar para cada dimensão, nas palavras do pedido; os nomes vêm do Gregor.
 const WHAT: Record<ProofKind, string> = {
-  conceitual: 'exercícios de Compreensão conceitual',
-  fluencia: 'exercícios de Fluência procedimental',
+  conceitual: `exercícios de ${DIMENSION_NAMES.conceitual}`,
+  fluencia: `exercícios de ${DIMENSION_NAMES.fluencia}`,
   problemas: 'problemas novos',
-  autonomia: 'exercícios gerais (para a Autonomia)',
-  explicacao: 'exercícios de Explicação',
+  autonomia: `exercícios gerais (para a ${DIMENSION_NAMES.autonomia})`,
+  explicacao: `exercícios de ${DIMENSION_NAMES.explicacao}`,
 };
 
 const whatOf = (needs: ContentNeed['needs']) =>
@@ -165,22 +172,19 @@ function allInOne(requests: readonly JaneRequest[]): string | null {
 }
 
 /**
- * Os avisos de hoje: as Explicações primeiro (corrigir é rápido e destrava logo), depois um por
- * Ofício com dimensão sem conteúdo, na ordem de `contentNeeds`: os aguardando primeiro (D-136).
- * A Explicação que espera a nota entra no primeiro aviso, contada pelo critério do
- * `grades:export`, com as de matéria arquivada. A lista não é filtrada pelo plano escolhido do
- * dia: falta conteúdo de qualquer jeito.
+ * Os avisos de hoje, sem banco: as Explicações primeiro (corrigir é rápido e destrava logo),
+ * depois um por Ofício com dimensão sem conteúdo, na ordem de `contentNeeds`: os aguardando
+ * primeiro (D-136). `pendingCount` são as Explicações que esperam a nota, contadas pelo
+ * critério do `grades:export`, com as de matéria arquivada. A lista não é filtrada pelo plano
+ * escolhido do dia: falta conteúdo de qualquer jeito.
  */
-export async function getJaneRequests(db: Db, now: ISODate): Promise<JaneRequests> {
-  const state = await getStateSnapshot(db, now, await getTimezone(db));
-  const [explanations, subjectRows] = await Promise.all([
-    pendingExplanations(db),
-    db.select({ id: subjects.id, name: subjects.name }).from(subjects),
-  ]);
-  const subjectNames = new Map(subjectRows.map(({ id, name }) => [id, name]));
+export function janeRequestsOf(
+  state: StateSnapshot,
+  pendingCount: number,
+  subjectNames: ReadonlyMap<string, string>,
+): JaneRequests {
   const skillsById = new Map(state.skills.map((skill) => [skill.id, skill]));
-  const requests: JaneRequest[] =
-    explanations.length > 0 ? [explanationsRequest(explanations.length)] : [];
+  const requests: JaneRequest[] = pendingCount > 0 ? [explanationsRequest(pendingCount)] : [];
   for (const need of contentNeeds(state)) {
     const skill = skillsById.get(need.skillId);
     const subjectName = skill === undefined ? undefined : subjectNames.get(skill.subjectId);
@@ -189,4 +193,18 @@ export async function getJaneRequests(db: Db, now: ISODate): Promise<JaneRequest
     requests.push(contentRequest(need, skill, subjectName));
   }
   return { requests, prompt: allInOne(requests) };
+}
+
+/** Os avisos de agora (`janeRequestsOf`), lidos do banco. */
+export async function getJaneRequests(db: Db, now: ISODate): Promise<JaneRequests> {
+  const state = await getStateSnapshot(db, now, await getTimezone(db));
+  const [explanations, subjectRows] = await Promise.all([
+    pendingExplanations(db),
+    db.select({ id: subjects.id, name: subjects.name }).from(subjects),
+  ]);
+  return janeRequestsOf(
+    state,
+    explanations.length,
+    new Map(subjectRows.map(({ id, name }) => [id, name])),
+  );
 }

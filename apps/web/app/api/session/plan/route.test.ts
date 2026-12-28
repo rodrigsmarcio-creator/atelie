@@ -153,6 +153,18 @@ test.each([
   ['texto no lugar de número', { minutes: '30' }, 400, 'entrada_invalida'],
   ['modo que não existe', { mode: 'longa' }, 400, 'entrada_invalida'],
   ['matéria sem ID', { subjects: [{ minutes: 5 }] }, 400, 'entrada_invalida'],
+  [
+    '101 matérias',
+    { subjects: Array.from({ length: 101 }, (_, i) => ({ subjectId: `m${i}` })) },
+    400,
+    'entrada_invalida',
+  ],
+  [
+    'subjectId com 101 caracteres',
+    { subjects: [{ subjectId: 'x'.repeat(101) }] },
+    400,
+    'entrada_invalida',
+  ],
   ['número infinito', '{"minutes":1e999}', 400, 'entrada_invalida'],
   ['JSON ruim', '{"minutes":', 400, 'json_invalido'],
 ])('recusa %s sem gravar nada', async (_nome, corpo, status, erro) => {
@@ -161,6 +173,16 @@ test.each([
   expect(await codigo(resposta)).toBe(erro);
   expect(await escolhaGravada()).toHaveLength(0);
   expect((await db.$client.execute('SELECT 1 FROM plans')).rows).toHaveLength(0);
+});
+
+test('no limite, 100 matérias e subjectId de 100 caracteres passam e viram aviso', async () => {
+  const longo = 'x'.repeat(100);
+  const cem = Array.from({ length: 99 }, (_, i) => ({ subjectId: `m${i}` }));
+  const resposta = await escolher({ subjects: [...cem, { subjectId: longo }] });
+  expect(resposta.status).toBe(200);
+  const sessao = (await resposta.json()) as Sessao;
+  expect(sessao.notices).toContainEqual({ subjectId: longo, text: 'não existe, sai do plano' });
+  expect(await escolhaGravada()).toHaveLength(1);
 });
 
 test('recusa outra origem e outro tipo de conteúdo, sem gravar', async () => {

@@ -2,8 +2,10 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { runExportCli, type ExportCliIo } from './export-grades';
+import { runExportCli } from './export-grades';
+import type { ImportsCliIo } from './imports-cli';
 import { parseImportFile } from './import';
+import { subjectSchema } from './import/schema';
 import { runJanePendingCli } from './jane-pending';
 import { seedDatabase } from './seed';
 import { baseRows, insertRow, openMigratedDrizzle } from './test-db';
@@ -33,7 +35,7 @@ afterEach(async () => {
 async function run(
   cli: typeof runJanePendingCli = runJanePendingCli,
   args: string[] = [],
-  overrides: Partial<ExportCliIo> = {},
+  overrides: Partial<ImportsCliIo> = {},
 ) {
   const out: string[] = [];
   const err: string[] = [];
@@ -113,6 +115,8 @@ test('mostra os avisos e o texto do Duet, e grava um grupo por arquivo de conte�
   // Os campos que o arquivo de conteúdo repete; o vazio não vem como null.
   expect(files[0]?.subject).toMatchObject({ id: CAL, name: 'Cálculo I' });
   expect(Object.values(files[0]?.subject ?? {})).not.toContain(null);
+  // O `subject` passa no arquivo de conteúdo: a Jane o copia como está.
+  for (const { subject } of files) expect(subjectSchema.parse(subject)).toEqual(subject);
   expect(files[0]?.skills[0]).toEqual({
     skill_id: CAL2,
     skill_name: 'Regra do produto e do quociente',
