@@ -194,6 +194,7 @@ tire `-H 127.0.0.1` dos scripts de `apps/web/package.json`.
 | Rota | O que faz |
 |---|---|
 | `GET /api/skills?subject=` | matérias e Ofícios com domínio, estado e motivos; sem paginação, porque a Árvore desenha todos |
+| `GET /api/skills/[id]` | o Ofício aberto: `study` (`explanation`, `recommendations` com `materialId`, o `material` resolvido ou `null` se foi apagado, `pageFrom`, `pageTo`, `note`; `guidance`; `faq`) e `materials` ligados, com páginas; sem o texto guardado do material. 404 `oficio_inexistente`; só lê (D-145) |
 | `GET /api/items?skill=&kind=&limit=&cursor=` | itens por ID, 50 por página, até 100 |
 | `GET /api/items?due=true` | os vencidos, na ordem do Gregor, com o `total`; sem cursor, porque a lista encolhe a cada resposta |
 | `GET /api/progress` | XP, nível e ofensiva |
