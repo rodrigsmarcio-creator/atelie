@@ -16,15 +16,7 @@ const materialFields = {
   pages: materials.pages,
 };
 
-type MaterialRow = {
-  id: string;
-  kind: (typeof materials.$inferSelect)['kind'];
-  title: string;
-  author: string | null;
-  path: string | null;
-  url: string | null;
-  pages: number | null;
-};
+type MaterialRow = Pick<typeof materials.$inferSelect, keyof typeof materialFields>;
 
 /**
  * O Ofício com o estudo e os materiais, ou `undefined` se ele não existe. A recomendação
@@ -86,5 +78,3 @@ export async function getSkillDetail(db: Db, skillId: string) {
     materials: linked,
   };
 }
-
-export type SkillDetail = NonNullable<Awaited<ReturnType<typeof getSkillDetail>>>;
