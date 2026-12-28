@@ -1,4 +1,3 @@
-import { readdirSync } from 'node:fs';
 import { openMigratedDrizzle } from '@atelie/db/testing';
 import type { Db } from '@atelie/db';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -17,13 +16,19 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-type Rota = (request: Request) => Promise<Response>;
-// Lidas da pasta: rota nova entra sozinha nesta conferência.
-const pastas = readdirSync(new URL('.', import.meta.url), { withFileTypes: true })
-  .filter((entrada) => entrada.isDirectory())
-  .map(({ name }) => name);
+// O segundo argumento é o das rotas com ID no caminho (`skills/[id]`); as outras o ignoram.
+type Rota = (request: Request, contexto: { params: Promise<{ id: string }> }) => Promise<Response>;
+const contexto = { params: Promise.resolve({ id: 'X'.repeat(26) }) };
+// Lidas da pasta, subpastas inclusive: rota nova entra sozinha nesta conferência. O `import()`
+// com variável do Vite só desce um nível; o glob desce todos.
+const modulos = import.meta.glob<Record<string, unknown>>('./**/route.ts');
+const pastas = Object.keys(modulos)
+  .map((caminho) => caminho.slice('./'.length, -'/route.ts'.length))
+  .sort();
 const metodos = async (pasta: string) => {
-  const modulo = (await import(`./${pasta}/route.ts`)) as Record<string, unknown>;
+  const carregar = modulos[`./${pasta}/route.ts`];
+  if (carregar === undefined) throw new Error(`rota sem arquivo: ${pasta}`);
+  const modulo = await carregar();
   return ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].flatMap((metodo) =>
     typeof modulo[metodo] === 'function' ? [[metodo, modulo[metodo] as Rota] as const] : [],
   );
@@ -36,6 +41,8 @@ const pedido = (host: string, method = 'GET') =>
 
 test('a pasta tem as rotas esperadas', () => {
   expect(pastas.length).toBeGreaterThanOrEqual(8);
+  expect(pastas).toContain('session/plan');
+  expect(pastas).toContain('skills/[id]');
 });
 
 test.each(pastas)('/api/%s recusa host desconhecido antes de abrir o banco', async (pasta) => {
@@ -43,7 +50,7 @@ test.each(pastas)('/api/%s recusa host desconhecido antes de abrir o banco', asy
   expect(achados.length).toBeGreaterThan(0);
   for (const [metodo, rota] of achados) {
     for (const host of ['evil.example', 'evil.example:3000', 'localhost.evil.example']) {
-      const resposta = await rota(pedido(host, metodo));
+      const resposta = await rota(pedido(host, metodo), contexto);
       expect([resposta.status, await codigo(resposta)]).toEqual([403, 'host_recusado']);
     }
   }
