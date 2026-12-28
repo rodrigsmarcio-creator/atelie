@@ -5,6 +5,7 @@ import { AGORA, bancoComSeed, codigo } from '../../../../lib/banco-de-teste';
 let db: Db;
 vi.mock('../../../../lib/banco', () => ({ abrirBanco: () => Promise.resolve(db) }));
 
+import { GET as getSkills } from '../route';
 import { GET } from './route';
 
 const CAL1 = 'SEEDCAL0100000000000000000';
@@ -114,7 +115,28 @@ describe('GET /api/skills/[id]', () => {
           pageTo: 14,
         },
       ],
+      // Dominado no seed: as 5 dimensões provadas, sem conta.
+      progress: ['conceitual', 'fluencia', 'problemas', 'autonomia', 'explicacao'].map(
+        (dimension) => ({ dimension, proven: true, parts: [], awaitingGrade: 0 }),
+      ),
     });
+  });
+
+  test('o progresso bate com o que falta provar em /api/skills, Ofício por Ofício', async () => {
+    type Lista = { skills: { id: string; mastery: { missing: string[] } }[] };
+    const lista = (await (
+      await getSkills(new Request('http://localhost/api/skills'))
+    ).json()) as Lista;
+    let comFalta = 0;
+    for (const { id, mastery } of lista.skills) {
+      type Lido = { progress: { dimension: string; proven: boolean; parts: unknown[] }[] };
+      const { progress } = (await (await pedir(id)).json()) as Lido;
+      const faltando = progress.filter(({ proven }) => !proven);
+      expect(faltando.map(({ dimension }) => dimension)).toEqual(mastery.missing);
+      expect(faltando.every(({ parts }) => parts.length > 0)).toBe(true);
+      comFalta += faltando.length;
+    }
+    expect(comFalta).toBeGreaterThan(0);
   });
 
   test('Ofício sem texto de estudo: campos vazios, listas vazias', async () => {

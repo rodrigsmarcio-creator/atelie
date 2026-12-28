@@ -145,6 +145,34 @@ function deriveMemoryStates(logs: readonly HistoryLog[], timezone: string): Memo
   }));
 }
 
+// O histórico como estava em `moment`: a nota só conta a partir da importação dela.
+function entriesAt(
+  logs: readonly HistoryLog[],
+  gradeByLog: ReadonlyMap<string, HistoryGrade>,
+  moment: string,
+): ReviewHistoryEntry[] {
+  return logs.map((log) => {
+    const grade = gradeByLog.get(log.id);
+    return toEntry(
+      log,
+      grade !== undefined && isUpTo(grade.importedAt, moment) ? grade : undefined,
+    );
+  });
+}
+
+/** O histórico de prova de um Ofício em `now`, na ordem do Gregor (o `history` das provas). */
+export function skillHistoryAt(
+  logs: readonly HistoryLog[],
+  grades: readonly HistoryGrade[],
+  now: string,
+): ReviewHistoryEntry[] {
+  return entriesAt(
+    chronological(logs),
+    new Map(grades.map((grade) => [grade.reviewLogId, grade])),
+    now,
+  );
+}
+
 function deriveSkillProofs(
   skill: HistorySkill,
   logs: readonly HistoryLog[],
@@ -163,13 +191,7 @@ function deriveSkillProofs(
   const kinds = new Set(skill.provenKinds);
   const rows: ProofRow[] = [];
   for (const moment of moments) {
-    const history = logs.map((log) => {
-      const grade = gradeByLog.get(log.id);
-      return toEntry(
-        log,
-        grade !== undefined && isUpTo(grade.importedAt, moment) ? grade : undefined,
-      );
-    });
+    const history = entriesAt(logs, gradeByLog, moment);
     const known = {
       notApplicable: skill.notApplicable,
       proofs: [...kinds].map((kind) => ({ kind })),
