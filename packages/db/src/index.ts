@@ -8,7 +8,6 @@ export { isStorableText } from './guard';
 export * from './queries/items';
 export {
   getJaneRequests,
-  janeRequestsOf,
   type ContentRequest,
   type ExplanationsRequest,
   type JaneRequest,

@@ -50,6 +50,7 @@ test('as Explicações vêm primeiro, contadas pelo número recebido', () => {
 test('o pedido usa os nomes das dimensões do Gregor', () => {
   const [request] = janeRequestsOf(state([skill('A', 'calc')]), 0, names).requests;
   expect(request?.prompt).toContain('exercícios de Compreensão conceitual');
+  expect(request?.prompt).toContain('exercícios gerais (para a Autonomia)');
 });
 
 test('Ofício de matéria sem nome conhecido fica de fora', () => {

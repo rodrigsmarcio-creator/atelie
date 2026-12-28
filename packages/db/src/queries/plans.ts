@@ -158,8 +158,8 @@ async function daySession(
     [plan] = await saved();
   }
   if (plan === undefined) throw new Error('o plano não foi gravado');
-  // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções. Com o plano
-  // gravado agora, a hora é a mesma e a sessão já está pronta.
+  // Tudo do mesmo estado, na hora do plano: a sessão, o recomendado e as opções. Com a hora do
+  // plano igual à de agora, a sessão já está pronta.
   const at = { ...state, now: plan.generatedAt };
   const shown = plan.generatedAt === state.now ? session : planSession(at, chosen ?? mode);
   return {
