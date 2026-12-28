@@ -103,3 +103,10 @@ export function conferirBusca<Saida>(schema: z.ZodType<Saida>, request: Request)
   }
   return conferir(schema, Object.fromEntries(busca));
 }
+
+const caminhoComId = z.strictObject({ id: idSchema });
+
+/** O ID que vem no caminho da rota (`/api/skills/[id]`); no Next 16, `params` é uma Promise. */
+export async function conferirId(params: Promise<{ id: string }>): Promise<string> {
+  return conferir(caminhoComId, await params).id;
+}
