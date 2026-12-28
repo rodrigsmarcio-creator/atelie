@@ -151,7 +151,7 @@ export interface StateSnapshot {
   memory: MemoryItem[]; // itens ativos, sem as armadilhas
   traps: TrapItem[]; // em ordem de itemId; sem as de origem arquivada
   subjects: SubjectState[];
-  attempts: Attempt[]; // todas, em ordem; alimenta ofensiva e XP
+  attempts: Attempt[]; // todas menos a prática livre (D-151), em ordem; alimenta XP e, com a livre, a ofensiva
 }
 
 // Notas da Jane para a Explicação, de 0 a 2 por critério.
@@ -421,6 +421,11 @@ direto, sem passar por Liberado.
 E um marcador à parte, que vale para qualquer estado com prova: **Precisa
 revisar** (seção 3). Ele não muda o estado nem apaga dimensões.
 
+**Domínio geral e por matéria** (D-148): `masterySummary(state) -> { overall, subjects }`
+conta os Ofícios em cada estado e soma as dimensões provadas e as que se aplicam; o domínio é
+⌊100 × provadas ÷ que se aplicam⌋ das somas (o do Ofício, D-041, com os Ofícios juntos),
+`null` sem Ofício. A matéria arquivada aparece marcada e fica fora do geral.
+
 Por que não usar FSRS para o domínio: FSRS mede memória de **itens**; domínio é
 sobre o **Ofício**. Os dois se cruzam na revisão (seção 3), não na cobertura.
 
@@ -581,7 +586,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 
 | # | Bloco | Faixa de duração | O que entra |
 |---|---|---|---|
-| 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
+| 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min (mais com a fila de revisões, D-150) | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
 | 2 | Estudo da matéria nova | 40 a 50 min | Um Ofício de cada matéria do dia, na fatia dela pelo peso, sem os aguardando; no que sobra, Ofícios inteiros pela ordem da seção 4 |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Exercícios no reforço (erro ainda não acertado ou teste de fixação errado) e, depois, os vencidos dos "Precisa revisar" que não couberam no bloco 1 |
 | 4 | Revisão com cartões | 15 a 20 min | Testes de fixação que vencem hoje, cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
@@ -604,8 +609,23 @@ enche até ele e termina antes se faltar o que estudar.
   calculados.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
-  blocos. A única exceção é o plano personalizado, em que as revisões são um método só: os
-  minutos vão primeiro ao bloco 1 e o que ele não usa vai ao bloco 3 (D-128, D-129).
+  blocos, com duas exceções: o plano personalizado e a fila de revisões, abaixo. No plano
+  personalizado, as revisões são um método só: os minutos vão primeiro ao bloco 1 e o que ele
+  não usa vai ao bloco 3 (D-128, D-129).
+- **Fila de revisões** (D-150, ATL-239), só no recomendado: quando sobram exercícios vencidos
+  que nem o bloco 1 nem o reforço trazem, o bloco 1 ganha **primeiro** os minutos que os
+  blocos 3 e 4 não usaram e, **se ainda faltar**, até `REVIEW_FROM_NEW_MAX` minutos do bloco 2
+  (6 na Completa, 3 na Curta, hipótese): antes os que o bloco 2 não usou, depois os da matéria
+  nova, sem descer o teto do bloco 2 abaixo de `SUBJECT_MIN_MINUTES` por matéria que entrou
+  hoje. Se, com o teto menor, o bloco 2 ficaria com outras matérias (o rodízio troca quem é
+  fixa ou de quem é a vez), a fila fica só com a sobra dos blocos 3 e 4. Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total do
+  modo. Com a fila, o bloco 1 passa da faixa da tabela (até 44 min na Completa e 26 na Curta,
+  na simulação). O motivo do bloco 1 diz quantos vencidos não cabiam e de onde vieram os
+  minutos; o bloco 2 diz quantos minutos cedeu; o bloco 3 ou 4 que ficou com 0 min e tinha o
+  que fazer diz para onde foi o tempo (o que não tinha nada mantém esse motivo). Na simulação de 8 semanas com 85% de acerto fixo, em 5 sementes, a sobra de
+  vencidos cresce bem mais devagar (12,4 por dia nas 3 últimas semanas, contra 20,8 sem a
+  regra, na Completa) e as provas caem 8% na média (2% na Curta); o modelo não mede o ganho na
+  memória (`planos/ATL-239-fila-de-revisoes.md`).
 - **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
   bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
   passa do teto.
@@ -892,6 +912,18 @@ Casos de borda obrigatórios:
   bloco pulado com motivo. O bloco 2 nunca é pulado por falta de tempo: vale o
   estudo parcial.
 
+### Exercícios de qualquer Ofício (`skillExercises`, D-142, D-147)
+
+`skillExercises(state, skill, session) -> SkillExercises` dá a lista de um Ofício que a Fila
+de hoje abre. No bloco 2 de `session`, a lista e os minutos dele, iguais aos da sessão
+(`inSession: true`). Fora do bloco 2, a mesma regra do `studyList` com os minutos do Ofício
+(`estimatedMinutes`, D-142) e a fase Aprender do bloco 2 (`planLearning`; a leitura escolhida
+do plano personalizado só existe no bloco 2), sem os itens que os outros blocos da sessão já
+trazem e com o teto de Fluência do dia contando esses itens (D-122): a lista não repete item
+nem empurra o 7º de Fluência, e o motivo diz o que ficou de fora. Quem chama confere se o
+Ofício existe, se a matéria não está arquivada e se ele não está bloqueado. A lista muda a cada
+resposta: a tela pede de novo.
+
 ### Plano recomendado (`planner/plan.ts`, D-117, D-127)
 
 ```
@@ -997,6 +1029,32 @@ O Planejar (Google Agenda) transforma a sessão em **um** evento: para hoje, com
 descritos no texto; para dia futuro, só com o modo e a duração (D-141). O Gregor não escolhe
 horário no MVP.
 
+### Prática livre (`planner/free-practice.ts`, D-140, D-151)
+
+Quando a sessão do dia não tem mais nada (os 4 blocos pulados), o aluno ainda pode praticar, e
+a prática conta como estudo do dia para a ofensiva. Nada mais muda.
+
+```
+freePractice(state, session) -> { available, items: { itemId, skillId, dueAt }[], reason }
+isFreePracticeItem(state, itemId) -> boolean
+```
+
+- **Quando:** só com os 4 blocos de `session` pulados (D-118: nunca é barreira nem atalho).
+  Senão, `available: false` e "a sessão de hoje ainda tem o que fazer".
+- **Itens:** já respondidos antes (nada inédito, nenhum problema novo), sem Explicação, de
+  matéria não arquivada e que não vencem hoje (o que vence é da sessão). E "já provado ou de
+  intervalo longo": a dimensão do item já tem prova no Ofício, ou a revisão está a
+  `FREE_PRACTICE_MIN_DAYS` dias ou mais (7, hipótese), para a prática não deixar a revisão
+  mais fácil do que o FSRS espera. Cartões entram. O que vence mais cedo primeiro, até
+  `FREE_PRACTICE_ITEMS` (10, hipótese).
+- **O que a resposta muda:** só a ofensiva. O erro não baixa a confiança nem manda ao reforço, a
+  resposta não muda a próxima revisão e o acerto não dá XP (D-140). Também não dá prova, não
+  conta no acerto de hoje (D-092), na fixação (D-130), na cota de cartões novos (D-120), no
+  teto de Fluência, na vez do rodízio (D-123) nem na fase Aprender.
+- **Como:** o banco marca a tentativa (`review_logs.free_practice`) e as duas leituras que
+  alimentam o Gregor a deixam de fora (`getStateSnapshot` e `selectLogs`, D-151). Nenhuma
+  regra do Gregor precisa saber da prática livre; quem calcula a ofensiva a soma de volta.
+
 ## 6. Ofensiva (`streak/`)
 
 Base: C-16.
@@ -1013,6 +1071,8 @@ streak(attempts, now, timezone) -> { current, best, activeToday }
   enviada às 00h05, conta ontem, e a ofensiva não perde o dia. Às 00h05 ela mostra o dia
   anterior mantido, com `activeToday: false`.
 - Tentativa enviada depois de `now` não conta, como nas provas e nos erros (D-095).
+- **Prática livre** (D-140, D-151): quem chama soma as tentativas de prática livre à lista;
+  só a ofensiva as vê. O `StateSnapshot.attempts` vem sem elas (ver seção 5).
 - `current` = dias consecutivos terminando hoje; se hoje ainda não tem
   tentativa, conta a sequência que terminou ontem (o dia de hoje ainda não
   acabou). `best` = maior sequência da história. Sem proteção de dia perdido no

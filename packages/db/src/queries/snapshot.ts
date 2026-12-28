@@ -25,6 +25,7 @@ import {
   skills,
   subjects,
 } from '../schema';
+import { countedLog } from './history';
 
 // Junta as linhas do mesmo dono, mantendo a ordem em que vieram.
 function groupBy<Row, Value>(
@@ -158,6 +159,8 @@ export async function getStateSnapshot(
         })
         .from(reviewLogs)
         .innerJoin(items, eq(items.id, reviewLogs.itemId))
+        // Sem a prática livre: o Gregor não a vê (D-151).
+        .where(countedLog)
         .orderBy(asc(reviewLogs.reviewedAt), asc(reviewLogs.id)),
       db
         .select({

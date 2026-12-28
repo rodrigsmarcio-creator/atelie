@@ -5,7 +5,7 @@ import { createDb, type Db } from './client';
 import { deriveMemory } from './derive-memory';
 import { abortIf } from './guard';
 import { readDatabaseEnv } from './migrate';
-import { selectGrades, selectLogs } from './queries/history';
+import { COUNTED_LOGS, countedLog, selectGrades, selectLogs } from './queries/history';
 import { parseTimezone, TIMEZONE_KEY } from './queries/settings';
 import { explanationGrades, memoryStates, proofs, reviewLogs, settings, skills } from './schema';
 
@@ -35,7 +35,10 @@ function chunks<Row>(rows: readonly Row[]): Row[][] {
 // As duas tabelas só crescem, então a contagem diz se alguma mudou.
 async function countHistory(db: Db) {
   const [logs, grades] = await db.batch([
-    db.select({ n: sql<number>`count(*)` }).from(reviewLogs),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(reviewLogs)
+      .where(countedLog),
     db.select({ n: sql<number>`count(*)` }).from(explanationGrades),
   ]);
   return { logs: logs[0]?.n ?? 0, grades: grades[0]?.n ?? 0 };
@@ -74,7 +77,7 @@ export async function rebuildMemory(
   // Se entrou tentativa ou nota desde a leitura, nada é gravado nem apagado.
   const guard = abortIf(
     db,
-    sql`(SELECT count(*) FROM review_logs) <> ${logs.length}
+    sql`${COUNTED_LOGS} <> ${logs.length}
       OR (SELECT count(*) FROM explanation_grades) <> ${grades.length}`,
   );
   const writes: BatchItem<'sqlite'>[] = [

@@ -1,6 +1,13 @@
 // Todo número de decisão do Gregor, com a origem (docs/03-gregor.md, seção 10).
 // HIPÓTESE = valor escolhido, a rever com o uso. EVIDÊNCIA = sustentado pela linha C-xx.
-import type { BlockKind, Grade, ItemCategory, ItemDimension, RubricCriterion } from './types';
+import type {
+  BlockKind,
+  Grade,
+  ItemCategory,
+  ItemDimension,
+  RubricCriterion,
+  SessionMode,
+} from './types';
 
 // Domínio e desbloqueio
 
@@ -106,6 +113,17 @@ export const BLOCK_MINUTES_SHORT = {
  * da Completa (115), arredondado. Acima disso o Gregor corta, com motivo, em vez de recusar.
  */
 export const PLAN_MAX_MINUTES = 240;
+/**
+ * HIPÓTESE (D-150, ATL-239): minutos que o bloco 1 pode tirar do bloco 2 quando a fila de
+ * revisões não cabe nele, depois de usar o que sobra dos blocos 3 e 4. Sem C-xx: medido na
+ * simulação de 8 semanas com 85% de acerto fixo, em 5 sementes
+ * (planos/ATL-239-fila-de-revisoes.md); com 6 (3 na Curta) a fila cresce bem mais devagar e as
+ * provas caem 8% na média (2% na Curta).
+ */
+export const REVIEW_FROM_NEW_MAX = { completa: 6, curta: 3 } as const satisfies Record<
+  SessionMode,
+  number
+>;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por mini exercício de revisão. Sem C-xx. */
 export const MIN_PER_MINI = 2;
 /** HIPÓTESE (docs/03-gregor.md, seção 5): minutos por cartão. Sem C-xx. */
@@ -141,6 +159,18 @@ export const ITEM_MINUTES = {
 } as const satisfies Record<ItemDimension | 'geral', number>;
 /** HIPÓTESE (D-122): Explicações por Ofício por dia de calendário na lista do bloco 2. Sem C-xx. */
 export const EXPLANATIONS_PER_DAY = 1;
+
+/**
+ * HIPÓTESE (D-151): itens na lista da prática livre. Sem C-xx: o bastante para alguns minutos
+ * de prática, que só valem para a ofensiva.
+ */
+export const FREE_PRACTICE_ITEMS = 10;
+/**
+ * HIPÓTESE (D-151): dias até a próxima revisão para o item de dimensão ainda sem prova entrar
+ * na prática livre (o "intervalo longo" do ATL-224). Sem C-xx: praticar perto da revisão
+ * deixaria a revisão mais fácil do que o FSRS espera.
+ */
+export const FREE_PRACTICE_MIN_DAYS = 7;
 
 // XP e nível: sem base científica (D-021), valores mantidos pela D-060
 
