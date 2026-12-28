@@ -1244,6 +1244,19 @@ Pontos de desenho:
   O validador avisa quando um Ofício não tem itens para fechar alguma dimensão,
   sem recusar.
 
+**Progresso por dimensão** (D-146, ATL-241): `proofProgress(skill, history, now, timezone)
+-> DimensionProgress[]` dá as barras do Praticar. Cada critério devolve as **partes**
+(`key`, `done`, `needed`, `exact`), e a prova vale quando todas estão cumpridas (`isMet`):
+a barra e a prova são a mesma conta. Partes: Autonomia `acerto_autonomo`; Compreensão
+conceitual `evidencias`, `discriminacao`, `dias`; Fluência `acertos` (na janela de 10),
+`dias` (com 4 ou mais), `itens_diferentes`; Resolução `rotineira`, `nao_rotineira`,
+`transferencia` (exatas: sobrar também não cumpre), `acertos`, `transferencia_certa`;
+Explicação `nota` (a soma) e `minimos` (critérios no mínimo), da avaliação que mais chega
+perto, e `awaitingGrade` com as que aguardam a Jane. Dimensão já provada volta como provada,
+sem partes (um erro depois não desfaz a prova). Na Resolução a barra olha a rodada mais
+recente de problemas, como `problemRound`; rodada reprovada ou com solução vista volta a
+zero. Dimensão que não se aplica não aparece.
+
 Só exercício (`multipla_escolha` ou `aberta`) conquista prova. Cartão nunca
 conquista, porque a nota do cartão é autoavaliação (D-037). Cartão continua
 dando XP (seção 7) e sendo agendado pelo FSRS (seção 3). O tipo de prova que o
