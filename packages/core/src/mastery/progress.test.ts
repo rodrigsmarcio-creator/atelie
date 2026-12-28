@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { makeSkill } from '../testing/builders';
+import { makeHistory as history, makeSkill } from '../testing/builders';
 import type {
   ItemCategory,
   ProofKind,
@@ -17,27 +17,6 @@ const DAY_1 = '2026-12-10T15:00:00.000Z';
 const DAY_2 = '2026-12-11T15:00:00.000Z';
 
 type Attempt = Partial<ReviewHistoryEntry>;
-
-// Como em proof.test.ts: o ID é a posição; o padrão é um acerto rápido, sem prova nenhuma.
-function history(...attempts: Attempt[]): ReviewHistory {
-  return attempts.map((attempt, i) => ({
-    reviewLogId: `t${i + 1}`,
-    itemId: `item${i + 1}`,
-    at: DAY_1,
-    correct: true,
-    viewedSolution: false,
-    answerMs: 1000,
-    reasoningChars: 0,
-    roundId: null,
-    kind: 'multipla_escolha',
-    dimension: null,
-    evidence: null,
-    category: null,
-    expectedSeconds: null,
-    rubric: null,
-    ...attempt,
-  }));
-}
 
 const times = (n: number, attempt: Attempt): Attempt[] => Array.from({ length: n }, () => attempt);
 
