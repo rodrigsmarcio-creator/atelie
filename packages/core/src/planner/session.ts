@@ -453,7 +453,7 @@ interface Built {
   blocks: SessionBlock[];
   waiting: WaitingSkill[];
   slices: SubjectSlice[];
-  reviewLeft: number; // exercícios vencidos que ficaram fora do bloco 1, pelo teto dele
+  reviewLeft: number; // exercícios vencidos que ficaram fora dos blocos 1 e 3, pelos tetos deles
 }
 
 /**
@@ -518,9 +518,6 @@ function buildSession(
     heldReason(state, [...dueHeld]),
   );
   const used = new Set([...planned, ...review.items.flatMap((item) => item.itemIds)]);
-  const reviewLeft =
-    reviewOrder.reduce((sum, { itemIds }) => sum + itemIds.length, 0) -
-    review.items.reduce((sum, { itemIds }) => sum + itemIds.length, 0);
   // Na ordem do reforço: só Ofício com erro recente ou "precisa revisar", errados antes.
   const weak = new Set(
     queues
@@ -556,6 +553,11 @@ function buildSession(
           `${reinforcementCeiling} dos ${reviews} min de revisões, os que as vencidas do bloco 1 não usaram`,
         ]);
   };
+  // Vencidos que nem o bloco 1 nem o reforço trazem hoje (D-150).
+  const inReinforcement = new Set(reinforcementBlock.items.flatMap((item) => item.itemIds));
+  const reviewLeft = reviewOrder
+    .flatMap(({ itemIds }) => itemIds)
+    .filter((id) => !used.has(id) && !inReinforcement.has(id)).length;
   const reinforcement = withReason(
     afterReview(reinforcementBlock),
     // O vencido que o teto já tirou do bloco 1 tem o motivo lá.
@@ -670,33 +672,51 @@ function daySession(
 interface ReviewShift {
   ceilings: Ceilings;
   fromSpare: number; // minutos que sobravam nos blocos 3 e 4
+  fromStudySpare: number; // minutos que o bloco 2 não usou
   fromNew: number; // minutos tirados da matéria nova
-  left: number; // vencidos que não cabiam no bloco 1
+  left: number; // vencidos que não cabiam nos blocos 1 e 3
 }
 
 /**
- * A fila de revisões (D-150, ATL-239): quando sobram exercícios vencidos fora do bloco 1, ele
- * ganha primeiro o tempo que os blocos 3 e 4 não usaram e, se ainda faltar, até `maxFromNew`
- * minutos da matéria nova. Os blocos 3 e 4 ficam com o que já usavam: a sessão não passa do
- * total do modo. `null` quando não sobra vencido.
+ * A fila de revisões (D-150, ATL-239): quando sobram exercícios vencidos fora dos blocos 1 e 3,
+ * o bloco 1 ganha primeiro o tempo que os blocos 3 e 4 não usaram e, se ainda faltar, até
+ * `maxFromNew` minutos do bloco 2: os que ele não usou e, depois, os da matéria nova acima do
+ * mínimo das matérias que entraram hoje, para nenhuma perder a vez no rodízio. Os blocos 3 e 4 ficam
+ * com o que já usavam: a sessão não passa do total do modo. `null` quando não sobra vencido.
  */
 function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewShift | null {
-  const need = probe.reviewLeft * params.MIN_PER_MINI;
-  const [, study, reinforcement, cards] = probe.blocks;
-  if (need === 0 || study === undefined || reinforcement === undefined || cards === undefined) {
+  const [review, study, reinforcement, cards] = probe.blocks;
+  if (
+    review === undefined ||
+    study === undefined ||
+    reinforcement === undefined ||
+    cards === undefined
+  ) {
     return null;
   }
-  const spare = base.reforco - reinforcement.minutes + (base.cartoes - cards.minutes);
-  const fromSpare = Math.min(need, spare);
-  const fromNew = Math.min(need - fromSpare, maxFromNew, study.minutes);
-  if (fromSpare + fromNew === 0) return null;
+  // O minuto que o bloco 1 não usou (o teto ímpar não fecha em exercícios de 2 min) já conta.
+  const idle = base.revisao_previa - review.minutes;
+  const need = Math.max(0, probe.reviewLeft * params.MIN_PER_MINI - idle);
+  if (need === 0) return null;
+  const spare = Math.floor(base.reforco - reinforcement.minutes + (base.cartoes - cards.minutes));
+  const fromSpare = Math.min(need, Math.max(0, spare));
+  // Do bloco 2, até `maxFromNew`: primeiro o que ele não usou, depois o que passa do mínimo das
+  // matérias que entraram hoje, para nenhuma perder a vez no rodízio.
+  const fromBlock2 = Math.min(need - fromSpare, maxFromNew);
+  const fromStudySpare = Math.min(fromBlock2, Math.max(0, base.materia_nova - study.minutes));
+  const entered = probe.slices.filter((slice) => slice.minutes > 0).length;
+  const above = study.minutes - entered * params.SUBJECT_MIN_MINUTES;
+  const fromNew = Math.max(0, Math.min(fromBlock2 - fromStudySpare, above));
+  const gain = fromStudySpare + fromSpare + fromNew;
+  if (gain === 0) return null;
   return {
     ceilings: {
-      revisao_previa: base.revisao_previa + fromSpare + fromNew,
-      materia_nova: base.materia_nova - fromNew,
+      revisao_previa: base.revisao_previa + gain,
+      materia_nova: base.materia_nova - fromStudySpare - fromNew,
       reforco: reinforcement.minutes,
       cartoes: cards.minutes,
     },
+    fromStudySpare,
     fromSpare,
     fromNew,
     left: probe.reviewLeft,
@@ -706,7 +726,7 @@ function reviewShift(base: Ceilings, probe: Built, maxFromNew: number): ReviewSh
 // O motivo diz quando a regra da fila de revisões agiu, e de onde vieram os minutos.
 function withReviewReasons(
   built: Built,
-  { ceilings, fromSpare, fromNew, left }: ReviewShift,
+  { ceilings, fromStudySpare, fromSpare, fromNew, left }: ReviewShift,
   base: Ceilings,
 ): Built {
   const [review, study, reinforcement, cards] = built.blocks;
@@ -732,8 +752,9 @@ function withReviewReasons(
         )
       : block;
   const lines = [
-    `fila de revisões: ${plural(left, 'exercício vencido não cabia', 'exercícios vencidos não cabiam')} no bloco`,
+    `fila de revisões: ${plural(left, 'exercício vencido não cabia', 'exercícios vencidos não cabiam')} nos blocos 1 e 3`,
     ...(fromSpare > 0 ? [`+${fromSpare} min que sobravam nos blocos 3 e 4`] : []),
+    ...(fromStudySpare > 0 ? [`+${fromStudySpare} min que o bloco 2 não usou`] : []),
     ...(fromNew > 0 ? [`+${fromNew} min da matéria nova`] : []),
   ];
   return {

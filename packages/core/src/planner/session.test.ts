@@ -260,9 +260,9 @@ describe('revisão, reforço e cartões', () => {
     const state = (proofs: 'autonomia'[]) =>
       makeState({
         skills: [makeSkill({ proofs })],
-        // Vencidos há 20 dias: a recuperabilidade fica abaixo da meta. São 40: mais do que o
-        // bloco 1 comporta mesmo com os 20 min que o bloco 4 não usa e os 6 da matéria nova
-        // (D-150).
+        // Vencidos há 20 dias: a recuperabilidade fica abaixo da meta. São 40: o bloco 1 traz 7
+        // e o reforço 15; dos 18 que sobram, o bloco 1 ganha os 20 min que o bloco 4 não usa e
+        // 6 dos que o bloco 2 não usa, o teto da fila (D-150).
         memory: due(40, { dueAt: '2026-11-25T15:00:00.000Z' }),
         attempts: tried,
       });
@@ -273,9 +273,9 @@ describe('revisão, reforço e cartões', () => {
       reason: [
         '20 exercícios em 1 Ofício',
         '20 exercícios de fora, pelo tempo do bloco',
-        'fila de revisões: 33 exercícios vencidos não cabiam no bloco',
+        'fila de revisões: 18 exercícios vencidos não cabiam nos blocos 1 e 3',
         '+20 min que sobravam nos blocos 3 e 4',
-        '+6 min da matéria nova',
+        '+6 min que o bloco 2 não usou',
       ],
     });
     expect(review.items[0]?.reason).toContain('entram 20 de 40, pelo tempo do bloco');
@@ -285,6 +285,28 @@ describe('revisão, reforço e cartões', () => {
     expect(reforco.some((id) => itemIdsOf(review).includes(id))).toBe(false);
     // Sem prova não há marcador: espera a próxima sessão.
     expect(blockOf(planSession(state([]), 'completa'), 'reforco').skipped).toBe(true);
+  });
+
+  test('a fila de revisões não tira da matéria nova a vaga de nenhuma matéria (D-150)', () => {
+    // 5 matérias de peso igual enchem as 5 vagas da Completa com 10 min cada: tirar 6 min do
+    // bloco 2 deixaria uma de fora. O bloco 1 fica só com a sobra do bloco 4.
+    const five = ['m1', 'm2', 'm3', 'm4', 'm5'];
+    const state = makeState({
+      subjects: five.map((id) => ({ id, weight: 1, archived: false })),
+      skills: [
+        ...five.map((id) => makeSkill({ id, subjectId: id })),
+        makeSkill({ id: 'V', subjectId: 'm1', proofs: ['autonomia'] }),
+      ],
+      memory: due(40, { skillId: 'V', dueAt: '2026-11-25T15:00:00.000Z' }),
+      attempts: tried,
+    });
+    const session = planSession(state, 'completa');
+    const study = blockOf(session, 'materia_nova');
+    expect(study.minutes).toBe(50);
+    expect(study.items.map((item) => item.minutes)).toEqual([10, 10, 10, 10, 10]);
+    const review = blockOf(session, 'revisao_previa');
+    expect(review.reason).toContain('+20 min que sobravam nos blocos 3 e 4');
+    expect(review.reason.some((line) => line.includes('matéria nova'))).toBe(false);
   });
 
   test('com mais vencidos que o teto, o sorteio não muda quem entra', () => {

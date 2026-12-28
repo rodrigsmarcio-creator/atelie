@@ -581,7 +581,7 @@ A sessão tem **sempre 4 blocos, nesta ordem** (D-024):
 
 | # | Bloco | Faixa de duração | O que entra |
 |---|---|---|---|
-| 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
+| 1 | Revisão pré-matéria com mini exercícios | 10 a 15 min (mais com a fila de revisões, D-150) | Itens que não são cartão, com revisão vencida, agrupados por Ofício. Antes, os de pré-requisitos do Ofício do bloco 2 |
 | 2 | Estudo da matéria nova | 40 a 50 min | Um Ofício de cada matéria do dia, na fatia dela pelo peso, sem os aguardando; no que sobra, Ofícios inteiros pela ordem da seção 4 |
 | 3 | Reforço em pontos fracos | 20 a 30 min | Exercícios no reforço (erro ainda não acertado ou teste de fixação errado) e, depois, os vencidos dos "Precisa revisar" que não couberam no bloco 1 |
 | 4 | Revisão com cartões | 15 a 20 min | Testes de fixação que vencem hoje, cartões com revisão vencida e, depois, até `NEW_CARDS_PER_DAY` cartões novos por dia |
@@ -604,17 +604,22 @@ enche até ele e termina antes se faltar o que estudar.
   calculados.
 - **Bloco vazio é pulado**, com `skipped = true` e o motivo escrito (por exemplo
   "nada com revisão vencida hoje"). O tempo não é redistribuído para os outros
-  blocos, com duas exceções. No plano personalizado, as revisões são um método só: os
-  minutos vão primeiro ao bloco 1 e o que ele não usa vai ao bloco 3 (D-128, D-129).
+  blocos, com duas exceções: o plano personalizado e a fila de revisões, abaixo. No plano
+  personalizado, as revisões são um método só: os minutos vão primeiro ao bloco 1 e o que ele
+  não usa vai ao bloco 3 (D-128, D-129).
 - **Fila de revisões** (D-150, ATL-239), só no recomendado: quando sobram exercícios vencidos
-  fora do bloco 1, ele ganha **primeiro** os minutos que os blocos 3 e 4 não usaram e, **se
-  ainda faltar**, até `REVIEW_FROM_NEW_MAX` minutos da matéria nova (6 na Completa, 3 na
-  Curta, hipótese). Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total
-  do modo. O motivo do bloco 1 diz quantos vencidos não cabiam e de onde vieram os minutos; o
-  bloco 2 diz quantos minutos cedeu; o bloco que cedeu todo o tempo diz para onde ele foi. Na
-  simulação de 8 semanas com 85% de acerto, a sobra de vencidos parou de crescer (9,7 por dia
-  nas 3 últimas semanas, contra 17,3 sem a regra) e a matéria nova perdeu 3% das provas
-  (`planos/ATL-239-fila-de-revisoes.md`).
+  que nem o bloco 1 nem o reforço trazem, o bloco 1 ganha **primeiro** os minutos que os
+  blocos 3 e 4 não usaram e, **se ainda faltar**, até `REVIEW_FROM_NEW_MAX` minutos do bloco 2
+  (6 na Completa, 3 na Curta, hipótese): antes os que o bloco 2 não usou, depois os da matéria
+  nova acima de `SUBJECT_MIN_MINUTES` por matéria que entrou hoje, para nenhuma perder a vez
+  no rodízio. Os blocos 3 e 4 ficam com o que já usavam, e a sessão não passa do total do
+  modo. Com a fila, o bloco 1 passa da faixa da tabela (até 44 min na Completa e 26 na Curta,
+  na simulação). O motivo do bloco 1 diz quantos vencidos não cabiam e de onde vieram os
+  minutos; o bloco 2 diz quantos minutos cedeu; o bloco que cedeu todo o tempo diz para onde
+  ele foi. Na simulação de 8 semanas com 85% de acerto fixo, em 5 sementes, a sobra de
+  vencidos cresce bem mais devagar (12,4 por dia nas 3 últimas semanas, contra 20,8 sem a
+  regra, na Completa) e as provas caem 8% na média (2% na Curta); o modelo não mede o ganho na
+  memória (`planos/ATL-239-fila-de-revisoes.md`).
 - **Minutos inteiros** (D-093): o corte usa o custo exato; o que aparece é o acumulado do
   bloco arredondado para cima, menos o já contado. A soma dos Ofícios é a do bloco e nunca
   passa do teto.

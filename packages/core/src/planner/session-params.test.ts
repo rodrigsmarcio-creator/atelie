@@ -40,7 +40,8 @@ test('bloco que não comporta nenhum item é pulado com motivo; o bloco 2, nunca
   expect(blocks.map((block) => block.reason[0])).toEqual([
     '3 exercícios em 1 Ofício',
     '2 Ofícios para estudar', // Cálculo e Redes, pelo peso (D-123)
-    // O bloco 1 levou os vencidos que o reforço traria.
+    // O bloco 1 levou os vencidos que o reforço traria: sem nada, o reforço diz isso, e não
+    // para onde foi o minuto, como o bloco 4, que tinha cartão e cedeu o tempo.
     'nenhum ponto fraco para reforçar hoje',
     'o 1 min do bloco foi para a fila de revisões do bloco 1',
   ]);
@@ -61,6 +62,19 @@ test('sem exercício vencido, o bloco de 1 min é pulado com motivo', () => {
   expect(blocks[3]).toMatchObject({
     skipped: true,
     reason: ['o bloco de 1 min não comporta nenhum cartão'],
+  });
+});
+
+test('sem vencido, o reforço de 1 min com um erro é pulado com motivo', () => {
+  const state = makeState({
+    skills: [makeSkill({ proofs: ['autonomia'] })],
+    memory: [makeItem('e1', { dueAt: '2026-12-30T15:00:00.000Z' })],
+    attempts: [makeAttempt('e1', '2026-12-13T15:00:00.000Z', { correct: false })],
+  });
+  const { blocks } = planSession(state, 'curta');
+  expect(blocks[2]).toMatchObject({
+    skipped: true,
+    reason: ['o bloco de 1 min não comporta nenhum exercício'],
   });
 });
 

@@ -114,10 +114,11 @@ export const BLOCK_MINUTES_SHORT = {
  */
 export const PLAN_MAX_MINUTES = 240;
 /**
- * HIPÓTESE (D-150, ATL-239): minutos que o bloco 1 pode tirar da matéria nova quando a fila de
+ * HIPÓTESE (D-150, ATL-239): minutos que o bloco 1 pode tirar do bloco 2 quando a fila de
  * revisões não cabe nele, depois de usar o que sobra dos blocos 3 e 4. Sem C-xx: medido na
- * simulação de 70 dias com 85% de acerto (planos/ATL-239-fila-de-revisoes.md); com 6 (3 na
- * Curta) a fila para de crescer e a matéria nova perde cerca de 11% (8% na Curta).
+ * simulação de 8 semanas com 85% de acerto fixo, em 5 sementes
+ * (planos/ATL-239-fila-de-revisoes.md); com 6 (3 na Curta) a fila cresce bem mais devagar e as
+ * provas caem 8% na média (2% na Curta).
  */
 export const REVIEW_FROM_NEW_MAX = { completa: 6, curta: 3 } as const satisfies Record<
   SessionMode,

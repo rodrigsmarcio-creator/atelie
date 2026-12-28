@@ -16,11 +16,13 @@ import type {
   ULID,
 } from '../types';
 import { dueItems } from './queue';
+import { REVIEW_FROM_NEW_MAX } from '../params';
 import { planSession } from './session';
 
 // A fila de revisões de quem segue o app (ATL-239). Um aluno simulado faz, todo dia, tudo o
-// que a sessão Completa lista, com 85% de acerto sorteado com semente; a Jane nunca avalia.
-// Duas matérias (60/40), 6 Ofícios em cadeia cada, conteúdo no mínimo do docs/09.
+// que a sessão do modo lista, com 85% de acerto sorteado com semente; a Jane aprova as
+// Explicações na manhã seguinte. Duas matérias (60/40), 18 Ofícios em cadeia cada, conteúdo no
+// mínimo do docs/09. Sem esquecimento: o acerto não cai com o atraso (viés escrito no D-150).
 
 const START = Date.parse('2026-01-05T22:00:00.000Z'); // 19h em São Paulo
 const dayAt = (day: number) => new Date(START + day * DAY_MS).toISOString();
@@ -103,12 +105,13 @@ interface LoadDay {
   reviewMinutes: number; // minutos do bloco 1
   proofs: number; // provas acumuladas até o fim do dia
   reason: string[]; // motivo do bloco 1
+  studyReason: string[]; // motivo do bloco 2
 }
 
-/** 40 dias seguindo a sessão Completa inteira. */
-function followAll(mode: SessionMode): { days: LoadDay[] } {
+/** `DAYS` dias seguindo a sessão do modo inteira. */
+function followAll(mode: SessionMode, seed = 239): { days: LoadDay[] } {
   const { state: start, catalog } = curriculum();
-  const rng = seededRng(239);
+  const rng = seededRng(seed);
   let state = start;
   const history = new Map<ULID, ReviewHistoryEntry[]>();
   const days: LoadDay[] = [];
@@ -260,6 +263,7 @@ function followAll(mode: SessionMode): { days: LoadDay[] } {
       reviewMinutes: review?.minutes ?? 0,
       proofs: state.skills.reduce((s, skill) => s + skill.proofs.length, 0),
       reason: review?.reason ?? [],
+      studyReason: study?.reason ?? [],
     });
   }
   return { days };
@@ -276,20 +280,23 @@ describe.each(['completa', 'curta'] as const)('a fila de revisões na %s (D-150)
   const { days } = followAll(mode);
   const weeks = leftPerWeek(days);
 
-  test('a sobra de vencidos não cresce até o fim das 8 semanas', () => {
-    // Média por dia nas 3 últimas semanas. Medido em 28/12 (planos/ATL-239-fila-de-revisoes.md):
-    // sem a regra, 17,3 na Completa e 8 na Curta, subindo; com ela, 9,7 e 4,3.
+  test('a sobra de vencidos cresce bem mais devagar que sem a regra', () => {
+    // Média por dia nas 3 últimas semanas, semente 239. Medido em 28/12 em 5 sementes
+    // (planos/ATL-239-fila-de-revisoes.md): sem a regra, 17,6 na Completa e 8,1 na Curta;
+    // com ela, 11,2 e 6,4.
     const last = weeks.slice(-3).reduce((sum, w) => sum + w, 0) / 3;
-    expect(last).toBeLessThanOrEqual(mode === 'completa' ? 12 : 6);
+    expect(last).toBeLessThanOrEqual(mode === 'completa' ? 13 : 7);
   });
 
-  test('a matéria nova segue: o bloco 2 nunca perde mais que o teto da regra', () => {
+  test('a matéria nova segue: o bloco 2 nunca cede mais que o teto da regra', () => {
     const ceiling = mode === 'completa' ? 50 : 25;
-    const taken = mode === 'completa' ? 6 : 3;
+    const taken = REVIEW_FROM_NEW_MAX[mode];
     for (const day of days) {
-      if (day.newMaterialMinutes > 0) {
-        expect(day.newMaterialMinutes).toBeGreaterThanOrEqual(ceiling - taken - 25);
-      }
+      const ceded = day.studyReason
+        .map((line) => /^(\d+) min para a fila de revisões/.exec(line)?.[1])
+        .filter((n) => n !== undefined)
+        .map(Number);
+      expect(ceded.every((n) => n > 0 && n <= taken)).toBe(true);
     }
     const studied = days.filter((d) => d.newMaterialMinutes > 0);
     const average = studied.reduce((sum, d) => sum + d.newMaterialMinutes, 0) / studied.length;
